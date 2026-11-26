@@ -1,0 +1,59 @@
+{
+  "before": {
+    "source": "reference",
+    "checkpoint": "results/persian-phase2/training-acoustic-phones-reference/step-480.pth",
+    "speed": 0.85,
+    "voice_mix": [
+      1.0,
+      1.0
+    ],
+    "preserve_pauses": false,
+    "voice_file": null,
+    "fresh": {
+      "clips": 16,
+      "cer": 0.1206896551724138,
+      "wer": 0.4245810055865922,
+      "median_synthesis_s": 0.03952836450025643,
+      "median_rtf": 0.009369246437854306,
+      "clipped_samples": 0
+    }
+  },
+  "selected": {
+    "source": "reference",
+    "checkpoint": "results/persian-phase2/training-acoustic-phones-reference/step-480.pth",
+    "speed": 0.73,
+    "voice_mix": [
+      1.0,
+      1.0
+    ],
+    "preserve_pauses": true,
+    "voice_file": null,
+    "fresh": {
+      "clips": 16,
+      "cer": 0.07210031347962383,
+      "wer": 0.2905027932960894,
+      "median_synthesis_s": 0.04636126850073197,
+      "median_rtf": 0.008541454251904744,
+      "clipped_samples": 0
+    }
+  },
+  "trained": {
+    "source": "reference",
+    "checkpoint": "results/persian-phase2/training-selected-voice-pronunciation/step-420.pth",
+    "speed": 0.73,
+    "voice_mix": [
+      1.0,
+      1.0
+    ],
+    "preserve_pauses": true,
+    "voice_file": null,
+    "fresh": {
+      "clips": 16,
+      "cer": 0.0768025078369906,
+      "wer": 0.29608938547486036,
+      "median_synthesis_s": 0.041920060500160616,
+      "median_rtf": 0.007783820188546359,
+      "clipped_samples": 0
+    }
+  }
+}

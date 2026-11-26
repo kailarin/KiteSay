@@ -1,0 +1,1 @@
+{"model": "piper-fa-reza", "provider": "cuda", "threads": 4, "sample_rate": 22050, "load_s": 0.48, "rss_delta_mb": 1500, "runs": [{"prompt": 0, "chars": 60, "audio_s": 5.5, "gen_s": 0.025, "rtf": 0.0045}, {"prompt": 1, "chars": 83, "audio_s": 9.67, "gen_s": 0.034, "rtf": 0.0035}, {"prompt": 2, "chars": 177, "audio_s": 17.26, "gen_s": 0.042, "rtf": 0.0024}]}

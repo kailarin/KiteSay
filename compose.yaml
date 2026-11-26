@@ -1,0 +1,11 @@
+name: tts
+services:
+  benchmark:
+    build: .
+    network_mode: none
+    command: ["--threads", "2", "--repeats", "1", "--only", "piper-fa-amir"]
+    volumes:
+      - results:/results
+
+volumes:
+  results:

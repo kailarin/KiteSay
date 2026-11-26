@@ -1,0 +1,1 @@
+{"model": "piper-en-lessac", "provider": "cpu", "threads": 1, "sample_rate": 22050, "load_s": 0.34, "rss_delta_mb": 366, "runs": [{"prompt": 0, "chars": 49, "audio_s": 2.62, "gen_s": 0.131, "rtf": 0.0498}, {"prompt": 1, "chars": 91, "audio_s": 5.64, "gen_s": 0.345, "rtf": 0.0613}, {"prompt": 2, "chars": 202, "audio_s": 10.51, "gen_s": 0.691, "rtf": 0.0658}]}

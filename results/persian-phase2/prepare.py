@@ -1,0 +1,342 @@
+import argparse
+import csv
+import json
+import re
+import sys
+import time
+from collections import Counter
+from pathlib import Path
+
+import numpy as np
+import torch
+from scipy.signal import resample_poly
+from transformers import AutoFeatureExtractor, AutoModelForCTC, AutoTokenizer, T5ForConditionalGeneration
+
+from audio_io import read_audio
+
+OUT = Path(__file__).resolve().parent
+ROOT = OUT.parents[1]
+PHASE1 = OUT.parent / "persian-phase1"
+SR = 24000
+FRAME = 600
+MARKS = frozenset(' ;:,.!?—…“”"()ˈˌː')
+ALIASES = {"ʧ": ("tʃ", "t", "ʃ"), "ʤ": ("dʒ", "d", "ʒ"), "ɒ": ("ɑ",),
+           "ɣ": ("ɣ", "ʁ"), "ɡ": ("g",), "ɾ": ("r",), "æ": ("a",)}
+PROBES = [
+    ("homograph-man", "مرد جوان به خانه برگشت."),
+    ("homograph-died", "پرنده بیمار بود و دیروز مرد."),
+    ("homograph-cream", "قبل از بیرون رفتن کرم ضد آفتاب بزن."),
+    ("homograph-worm", "کرم خاکی در باغچه پیدا شد."),
+    ("ezafe", "درِ خانهٔ بزرگ باز بود."),
+    ("number", "جلسه ۱۲ اسفند، ساعت ۴:۳۰ آغاز می‌شود."),
+    ("zhe", "ژاله دربارهٔ پژوهش تازه صحبت کرد."),
+]
+
+
+def load_csv(path):
+    with path.open(encoding="utf-8", newline="") as stream:
+        return list(csv.DictReader(stream))
+
+
+def save_json(path, data):
+    temporary = path.with_suffix(path.suffix + ".part")
+    temporary.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    temporary.replace(path)
+
+
+class PersianFrontend:
+    def __init__(self, assets, device):
+        sys.path.insert(0, str(assets / "ava/package"))
+        from ava_tts.frontend import validate_phonemes
+        from ava_tts.g2p import ensure_model
+        from ava_tts.pronunciation import apply_lexicon, load_lexicon
+        from ava_tts.text import normalize_persian
+
+        path = ensure_model(assets / "ava/cache")
+        self.tokenizer = AutoTokenizer.from_pretrained(path, local_files_only=True)
+        self.model = T5ForConditionalGeneration.from_pretrained(path, local_files_only=True).eval().to(device)
+        self.device = device
+        self.lexicon = load_lexicon(assets / "ava/pronunciations.json")
+        self.vocab = json.loads((assets / "base/config.json").read_text())["vocab"]
+        self.normalize = normalize_persian
+        self.validate = validate_phonemes
+        self.apply = apply_lexicon
+
+    @torch.inference_mode()
+    def batch(self, texts, **generation_options):
+        normalized = [self.normalize(text, spoken=True) for text in texts]
+        inputs = self.tokenizer(normalized, padding=True, add_special_tokens=False,
+                                return_attention_mask=True, return_tensors="pt").to(self.device)
+        raw = self.tokenizer.batch_decode(
+            self.model.generate(**inputs, num_beams=5, min_length=1, max_length=512, early_stopping=True,
+                                **generation_options),
+            skip_special_tokens=True,
+        )
+        records = []
+        for text, phonemes in zip(normalized, raw):
+            original = self.apply(text, phonemes, self.lexicon).phonemes
+            ipa = original
+            corrections = []
+            if re.match(r"^مرد (?:جوان|پیر|سالخورده|میانسال)(?:\s|[،.!؟؛:]|$)", text):
+                ipa = re.sub(r"^moɾd(?=\s|e|$)", "mæɾd", ipa)
+                if ipa != original:
+                    corrections.append("noun-mard-before-adjective")
+            terminal = text[-1:].translate(str.maketrans({"؟": "?"}))
+            if terminal in {".", "?", "!"} and not ipa.endswith((".", "?", "!")):
+                ipa += terminal
+                corrections.append("restore-terminal-punctuation")
+            unknown = sorted(set(ipa) - self.vocab.keys())
+            record = dict(normalized=text, ge2pe=phonemes, ipa=ipa, unknown=unknown,
+                          ipa_before_corrections=original, corrections=corrections)
+            try:
+                record["ipa"] = self.validate(ipa, self.vocab)
+                if not 1 <= len(record["ipa"]) <= 510:
+                    raise ValueError("phoneme sequence outside context window")
+            except ValueError as error:
+                record["frontend_error"] = str(error)
+            records.append(record)
+        return records
+
+
+def tokenize_phones(ipa, vocab):
+    tokens, positions, substitutions = [], [], Counter()
+    for index, phone in enumerate(ipa, 1):
+        if phone in MARKS:
+            continue
+        canonical = {"ʧ": "tʃ", "ʤ": "dʒ"}.get(phone, phone)
+        if canonical in vocab:
+            parts = (canonical,)
+        elif phone in {"ʧ", "ʤ"} and all(part in vocab for part in ALIASES[phone][1:]):
+            parts = ALIASES[phone][1:]
+        else:
+            alternatives = [part for part in ALIASES.get(phone, ()) if part in vocab]
+            if not alternatives:
+                raise ValueError(f"phone outside alignment vocabulary: {phone!r}")
+            parts = (alternatives[0],)
+        if parts != (phone,):
+            substitutions[f"{phone} → {' '.join(parts)}"] += 1
+        tokens.extend(vocab[part] for part in parts)
+        positions.extend([index] * len(parts))
+    if not tokens:
+        raise ValueError("no alignable phones")
+    return tokens, positions, dict(substitutions)
+
+
+def force_align(log_probs, labels, blank):
+    labels = np.asarray(labels, dtype=np.int64)
+    states = np.full(labels.size * 2 + 1, blank, dtype=np.int64)
+    states[1::2] = labels
+    skip = np.zeros(states.size, dtype=bool)
+    skip[2:] = (states[2:] != states[:-2]) & (states[2:] != blank)
+    old = np.full(states.size, -np.inf, dtype=np.float32)
+    old[0] = 0
+    moves = np.empty((len(log_probs), states.size), dtype=np.uint8)
+    selected = log_probs[:, states]
+    scores = np.empty((3, states.size), dtype=np.float32)
+    for index, emission in enumerate(selected):
+        scores[0] = old
+        scores[1, 0] = -np.inf
+        scores[1, 1:] = old[:-1]
+        scores[2, :2] = -np.inf
+        scores[2, 2:] = np.where(skip[2:], old[:-2], -np.inf)
+        moves[index] = scores.argmax(axis=0)
+        old = scores.max(axis=0) + emission
+    state = states.size - 2 + int(old[-1] > old[-2])
+    if not np.isfinite(old[state]):
+        raise ValueError("CTC path has no finite score")
+    score = float(old[state]) / len(log_probs)
+    path = np.empty(len(log_probs), dtype=np.int32)
+    for index in range(len(log_probs) - 1, -1, -1):
+        path[index] = state
+        state -= int(moves[index, state])
+    hits = [np.flatnonzero(path == 2 * index + 1) for index in range(len(labels))]
+    if not all(len(hit) for hit in hits):
+        raise ValueError("CTC path skipped a phone")
+    return hits, score
+
+
+def duration_targets(hits, positions, phones, frames):
+    count = len(phones) + 2
+    if count > frames:
+        raise ValueError("more input tokens than acoustic frames")
+    seen = sorted(set(positions))
+    centers = [0.0]
+    for index in seen:
+        token_frames = np.concatenate([hit for i, hit in zip(positions, hits) if i == index])
+        centers.append((float(token_frames.mean()) * 320 + 200) / 400)
+    centers.append(float(frames))
+    token_centers = np.interp(np.arange(count), [0, *seen, count - 1], centers)
+    boundaries = np.rint((token_centers[:-1] + token_centers[1:]) / 2).astype(int)
+    for index in range(len(boundaries)):
+        minimum = boundaries[index - 1] + 1 if index else 1
+        maximum = frames - (len(boundaries) - index)
+        boundaries[index] = np.clip(boundaries[index], minimum, maximum)
+    durations = np.diff(np.r_[0, boundaries, frames])
+    assert len(durations) == count and durations.sum() == frames and min(durations) > 0
+    return durations.tolist()
+
+
+class AcousticAligner:
+    def __init__(self, path, device):
+        self.feature = AutoFeatureExtractor.from_pretrained(path, local_files_only=True)
+        self.model = AutoModelForCTC.from_pretrained(path, local_files_only=True).eval().to(device)
+        self.device = device
+        self.vocab = json.loads((path / "vocab.json").read_text())
+        self.blank = self.model.config.pad_token_id
+
+    @torch.inference_mode()
+    def batch(self, rows):
+        signals, lengths = [], []
+        for row in rows:
+            samples = read_audio(ROOT / row["wav"], SR)
+            signals.append(resample_poly(samples, 2, 3))
+            lengths.append(round(len(samples) / FRAME))
+        features = self.feature(signals, sampling_rate=16000, padding=True,
+                                return_attention_mask=True, return_tensors="pt").to(self.device)
+        log_probs = self.model(**features).logits.float().log_softmax(-1).cpu().numpy()
+        n_frames = self.model._get_feat_extract_output_lengths(torch.tensor([len(s) for s in signals])).tolist()
+        outputs = []
+        for row, scores, n, frames in zip(rows, log_probs, n_frames, lengths):
+            scores = scores[:n]
+            result = {}
+            try:
+                phones = row["ipa"]
+                tokens, positions, aliases = tokenize_phones(phones, self.vocab)
+                hits, score = force_align(scores, tokens, self.blank)
+                _, reversed_score = force_align(scores, tokens[::-1], self.blank)
+                means = [float(scores[hit, token].mean()) for hit, token in zip(hits, tokens)]
+                durations = duration_targets(hits, positions, phones, frames)
+                result.update(durations=durations, ctc_frames=n, ctc_score=score, reverse_margin=score-reversed_score,
+                              phone_log_probability=float(np.mean(means)), low_probability_fraction=float(np.mean(np.array(means)<-4)),
+                              first_phone_s=float((hits[0][0]*320+200)/16000),
+                              last_phone_s=float((hits[-1][-1]*320+200)/16000),
+                              alias_counts=aliases)
+            except ValueError as error:
+                result["alignment_error"] = str(error)
+            outputs.append(result)
+        return outputs
+
+
+def make_rows(pilot_only):
+    all_rows = load_csv(PHASE1 / "phoneme-audit.csv")
+    pilot = {row["id"]: row["split"] for row in load_csv(PHASE1 / "pilot.csv")}
+    holdout = set(json.loads((PHASE1 / "data-audit.json").read_text())["test_articles"])
+    holdout_texts = {row["text"] for row in all_rows if row["article"] in holdout}
+    examples = load_csv(PHASE1 / "evaluation.csv")
+    rows = []
+    for row in all_rows:
+        if pilot_only and row["id"] not in pilot:
+            continue
+        if row["article"] not in holdout and row["text"] in holdout_texts:
+            continue
+        rows.append(dict(id=row["id"], article=row["article"], text=row["text"],
+                         split="test" if row["article"] in holdout else "train",
+                         pilot=pilot.get(row["id"], ""), seconds=float(row["seconds"]),
+                         espeak_ipa=row["kokoro_ipa"], wav=f"data/prepared/manatts-24k/wavs/{row['id']}.wav"))
+    rows.extend(dict(id=row["id"], text=row["text"], split="novel", pilot="", wav="",
+                     espeak_ipa=row["kokoro_ipa"]) for row in examples if not row["wav"])
+    rows.extend(dict(id=uid, text=text, split="probe", pilot="", wav="") for uid, text in PROBES)
+    return rows
+
+
+def expanded_rows(metadata):
+    previous = json.loads((OUT / "full.json").read_text(encoding="utf-8"))
+    heldout = [row for row in previous if row["split"] != "train"]
+    heldout_articles = {row["article"] for row in heldout if row["split"] == "test"}
+    heldout_texts = {row["text"] for row in heldout}
+    rows = []
+    seen = set()
+    metadata = metadata.resolve()
+    with metadata.open(encoding="utf-8", newline="") as stream:
+        for entry in csv.DictReader(stream, delimiter="|"):
+            uid = entry["id"]
+            match = re.fullmatch(r"mana_\d+_(\d+)-\d+", uid)
+            if not match or uid in seen:
+                raise ValueError(f"invalid or repeated utterance id: {uid}")
+            seen.add(uid)
+            article = match[1]
+            if article in heldout_articles or entry["text"] in heldout_texts:
+                continue
+            wav = (metadata.parent / "wavs" / f"{uid}.wav").relative_to(ROOT)
+            rows.append(dict(id=uid, article=article, text=entry["text"], split="train",
+                             pilot="", seconds=float(entry["seconds"]), wav=str(wav)))
+    return rows + heldout
+
+
+def batches(rows, batch_size):
+    for index in range(0, len(rows), batch_size):
+        yield rows[index:index+batch_size]
+
+
+def run(args):
+    torch.set_num_threads(4)
+    torch.set_float32_matmul_precision("high")
+    start = time.perf_counter()
+    metadata = getattr(args, "metadata", None)
+    label = args.label if metadata else "pilot" if args.pilot else "full"
+    rows = expanded_rows(metadata) if metadata else make_rows(args.pilot)
+    previous = {}
+    if not args.pilot:
+        for name in ("pilot.json", f"{label}-frontend.json", f"{label}-progress.json", f"{label}.json"):
+            if name == "full.json" and not metadata:
+                continue
+            path = OUT / name
+            if path.exists():
+                previous.update({row["id"]: row for row in json.loads(path.read_text())})
+    for row in rows:
+        cached = previous.get(row["id"])
+        if (cached and cached["text"] == row["text"] and cached["split"] == row["split"]
+                and cached["wav"] == row["wav"] and cached.get("seconds") == row.get("seconds")):
+            row.update(cached)
+    pending = sorted((row for row in rows if "ipa" not in row), key=lambda row: len(row["text"]))
+    if pending:
+        frontend = PersianFrontend(args.assets, args.device)
+        for index, batch in enumerate(batches(pending, args.batch_size), 1):
+            for row, result in zip(batch, frontend.batch([row["text"] for row in batch])):
+                row.update(result)
+            if index % 10 == 0:
+                print("phonemized", min(index * args.batch_size, len(pending)), "of", len(pending), flush=True)
+            if metadata and index % 100 == 0:
+                save_json(OUT / f"{label}-progress.json", rows)
+        del frontend
+        torch.cuda.empty_cache()
+    save_json(OUT / f"{label}-frontend.json", rows)
+    pending = sorted((row for row in rows if row["wav"] and "frontend_error" not in row
+                      and "durations" not in row and "alignment_error" not in row),
+                     key=lambda row: row["seconds"])
+    if pending:
+        aligner = AcousticAligner(args.assets / "align", args.device)
+        for index, batch in enumerate(batches(pending, args.batch_size), 1):
+            for row, result in zip(batch, aligner.batch(batch)):
+                row.update(result)
+            if index % 10 == 0:
+                print("aligned", min(index * args.batch_size, len(pending)), "of", len(pending), flush=True)
+            if not args.pilot and index % 20 == 0:
+                save_json(OUT / f"{label}-progress.json", rows)
+    save_json(OUT / f"{label}.json", rows)
+    if not args.pilot:
+        (OUT / f"{label}-progress.json").unlink(missing_ok=True)
+    summary = dict(rows=dict(Counter(row["split"] for row in rows)),
+                   frontend_errors=[row["id"] for row in rows if "frontend_error" in row],
+                   alignment_errors={row["id"]:row["alignment_error"] for row in rows if "alignment_error" in row},
+                   aligned_by_split=dict(Counter(row["split"] for row in rows if "durations" in row)),
+                   seconds=time.perf_counter()-start)
+    save_json(OUT / f"{label}-preparation.json", summary)
+    print(summary, flush=True)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--assets", required=True, type=Path)
+    parser.add_argument("--device", default="cuda")
+    parser.add_argument("--batch-size", default=8, type=int)
+    parser.add_argument("--pilot", action="store_true")
+    parser.add_argument("--metadata", type=Path, help="prepared dataset manifest for an expanded run")
+    parser.add_argument("--label", help="basename of the expanded output manifest")
+    args = parser.parse_args()
+    if args.metadata and (args.pilot or not args.label or args.label in {"pilot", "full"}
+                          or not re.fullmatch(r"[a-zA-Z0-9_-]+", args.label)):
+        parser.error("--metadata requires a distinct --label containing letters, digits, dashes or underscores")
+    if args.batch_size < 1:
+        parser.error("--batch-size must be positive")
+    run(args)

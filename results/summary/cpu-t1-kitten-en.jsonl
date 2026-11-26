@@ -1,0 +1,1 @@
+{"model": "kitten-en", "provider": "cpu", "threads": 1, "sample_rate": 24000, "load_s": 0.29, "rss_delta_mb": 319, "runs": [{"prompt": 0, "chars": 49, "audio_s": 3.58, "gen_s": 0.594, "rtf": 0.1662}, {"prompt": 1, "chars": 91, "audio_s": 7.87, "gen_s": 1.176, "rtf": 0.1495}, {"prompt": 2, "chars": 202, "audio_s": 14.55, "gen_s": 2.148, "rtf": 0.1476}]}

@@ -1,0 +1,183 @@
+"""Turn ManaTTS parquet parts into a training-ready folder of 24 kHz WAV files plus a metadata table.
+
+Steps per segment: filter by alignment quality and length, normalize the Persian text, trim edge silence,
+resample 44.1 kHz -> 24 kHz, normalize loudness, write WAV. Parts are streamed one at a time (memory safe).
+
+    python prepare_manatts.py --quality high            # strict transcripts (default)
+    python prepare_manatts.py --quality high middle     # also keep MIDDLE alignment quality
+"""
+
+import argparse
+import csv
+import random
+import re
+import wave
+from pathlib import Path
+
+import numpy as np
+import pyarrow.parquet as pq
+from scipy.signal import resample_poly
+
+ROOT = Path(__file__).resolve().parent.parent
+TARGET_SR = 24000
+TARGET_RMS_DBFS = -23.0
+PEAK_LIMIT = 0.97
+MIN_SEC, MAX_SEC = 1.0, 12.0
+
+ARABIC_TO_PERSIAN = str.maketrans({"ي": "ی", "ك": "ک", "ۀ": "هٔ", "ة": "ه", "ؤ": "و"})
+DIACRITICS = re.compile("[ً-ْٰـ]")  # tashkeel and tatweel
+EASTERN_DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩0123456789", "۰۱۲۳۴۵۶۷۸۹۰۱۲۳۴۵۶۷۸۹")
+
+
+def normalize_text(text: str) -> str:
+    text = text.translate(ARABIC_TO_PERSIAN)
+    text = DIACRITICS.sub("", text)
+    text = text.translate(EASTERN_DIGITS)
+    text = re.sub(r"[‌]{2,}", "‌", text)
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def trim_silence(x: np.ndarray, sr: int, pad_s: float = 0.12, floor_db: float = -45.0) -> np.ndarray:
+    """Cut leading/trailing audio below floor_db (relative to peak), keeping a short pad."""
+    frame = int(0.01 * sr)
+    n = len(x) // frame
+    if n < 3:
+        return x
+    env = np.sqrt((x[: n * frame].reshape(n, frame) ** 2).mean(axis=1)) + 1e-9
+    db = 20 * np.log10(env / env.max())
+    active = np.where(db > floor_db)[0]
+    if len(active) == 0:
+        return x
+    start = max(0, (active[0] * frame) - int(pad_s * sr))
+    end = min(len(x), ((active[-1] + 1) * frame) + int(pad_s * sr))
+    return x[start:end]
+
+
+def process(audio: np.ndarray, sr: int) -> np.ndarray | None:
+    if sr <= 0 or audio.ndim != 1 or audio.size == 0 or not np.isfinite(audio).all():
+        return None
+    if np.std(audio) < 1e-4:
+        return None
+    x = trim_silence(audio, sr)
+    if sr != TARGET_SR:
+        g = np.gcd(sr, TARGET_SR)
+        x = resample_poly(x, TARGET_SR // g, sr // g)
+    rms = float(np.sqrt(np.mean(x**2)))
+    if rms < 1e-4:
+        return None
+    x = x * (10 ** (TARGET_RMS_DBFS / 20) / rms)
+    peak = float(np.abs(x).max())
+    if peak > PEAK_LIMIT:
+        x = x * (PEAK_LIMIT / peak)
+    return x
+
+
+def write_wav(path: Path, x: np.ndarray) -> None:
+    pcm = (np.clip(x, -1, 1) * 32767).astype("<i2")
+    with wave.open(str(path), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(TARGET_SR)
+        w.writeframes(pcm.tobytes())
+
+
+META_COLUMNS = ["file name", "transcript", "duration", "match quality", "samplerate"]
+
+
+def sample_candidates(parts, quality, excluded_articles, hours, seed):
+    candidates = []
+    for part in parts:
+        meta = pq.read_table(part, columns=META_COLUMNS).to_pydict()
+        for i, (name, text, duration, label, rate) in enumerate(zip(*(meta[key] for key in META_COLUMNS))):
+            article, _, segment = Path(name).stem.partition("-")
+            if not (article.isdecimal() and segment.isdecimal()) or article in excluded_articles:
+                continue
+            if label in quality and MIN_SEC <= duration <= MAX_SEC and rate > 0 and len(normalize_text(text or "")) >= 3:
+                candidates.append((part, i, duration))
+    random.Random(seed).shuffle(candidates)
+    selection = {}
+    seconds = 0.0
+    for part, index, duration in candidates:
+        selection.setdefault(part, set()).add(index)
+        seconds += duration
+        if seconds >= hours * 3600:
+            return selection
+    raise ValueError(f"only {seconds / 3600:.2f} eligible hours available")
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--src", type=Path, default=ROOT / "data/persian/manatts/dataset")
+    ap.add_argument("--out", type=Path, default=ROOT / "data/prepared/manatts-24k")
+    ap.add_argument("--quality", nargs="+", default=["high"], choices=["high", "middle"])
+    ap.add_argument("--limit", type=int, default=0, help="stop after N kept segments (testing)")
+    ap.add_argument("--candidate-hours", type=float, help="sample this many hours before trimming, across all shards")
+    ap.add_argument("--exclude-articles", nargs="*", default=[])
+    ap.add_argument("--seed", type=int, default=2026)
+    args = ap.parse_args()
+    parts = sorted(args.src.glob("*.parquet"))
+    if not parts:
+        ap.error(f"no Parquet files found in {args.src}")
+    keep_quality = {q.upper() for q in args.quality}
+    selection = None
+    if args.candidate_hours is not None:
+        if not np.isfinite(args.candidate_hours) or args.candidate_hours <= 0 or args.limit:
+            ap.error("--candidate-hours must be positive and cannot be used with --limit")
+        selection = sample_candidates(parts, keep_quality, set(args.exclude_articles), args.candidate_hours, args.seed)
+    elif args.exclude_articles:
+        ap.error("--exclude-articles requires --candidate-hours")
+    (args.out / "wavs").mkdir(parents=True, exist_ok=True)
+
+    stats = {"seen": 0, "kept": 0, "reason_quality": 0, "reason_length": 0, "reason_text": 0, "reason_silent": 0}
+    kept_seconds = 0.0
+    rows = []
+    for part in parts:
+        if selection is not None and part not in selection:
+            continue
+        meta = pq.read_table(part, columns=META_COLUMNS).to_pydict()
+        want = []
+        for i in range(len(meta["duration"])):
+            if selection is not None and i not in selection[part]:
+                continue
+            stats["seen"] += 1
+            if meta["match quality"][i] not in keep_quality:
+                stats["reason_quality"] += 1
+            elif not (MIN_SEC <= meta["duration"][i] <= MAX_SEC):
+                stats["reason_length"] += 1
+            elif len(normalize_text(meta["transcript"][i])) < 3:
+                stats["reason_text"] += 1
+            else:
+                want.append(i)
+        if not want:
+            continue
+        audio = pq.read_table(part, columns=["audio"]).column("audio").combine_chunks()
+        offs, vals = audio.offsets.to_numpy(), audio.values.to_numpy(zero_copy_only=False)
+        part_id = part.stem.split("_")[-1]
+        for i in want:
+            y = process(np.asarray(vals[offs[i] : offs[i + 1]], dtype=np.float64), int(meta["samplerate"][i]))
+            if y is None:
+                stats["reason_silent"] += 1
+                continue
+            utt = f"mana_{part_id}_{Path(meta['file name'][i]).stem}"
+            write_wav(args.out / "wavs" / f"{utt}.wav", y)
+            sec = len(y) / TARGET_SR
+            kept_seconds += sec
+            stats["kept"] += 1
+            rows.append((utt, normalize_text(meta["transcript"][i]), round(sec, 3), meta["match quality"][i]))
+            if args.limit and stats["kept"] >= args.limit:
+                break
+        del audio, vals, offs
+        if args.limit and stats["kept"] >= args.limit:
+            break
+
+    pending = args.out / "metadata.csv.part"
+    with pending.open("w", encoding="utf-8", newline="") as fh:
+        w = csv.writer(fh, delimiter="|")
+        w.writerow(["id", "text", "seconds", "quality"])
+        w.writerows(rows)
+    pending.replace(args.out / "metadata.csv")
+    print({**stats, "hours_kept": round(kept_seconds / 3600, 2), "sample_rate": TARGET_SR})
+
+
+if __name__ == "__main__":
+    main()

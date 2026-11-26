@@ -1,0 +1,7 @@
+**
+!requirements-cpu.txt
+!bench/
+!bench/run_bench.py
+!bench/prompts.json
+!models/
+!models/**

@@ -1,0 +1,1 @@
+{"model": "kitten-en-v02-fp16", "provider": "cuda", "threads": 4, "sample_rate": 24000, "load_s": 0.5, "rss_delta_mb": 1970, "runs": [{"prompt": 0, "chars": 49, "audio_s": 3.73, "gen_s": 0.275, "rtf": 0.0738}, {"prompt": 1, "chars": 91, "audio_s": 7.18, "gen_s": 0.591, "rtf": 0.0823}, {"prompt": 2, "chars": 202, "audio_s": 13.58, "gen_s": 1.156, "rtf": 0.0852}]}

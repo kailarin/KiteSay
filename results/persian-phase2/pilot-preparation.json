@@ -1,0 +1,15 @@
+{
+  "rows": {
+    "train": 24,
+    "test": 12,
+    "novel": 2,
+    "probe": 7
+  },
+  "frontend_errors": [],
+  "alignment_errors": {},
+  "aligned_by_split": {
+    "train": 24,
+    "test": 12
+  },
+  "seconds": 3.003020577000143
+}

@@ -1,0 +1,29 @@
+# Local Python environments and caches
+/.venv/
+/.venv-*/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Local data, model packages and dependency binaries
+/data/
+/models/
+/third_party/wheels/*.whl
+
+# Generated benchmark and training artifacts
+/results/audio/
+/results/persian-phase1/*
+!/results/persian-phase1/*.py
+/results/persian-phase2/*
+!/results/persian-phase2/*.py
+!/results/persian-phase2/*-preparation.json
+!/results/persian-phase2/*-comparison.json
+!/results/persian-phase2/question-contour-experiment.json
+!/results/persian-phase2/voice-casting-selection.json
+!/results/persian-phase2/evaluation-selected-voice-confirmation/
+/results/persian-phase2/evaluation-selected-voice-confirmation/*
+!/results/persian-phase2/evaluation-selected-voice-confirmation/voice-one.json
+!/results/persian-phase2/evaluation-selected-voice-confirmation/metrics.json
+!/results/persian-phase2/evaluation-scale-matched/
+/results/persian-phase2/evaluation-scale-matched/*
+!/results/persian-phase2/evaluation-scale-matched/metrics.json

@@ -1,0 +1,18 @@
+{
+  "rows": {
+    "train": 1518,
+    "test": 56,
+    "novel": 2,
+    "probe": 7
+  },
+  "frontend_errors": [],
+  "alignment_errors": {
+    "mana_040_229-87": "more input tokens than acoustic frames",
+    "mana_040_444-9": "CTC path has no finite score"
+  },
+  "aligned_by_split": {
+    "train": 1516,
+    "test": 56
+  },
+  "seconds": 28.47347917000002
+}

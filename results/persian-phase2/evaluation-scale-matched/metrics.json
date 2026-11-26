@@ -1,0 +1,194 @@
+{
+  "ava": {
+    "all": {
+      "clips": 5,
+      "cer": 0.04128440366972477,
+      "wer": 0.21052631578947367,
+      "median_abs_duration_error_s": 0.32400000000000073
+    },
+    "common_five": {
+      "clips": 5,
+      "cer": 0.04128440366972477,
+      "wer": 0.21052631578947367,
+      "median_abs_duration_error_s": 0.32400000000000073
+    },
+    "articles": {
+      "clips": 3,
+      "cer": 0.035211267605633804,
+      "wer": 0.16666666666666666,
+      "median_abs_duration_error_s": 0.32400000000000073
+    },
+    "pilot_and_novel": {
+      "clips": 5,
+      "cer": 0.04128440366972477,
+      "wer": 0.21052631578947367,
+      "median_abs_duration_error_s": 0.32400000000000073
+    }
+  },
+  "base-contextual": {
+    "all": {
+      "clips": 58,
+      "cer": 0.18996734936182844,
+      "wer": 0.6572769953051644,
+      "median_synthesis_s": 0.053485362999936115,
+      "median_rtf": 0.008249455340335252,
+      "clipped_samples": 0,
+      "median_abs_duration_error_s": 0.4814999999999996
+    },
+    "common_five": {
+      "clips": 5,
+      "cer": 0.16055045871559634,
+      "wer": 0.6140350877192983,
+      "median_synthesis_s": 0.04280334600025526,
+      "median_rtf": 0.008567168316844936,
+      "clipped_samples": 0,
+      "median_abs_duration_error_s": 0.5090000000000003
+    },
+    "articles": {
+      "clips": 56,
+      "cer": 0.19070756149407836,
+      "wer": 0.6582430806257521,
+      "median_synthesis_s": 0.05387330349981312,
+      "median_rtf": 0.008246973172167292,
+      "clipped_samples": 0,
+      "median_abs_duration_error_s": 0.4814999999999996
+    },
+    "pilot_and_novel": {
+      "clips": 14,
+      "cer": 0.18712574850299402,
+      "wer": 0.6107784431137725,
+      "median_synthesis_s": 0.04382800100006534,
+      "median_rtf": 0.008508125266698266,
+      "clipped_samples": 0,
+      "median_abs_duration_error_s": 0.4135000000000004
+    }
+  },
+  "phase1": {
+    "all": {
+      "clips": 5,
+      "cer": 0.1743119266055046,
+      "wer": 0.5263157894736842,
+      "median_abs_duration_error_s": 0.43400000000000016
+    },
+    "common_five": {
+      "clips": 5,
+      "cer": 0.1743119266055046,
+      "wer": 0.5263157894736842,
+      "median_abs_duration_error_s": 0.43400000000000016
+    },
+    "articles": {
+      "clips": 3,
+      "cer": 0.176056338028169,
+      "wer": 0.5,
+      "median_abs_duration_error_s": 0.43400000000000016
+    },
+    "pilot_and_novel": {
+      "clips": 5,
+      "cer": 0.1743119266055046,
+      "wer": 0.5263157894736842,
+      "median_abs_duration_error_s": 0.43400000000000016
+    }
+  },
+  "reference": {
+    "all": {
+      "clips": 56,
+      "cer": 0.11418159732766474,
+      "wer": 0.4007220216606498,
+      "median_abs_duration_error_s": 0.0
+    },
+    "common_five": {
+      "clips": 3,
+      "cer": 0.04929577464788732,
+      "wer": 0.16666666666666666,
+      "median_abs_duration_error_s": 0.0
+    },
+    "articles": {
+      "clips": 56,
+      "cer": 0.11418159732766474,
+      "wer": 0.4007220216606498,
+      "median_abs_duration_error_s": 0.0
+    },
+    "pilot_and_novel": {
+      "clips": 12,
+      "cer": 0.08277027027027027,
+      "wer": 0.3356164383561644,
+      "median_abs_duration_error_s": 0.0
+    }
+  },
+  "training-scale-matched-2h-epoch-1": {
+    "all": {
+      "clips": 58,
+      "cer": 0.19620065301276343,
+      "wer": 0.6561032863849765,
+      "median_synthesis_s": 0.04866635899998073,
+      "median_rtf": 0.008291961191877646,
+      "clipped_samples": 0,
+      "median_abs_duration_error_s": 0.6795
+    },
+    "common_five": {
+      "clips": 5,
+      "cer": 0.1743119266055046,
+      "wer": 0.5789473684210527,
+      "median_synthesis_s": 0.039301493000039045,
+      "median_rtf": 0.008805597037049695,
+      "clipped_samples": 0,
+      "median_abs_duration_error_s": 0.23399999999999999
+    },
+    "articles": {
+      "clips": 56,
+      "cer": 0.19678105071363497,
+      "wer": 0.6594464500601684,
+      "median_synthesis_s": 0.04909689700002673,
+      "median_rtf": 0.008288083004456052,
+      "clipped_samples": 0,
+      "median_abs_duration_error_s": 0.6795
+    },
+    "pilot_and_novel": {
+      "clips": 14,
+      "cer": 0.18413173652694612,
+      "wer": 0.6047904191616766,
+      "median_synthesis_s": 0.042234314999859635,
+      "median_rtf": 0.008327749255160739,
+      "clipped_samples": 0,
+      "median_abs_duration_error_s": 0.4175000000000004
+    }
+  },
+  "training-scale-matched-30h-epoch-1": {
+    "all": {
+      "clips": 58,
+      "cer": 0.2163846838824577,
+      "wer": 0.6643192488262911,
+      "median_synthesis_s": 0.04687931800003753,
+      "median_rtf": 0.00822250243767345,
+      "clipped_samples": 0,
+      "median_abs_duration_error_s": 0.7210000000000001
+    },
+    "common_five": {
+      "clips": 5,
+      "cer": 0.24770642201834864,
+      "wer": 0.7192982456140351,
+      "median_synthesis_s": 0.040624523000133195,
+      "median_rtf": 0.008977795138150982,
+      "clipped_samples": 0,
+      "median_abs_duration_error_s": 0.13400000000000034
+    },
+    "articles": {
+      "clips": 56,
+      "cer": 0.2168235651381719,
+      "wer": 0.6630565583634176,
+      "median_synthesis_s": 0.0478242300000602,
+      "median_rtf": 0.008214511343233803,
+      "clipped_samples": 0,
+      "median_abs_duration_error_s": 0.7210000000000001
+    },
+    "pilot_and_novel": {
+      "clips": 14,
+      "cer": 0.23652694610778444,
+      "wer": 0.6946107784431138,
+      "median_synthesis_s": 0.04096618099970328,
+      "median_rtf": 0.008353484621937742,
+      "clipped_samples": 0,
+      "median_abs_duration_error_s": 0.2550000000000001
+    }
+  }
+}

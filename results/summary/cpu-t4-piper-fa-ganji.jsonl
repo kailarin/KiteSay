@@ -1,0 +1,1 @@
+{"model": "piper-fa-ganji", "provider": "cpu", "threads": 4, "sample_rate": 22050, "load_s": 0.36, "rss_delta_mb": 610, "runs": [{"prompt": 0, "chars": 60, "audio_s": 5.41, "gen_s": 0.126, "rtf": 0.0233}, {"prompt": 1, "chars": 83, "audio_s": 8.48, "gen_s": 0.197, "rtf": 0.0232}, {"prompt": 2, "chars": 177, "audio_s": 15.14, "gen_s": 0.356, "rtf": 0.0235}]}

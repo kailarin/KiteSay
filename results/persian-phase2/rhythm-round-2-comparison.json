@@ -1,0 +1,111 @@
+{
+  "register": "colloquial",
+  "screening": [
+    {
+      "label": "rhythm-round-2-calibration-04",
+      "strength": 0.4,
+      "metrics": {
+        "clips": 11,
+        "cer": 0.08396946564885496,
+        "wer": 0.48,
+        "median_synthesis_s": 0.039165104999938194,
+        "median_rtf": 0.01058516351349681,
+        "clipped_samples": 0
+      },
+      "same_duration": true,
+      "extra_char_errors": 0,
+      "extra_word_errors": 0,
+      "passed": true,
+      "timing_improvement_ms": 0.6037427677292762
+    },
+    {
+      "label": "rhythm-round-2-calibration-07",
+      "strength": 0.7,
+      "metrics": {
+        "clips": 11,
+        "cer": 0.09541984732824428,
+        "wer": 0.5066666666666667,
+        "median_synthesis_s": 0.03905987799998911,
+        "median_rtf": 0.010756588137908318,
+        "clipped_samples": 0
+      },
+      "same_duration": true,
+      "extra_char_errors": 3,
+      "extra_word_errors": 2,
+      "passed": false,
+      "timing_improvement_ms": 1.6846651418604637
+    },
+    {
+      "label": "rhythm-round-2-calibration-1",
+      "strength": 1.0,
+      "metrics": {
+        "clips": 11,
+        "cer": 0.08015267175572519,
+        "wer": 0.49333333333333335,
+        "median_synthesis_s": 0.038048451000008754,
+        "median_rtf": 0.010472005833340367,
+        "clipped_samples": 0
+      },
+      "same_duration": true,
+      "extra_char_errors": -1,
+      "extra_word_errors": 1,
+      "passed": true,
+      "timing_improvement_ms": 2.5665360730844746
+    }
+  ],
+  "confirmation": {
+    "state": "candidate-passed",
+    "selected_strength": 1.0,
+    "baseline": {
+      "label": "rhythm-round-2-confirmation-base",
+      "metrics": {
+        "clips": 12,
+        "cer": 0.10372340425531915,
+        "wer": 0.3942307692307692,
+        "median_synthesis_s": 0.04062639400001444,
+        "median_rtf": 0.00937051182319925,
+        "clipped_samples": 0
+      }
+    },
+    "candidate": {
+      "label": "rhythm-round-2-confirmation-candidate",
+      "strength": 1.0,
+      "metrics": {
+        "clips": 12,
+        "cer": 0.10638297872340426,
+        "wer": 0.3942307692307692,
+        "median_synthesis_s": 0.04152823099997249,
+        "median_rtf": 0.009577573570879632,
+        "clipped_samples": 0
+      },
+      "same_duration": true,
+      "extra_char_errors": 1,
+      "extra_word_errors": 0,
+      "passed": true,
+      "timing_improvement_ms": 1.109728376866677
+    }
+  },
+  "validation_timing_mae_ms": {
+    "base": 19.716490830726404,
+    "0.4": 19.112748062997127,
+    "0.7": 18.03182568886594,
+    "1": 17.14995475764193
+  },
+  "heldout_timing_mae_ms": {
+    "base": 19.421094304236064,
+    "0.4": 19.160438410062433,
+    "0.7": 18.845588798192495,
+    "1": 18.311365927369387
+  },
+  "screening_baseline": {
+    "label": "rhythm-round-2-calibration-base",
+    "metrics": {
+      "clips": 11,
+      "cer": 0.08396946564885496,
+      "wer": 0.48,
+      "median_synthesis_s": 0.03926260200000797,
+      "median_rtf": 0.010887642758618688,
+      "clipped_samples": 0
+    }
+  }
+}

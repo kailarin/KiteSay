@@ -1,0 +1,12 @@
+{
+  "en": [
+    "Hello, this is a short test of the speech engine.",
+    "On the twelfth of March, the package arrived at 4:30 in the afternoon and cost 129 dollars.",
+    "Speech synthesis has improved dramatically in recent years, but running it fast on ordinary hardware, in many languages, with natural rhythm and clear pronunciation, is still a hard engineering problem."
+  ],
+  "fa": [
+    "سلام، این یک آزمایش کوتاه برای موتور تبدیل متن به گفتار است.",
+    "بسته در تاریخ ۱۲ اسفند ساعت ۴ و ۳۰ دقیقه بعدازظهر رسید و ۱۲۹ هزار تومان هزینه داشت.",
+    "تبدیل متن به گفتار در سال‌های اخیر پیشرفت زیادی کرده است، اما اجرای سریع آن روی سخت‌افزار معمولی، در زبان‌های متعدد، با ریتم طبیعی و تلفظ روشن، هنوز یک مسئله‌ی مهندسی دشوار است."
+  ]
+}

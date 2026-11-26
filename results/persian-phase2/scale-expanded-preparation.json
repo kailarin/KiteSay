@@ -1,0 +1,22 @@
+{
+  "rows": {
+    "train": 29473,
+    "test": 56,
+    "novel": 2,
+    "probe": 7
+  },
+  "frontend_errors": [],
+  "alignment_errors": {
+    "mana_015_224-37": "CTC path has no finite score",
+    "mana_021_100-75": "more input tokens than acoustic frames",
+    "mana_040_229-87": "more input tokens than acoustic frames",
+    "mana_040_444-9": "CTC path has no finite score",
+    "mana_045_262-35": "more input tokens than acoustic frames",
+    "mana_051_211-83": "more input tokens than acoustic frames"
+  },
+  "aligned_by_split": {
+    "train": 29467,
+    "test": 56
+  },
+  "seconds": 739.2489353810001
+}

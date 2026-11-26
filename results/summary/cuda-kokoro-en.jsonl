@@ -1,0 +1,1 @@
+{"model": "kokoro-en", "provider": "cuda", "threads": 4, "sample_rate": 24000, "load_s": 0.96, "rss_delta_mb": 1773, "runs": [{"prompt": 0, "chars": 49, "audio_s": 2.62, "gen_s": 0.037, "rtf": 0.0143}, {"prompt": 1, "chars": 91, "audio_s": 5.88, "gen_s": 0.113, "rtf": 0.0192}, {"prompt": 2, "chars": 202, "audio_s": 11.36, "gen_s": 0.307, "rtf": 0.027}]}

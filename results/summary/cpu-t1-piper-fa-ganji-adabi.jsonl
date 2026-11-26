@@ -1,0 +1,1 @@
+{"model": "piper-fa-ganji-adabi", "provider": "cpu", "threads": 1, "sample_rate": 22050, "load_s": 0.39, "rss_delta_mb": 660, "runs": [{"prompt": 0, "chars": 60, "audio_s": 5.98, "gen_s": 0.351, "rtf": 0.0586}, {"prompt": 1, "chars": 83, "audio_s": 9.46, "gen_s": 0.567, "rtf": 0.0599}, {"prompt": 2, "chars": 177, "audio_s": 17.04, "gen_s": 1.094, "rtf": 0.0642}]}
