@@ -13,6 +13,7 @@ from scipy.signal import resample_poly
 from transformers import AutoFeatureExtractor, AutoModelForCTC, AutoTokenizer, T5ForConditionalGeneration
 
 from audio_io import read_audio
+from pronunciation import restore_spelling
 
 OUT = Path(__file__).resolve().parent
 ROOT = OUT.parents[1]
@@ -20,6 +21,7 @@ PHASE1 = OUT.parent / "persian-phase1"
 SR = 24000
 FRAME = 600
 MARKS = frozenset(' ;:,.!?—…“”"()ˈˌː')
+FRONTEND_VERSION = 2
 ALIASES = {"ʧ": ("tʃ", "t", "ʃ"), "ʤ": ("dʒ", "d", "ʒ"), "ɒ": ("ɑ",),
            "ɣ": ("ɣ", "ʁ"), "ɡ": ("g",), "ɾ": ("r",), "æ": ("a",)}
 PROBES = [
@@ -63,7 +65,7 @@ class PersianFrontend:
         self.apply = apply_lexicon
 
     @torch.inference_mode()
-    def batch(self, texts, **generation_options):
+    def batch(self, texts, *, preserve_pauses=False, **generation_options):
         normalized = [self.normalize(text, spoken=True) for text in texts]
         inputs = self.tokenizer(normalized, padding=True, add_special_tokens=False,
                                 return_attention_mask=True, return_tensors="pt").to(self.device)
@@ -75,18 +77,15 @@ class PersianFrontend:
         records = []
         for text, phonemes in zip(normalized, raw):
             original = self.apply(text, phonemes, self.lexicon).phonemes
-            ipa = original
-            corrections = []
-            if re.match(r"^مرد (?:جوان|پیر|سالخورده|میانسال)(?:\s|[،.!؟؛:]|$)", text):
-                ipa = re.sub(r"^moɾd(?=\s|e|$)", "mæɾd", ipa)
-                if ipa != original:
-                    corrections.append("noun-mard-before-adjective")
+            restored = restore_spelling(text, phonemes, preserve_pauses=preserve_pauses)
+            ipa = self.apply(text, restored, self.lexicon).phonemes if restored != phonemes else original
+            corrections = ["written-pronunciation"] if ipa != original else []
             terminal = text[-1:].translate(str.maketrans({"؟": "?"}))
             if terminal in {".", "?", "!"} and not ipa.endswith((".", "?", "!")):
                 ipa += terminal
                 corrections.append("restore-terminal-punctuation")
             unknown = sorted(set(ipa) - self.vocab.keys())
-            record = dict(normalized=text, ge2pe=phonemes, ipa=ipa, unknown=unknown,
+            record = dict(normalized=text, ge2pe=phonemes, ipa=ipa, unknown=unknown, frontend_version=FRONTEND_VERSION,
                           ipa_before_corrections=original, corrections=corrections)
             try:
                 record["ipa"] = self.validate(ipa, self.vocab)
@@ -241,7 +240,9 @@ def make_rows(pilot_only):
 
 def expanded_rows(metadata):
     previous = json.loads((OUT / "full.json").read_text(encoding="utf-8"))
-    heldout = [row for row in previous if row["split"] != "train"]
+    input_fields = {"id", "text", "split", "pilot", "seconds", "wav", "article", "espeak_ipa"}
+    heldout = [{key: value for key, value in row.items() if key in input_fields}
+               for row in previous if row["split"] != "train"]
     heldout_articles = {row["article"] for row in heldout if row["split"] == "test"}
     heldout_texts = {row["text"] for row in heldout}
     rows = []
@@ -285,7 +286,8 @@ def run(args):
                 previous.update({row["id"]: row for row in json.loads(path.read_text())})
     for row in rows:
         cached = previous.get(row["id"])
-        if (cached and cached["text"] == row["text"] and cached["split"] == row["split"]
+        if (cached and cached.get("frontend_version") == FRONTEND_VERSION
+                and cached["text"] == row["text"] and cached["split"] == row["split"]
                 and cached["wav"] == row["wav"] and cached.get("seconds") == row.get("seconds")):
             row.update(cached)
     pending = sorted((row for row in rows if "ipa" not in row), key=lambda row: len(row["text"]))

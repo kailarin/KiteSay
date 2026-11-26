@@ -14,11 +14,13 @@ from prepare import PersianFrontend, SR
 from prosody import PROFILES, delivery_profile, infer_style, join_utterances, render_expressive, split_sentences
 
 
-def phonemize(frontend, text):
-    row = frontend.batch([text])[0]
+def phonemize(frontend, text, *, preserve_pauses=False):
+    row = frontend.batch([text], preserve_pauses=preserve_pauses)[0]
     if len(row["ipa"]) > 2 * len(row["normalized"]):
-        normalized = row["normalized"].rstrip("،؛:؟?!. ") + "."
-        row = frontend.batch([normalized], no_repeat_ngram_size=12)[0]
+        normalized = row["normalized"]
+        if not normalized.endswith(("؟", "?", "!", ".", "…")):
+            normalized = normalized.rstrip("،؛: ") + "."
+        row = frontend.batch([normalized], preserve_pauses=preserve_pauses, no_repeat_ngram_size=12)[0]
         if len(row["ipa"]) > 2 * len(row["normalized"]):
             raise ValueError("phoneme sequence is unusually long; provide a shorter text segment")
     if "frontend_error" in row:
@@ -30,13 +32,16 @@ DISCOURSE_MARKERS = {"راستش", "وای", "باشه", "خب", "ببین", "آ
 
 
 def phonemize_with_pauses(frontend, text, *, short_markers=False):
-    row = phonemize(frontend, text)
-    parts = re.split(r"([،؛])", text)
+    row = phonemize(frontend, text, preserve_pauses=True)
+    parts = re.split(r"([،؛,;])", row["normalized"])
+    marks = {"،": ", ", "؛": "; ", ",": ", ", ";": "; "}
+    expected = [marks[mark].strip() for mark in parts[1::2]]
+    if re.findall(r"[,;]", row["ipa"]) == expected:
+        return row
     segments = [piece.strip() for piece in parts[::2]]
     if len(parts) == 1 or any(len(piece.split()) < 3 and not (
             short_markers and i == 0 and piece in DISCOURSE_MARKERS) for i,piece in enumerate(segments)):
         return row
-    marks = {"،": ", ", "؛": "; "}
     clauses = [phonemize(frontend, piece.strip())["ipa"].strip() for piece in parts[::2]]
     phrases = [clause.rstrip(".,;?! ") + marks[mark] for clause, mark in zip(clauses, parts[1::2])]
     return {**row, "ipa": frontend.validate("".join(phrases) + clauses[-1], frontend.vocab)}
@@ -58,6 +63,7 @@ def colloquial_text(text):
 COLLOQUIAL_PHONES = (
     (r"خونه", r"(?<![^\W\d_])xɒne(?=je|e|[^\w]|$)", "xune"),
     (r"نمی[‌ ]?دونم", r"nemidonæm", "nemidunæm"),
+    (r"می[‌ ]?خوای", r"(?<![^\W\d_])mixæj(?![^\W\d_])", "mixɒj"),
     (r"می[‌ ]?ذارمش", r"mizæɾæmæʃ", "mizɒɾæmeʃ"),
 )
 
