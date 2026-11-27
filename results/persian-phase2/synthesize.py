@@ -9,29 +9,42 @@ import torch
 from audio_io import playback_gain, write_wav
 from learned_delivery import load_accent
 from learned_timing import load_timing
+from math_reading import DELIMITED_MATH, SYMBOL_NAMES
 from persian_runtime import apply_weights, load_start, mix_voice
 from prepare import PersianFrontend, SR
-from prosody import PROFILES, delivery_profile, infer_style, join_utterances, render_expressive, split_sentences
+from pronunciation import CLOSERS, TERMINALS, normalize_verbal_spaces, terminal_marks
+from prosody import PROFILES, delivery_profile, infer_style, join_utterances, render_expressive, split_sentences, utterance_gaps
 
 
 def phonemize(frontend, text, *, preserve_pauses=False):
+    if not (any(char.isalnum() for char in text) or text.strip() in SYMBOL_NAMES
+            or DELIMITED_MATH.fullmatch(text.strip())):
+        raise ValueError("supply text with at least one letter or digit")
     row = frontend.batch([text], preserve_pauses=preserve_pauses)[0]
     if len(row["ipa"]) > 2 * len(row["normalized"]):
-        normalized = row["normalized"]
-        if not normalized.endswith(("؟", "?", "!", ".", "…")):
-            normalized = normalized.rstrip("،؛: ") + "."
-        row = frontend.batch([normalized], preserve_pauses=preserve_pauses, no_repeat_ngram_size=12)[0]
+        original = row
+        retry_text = text.strip() if row.get("structured_spans") else row["normalized"]
+        if not retry_text.endswith(("؟", "?", "!", ".", "…")):
+            retry_text = retry_text.rstrip("،؛: ") + "."
+        row = frontend.batch([retry_text], preserve_pauses=preserve_pauses, no_repeat_ngram_size=12)[0]
         if len(row["ipa"]) > 2 * len(row["normalized"]):
-            raise ValueError("phoneme sequence is unusually long; provide a shorter text segment")
+            marks = terminal_marks(original["normalized"])
+            sentence = retry_text.rstrip(CLOSERS)
+            trial_marks = terminal_marks(sentence)
+            if not marks or not trial_marks or trial_marks == ".":
+                raise ValueError("phoneme sequence is unusually long; provide a shorter text segment")
+            row = frontend.batch([sentence[:-len(trial_marks)] + "."], preserve_pauses=preserve_pauses,
+                                 no_repeat_ngram_size=12)[0]
+            if len(row["ipa"]) > 2 * len(row["normalized"]):
+                raise ValueError("phoneme sequence is unusually long; provide a shorter text segment")
+            row = {**row, "normalized": original["normalized"],
+                   "ipa": row["ipa"].rstrip(".?!…") + marks.translate(TERMINALS)}
     if "frontend_error" in row:
         raise ValueError(row["frontend_error"])
     return row
 
 
-DISCOURSE_MARKERS = {"راستش", "وای", "باشه", "خب", "ببین", "آره", "نه", "نمی‌دونم", "نمی دونم", "جدی", "آرام باش"}
-
-
-def phonemize_with_pauses(frontend, text, *, short_markers=False):
+def phonemize_with_pauses(frontend, text):
     row = phonemize(frontend, text, preserve_pauses=True)
     parts = re.split(r"([،؛,;])", row["normalized"])
     marks = {"،": ", ", "؛": "; ", ",": ", ", ";": "; "}
@@ -39,10 +52,12 @@ def phonemize_with_pauses(frontend, text, *, short_markers=False):
     if re.findall(r"[,;]", row["ipa"]) == expected:
         return row
     segments = [piece.strip() for piece in parts[::2]]
-    if len(parts) == 1 or any(len(piece.split()) < 3 and not (
-            short_markers and i == 0 and piece in DISCOURSE_MARKERS) for i,piece in enumerate(segments)):
+    if not expected or not all(segments) or row.get("structured_spans"):
         return row
-    clauses = [phonemize(frontend, piece.strip())["ipa"].strip() for piece in parts[::2]]
+    try:
+        clauses = [phonemize(frontend, piece)["ipa"].strip() for piece in segments]
+    except ValueError:
+        return row
     phrases = [clause.rstrip(".,;?! ") + marks[mark] for clause, mark in zip(clauses, parts[1::2])]
     return {**row, "ipa": frontend.validate("".join(phrases) + clauses[-1], frontend.vocab)}
 
@@ -57,7 +72,7 @@ COLLOQUIAL_WORDS = re.compile(r"(?<![\w\u200c])(?:" + "|".join(map(re.escape, CO
 
 
 def colloquial_text(text):
-    return COLLOQUIAL_WORDS.sub(lambda match: COLLOQUIAL[match[0]], text)
+    return COLLOQUIAL_WORDS.sub(lambda match: COLLOQUIAL[match[0]], normalize_verbal_spaces(text))
 
 
 COLLOQUIAL_PHONES = (
@@ -84,7 +99,7 @@ def phonemize_for_delivery(frontend, text, *, preserve_pauses, register):
     clear = register == "colloquial-clear"
     colloquial = register != "verbatim"
     spoken = colloquial_text(text) if colloquial else text
-    row = (phonemize_with_pauses(frontend, spoken, short_markers=clear) if preserve_pauses
+    row = (phonemize_with_pauses(frontend, spoken) if preserve_pauses
            else phonemize(frontend, spoken))
     if colloquial:
         ipa = colloquial_pronunciation(row["normalized"], row["ipa"], clear=clear)
@@ -185,7 +200,8 @@ def main():
                                       accent=accent, accent_strength=args.accent_strength,
                                       timing=timing, timing_strength=args.timing_strength)
                     for i, (row, (_, style, intensity)) in enumerate(zip(rows, planned))]
-        audio = join_utterances([(item[0], turn[1]) for item, turn in zip(rendered, planned)], delivery=args.delivery)
+        audio = join_utterances([(item[0], turn[1]) for item, turn in zip(rendered, planned)], delivery=args.delivery,
+                                gaps=utterance_gaps([turn[0] for turn in planned]))
         if repeat or repeats == 1:
             timings.append(dict(phonemization_s=phonemized-start,
                                 acoustic_s=sum(stats["load_free_s"] for _, stats in rendered),

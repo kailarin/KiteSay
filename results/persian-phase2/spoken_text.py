@@ -1,0 +1,309 @@
+"""Verbalize structured spans before the Persian grapheme-to-phoneme model."""
+
+import re
+import unicodedata
+
+from math_reading import math_spans, read_expression
+from physical_units import UNIT_PATTERN, unit_words
+from technical_terms import TERMS, specialist_spans
+
+DIGITS = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789")
+FORMAT_CONTROLS = re.compile(r"[\u200e\u200f\u202a-\u202e\u2066-\u2069]")
+DIGIT_NAMES = "صفر یک دو سه چهار پنج شش هفت هشت نُه".split()
+LETTER_NAMES = dict(zip("abcdefghijklmnopqrstuvwxyz", (
+    "اِی", "بی", "سی", "دی", "ای", "اِف", "جی", "اِچ", "آی", "جِی", "کِی", "اِل", "اِم",
+    "اِن", "اُ", "پی", "کیو", "آر", "اِس", "تی", "یو", "وی", "دابلیو", "اِکس", "وای", "زِد",
+), strict=True))
+SYMBOL_NAMES = {
+    ".": "نقطه", "/": "خط مورب", "-": "خط تیره", "+": "به علاوه", "@": "اَت", "_": "زیرخط",
+    ":": "دونقطه", "?": "علامت سؤال", "&": "اَمپرسند", "=": "مساوی", "%": "درصد", "#": "هشتگ",
+    "~": "موجک",
+}
+LOANWORDS = {
+    **TERMS,
+    "python": "پایتون", "json": "جِیسون", "linux": "لینوکس", "windows": "ویندوز",
+    "android": "اندروید", "github": "گیت‌هاب", "git": "گیت", "docker": "داکِر",
+    "ctrl": "کنترل", "alt": "آلت", "shift": "شیفت", "enter": "اِنتِر",
+    "audio": "آدیو", "video": "ویدیو", "word": "وُرد",
+}
+NUM = r"(?:[0-9]{1,3}(?:[,٬][0-9]{3})+|[0-9]+)"
+SCALAR = rf"[+−-]?{NUM}(?:[.٫][0-9]+)?"
+TOKEN = re.compile(
+    r"(?P<url>(?:https?://|www\.)[^\s«»<>\"]+|[A-Za-z0-9._+%-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"
+    r"|[A-Za-z0-9][A-Za-z0-9.-]*\.[A-Za-z]{2,}[/?#][^\s«»<>\"]+)"
+    r"|(?P<date>(?<!\w)[0-9]{2,4}(?P<date_sep>[/\-])[0-9]{1,2}(?P=date_sep)[0-9]{1,2}(?![\w/\-]))"
+    r"|(?P<clock>(?<!\w)[0-9]{1,2}\s*[:：]\s*[0-9]{2}(?:\s*[:：]\s*[0-9]{2})?(?![\w:：]))"
+    r"|(?P<phone>(?<!\w)0[0-9]{2,4}(?:-[0-9]{2,5}){2,3}(?!\w))"
+    rf"|(?P<fraction>(?<!\w){NUM}\s*/\s*{NUM}(?![\w/]))"
+    rf"|(?P<range>(?<!\w){NUM}\s*[-–]\s*{NUM}(?![\w.]))"
+    rf"|(?P<scientific>(?<!\w){SCALAR}[eE][+−-]?[0-9]+(?!\w))"
+    r"|(?P<version>(?<!\w)[vV]?[0-9]+(?:\.[0-9]+){2,}(?!\w))"
+    rf"|(?P<measurement>(?<![\w\u200c]){SCALAR}\s*(?P<unit>{UNIT_PATTERN})(?![\w/²³^·⋅]))"
+    rf"|(?P<number>(?<![\w\u200c]){SCALAR}(?:\s*[%٪])?)"
+    r"|(?P<standalone_unit>(?<!\w)(?:m/s²|m/s|km/h)(?![\w/]))"
+    r"|(?P<latin>(?:\.(?=[A-Za-z]))?[A-Za-z][A-Za-z0-9]*(?:[+._/\-][A-Za-z0-9]+)*)"
+)
+ID_CUE = re.compile(r"(?:کد|رمز|شمارهٔ?|شناسهٔ?)"
+                    r"(?:\s+(?:ورود|تأیید|تایید|یک‌بارمصرف|تماس|تلفن|ملی|پیگیری|پرونده|نمونه|آزمایشی)){0,3}\s*$")
+CLOCK_CUE = re.compile(r"ساعت\s*$")
+RATIO_CUE = re.compile(r"نسبت\s*$")
+VERSION_CUE = re.compile(r"نسخهٔ?(?:\s+[A-Za-z][A-Za-z0-9._-]*)?\s*$")
+SPLIT_LATIN = re.compile(r"[A-Za-z]+|[0-9]+|[^A-Za-z0-9]")
+QUOTE_MARKS = str.maketrans({mark: " " for mark in '«»“”"'})
+ATOMIC_KINDS = frozenset({"url", "date", "clock", "phone", "version", "measurement",
+                          "scientific", "standalone_unit"})
+
+
+def digit_words(value):
+    return " ".join(DIGIT_NAMES[int(digit)] for digit in value if digit.isascii() and digit.isdigit())
+
+
+def scalar_words(value, cardinal, *, identifier=False):
+    value = value.replace(",", "").replace("٬", "").replace("٫", ".")
+    sign = {"-": "منفی ", "−": "منفی ", "+": "مثبت "}.get(value[:1], "")
+    if sign:
+        value = value[1:]
+    whole, point, decimal = value.partition(".")
+    integer = (digit_words(whole) if len(whole) >= 19 or identifier or (len(whole) > 1 and whole.startswith("0"))
+               else cardinal(int(whole)))
+    return sign + integer + (f" ممیز {digit_words(decimal)}" if point else "")
+
+
+def spell_latin(value, *, exact=False):
+    parts = []
+    for part in SPLIT_LATIN.findall(value):
+        key = part.lower()
+        if not exact and key in LOANWORDS:
+            parts.append(LOANWORDS[key])
+        elif part.isascii() and part.isalpha():
+            parts.extend(LETTER_NAMES[c] for c in key)
+        elif part.isascii() and part.isdigit():
+            parts.append(digit_words(part))
+        else:
+            parts.append(SYMBOL_NAMES.get(part, part))
+    return " ".join(parts)
+
+
+def numeric_notation(value, cardinal):
+    if re.fullmatch(rf"{SCALAR}[eE][+−-]?[0-9]+", value):
+        mantissa, exponent = re.split(r"[eE]", value)
+        return f"{scalar_words(mantissa, cardinal)} ضرب در ده به توان {scalar_words(exponent, cardinal)}"
+    if re.fullmatch(SCALAR, value):
+        return scalar_words(value, cardinal)
+    if re.fullmatch(r"[0-9]+[+−-]", value):
+        return scalar_words(value[-1] + value[:-1], cardinal)
+    if re.fullmatch(r"[+−-]?[0-9]+(?:[+−-][0-9]+)+", value):
+        parts = re.split(r"(?<=[0-9])([+−-])", value)
+        operators = {"+": "به علاوه", "-": "منهای", "−": "منهای"}
+        return " ".join(operators[part] if part in operators else scalar_words(part, cardinal) for part in parts)
+    parts = re.findall(r"[0-9]+|[+−-]", value)
+    signs = {"+": "مثبت", "−": "منفی", "-": "منفی"}
+    return " ".join(signs[part] if part in signs else scalar_words(part, cardinal) for part in parts)
+
+
+def notation_tokens(text, tokens, cardinal):
+    def numeric(value):
+        return numeric_notation(value, cardinal)
+
+    protected = [match.span() for match in tokens if match.lastgroup in ATOMIC_KINDS]
+    specialists = list(specialist_spans(text, protected, numeric, read_expression, spell_latin))
+    occupied = [(start, end) for start, end, _ in specialists]
+    for span in math_spans(text, protected, numeric, spell_latin):
+        if not any(start < span.end and span.start < end for start, end in occupied):
+            specialists.append((span.start, span.end, span.spoken))
+    return sorted(specialists)
+
+
+def verbalize(text, cardinal, ordinal, *, spoken=True, spans=None):
+    text = FORMAT_CONTROLS.sub("", unicodedata.normalize("NFC", text))
+    if not spoken:
+        return text
+    text = text.translate(DIGITS)
+    # Consume an explicit clock introducer together with the time span.
+    parts, cursor = [], 0
+    tokens = list(TOKEN.finditer(text))
+    specialized = notation_tokens(text, tokens, cardinal)
+    entries = [(start, end, None, replacement) for start, end, replacement in specialized]
+    entries.extend((match.start(), match.end(), match, None) for match in tokens
+                   if not any(start < match.end() and match.start() < end for start, end, _ in specialized))
+    for start, end, match, replacement in sorted(entries):
+        if start < cursor:
+            continue
+        lead = text[cursor:start]
+        context = text[max(0, start - 45):start]
+        value = text[start:end]
+        kind = match.lastgroup if match is not None else "notation"
+        if kind == "notation":
+            pass
+        elif kind == "url":
+            body = value.rstrip(".,!?;،؛؟)»")
+            replacement = spell_latin(body, exact=True) + value[len(body):]
+        elif kind == "date":
+            year, month, day = (int(field) for field in re.split(r"[/\-]", value))
+            if 1 <= month <= 12 and 1 <= day <= 31:
+                replacement = f"سال {cardinal(year)}، ماه {ordinal(month)}، روز {ordinal(day)}"
+            else:
+                replacement = " ".join(cardinal(int(field)) if field.isdigit() else SYMBOL_NAMES[field]
+                                       for field in re.findall(r"[0-9]+|[/\-]", value))
+        elif kind == "clock":
+            fields = [int(field) for field in re.split(r"\s*[:：]\s*", value)]
+            has_hour = CLOCK_CUE.search(lead)
+            if RATIO_CUE.search(context):
+                replacement = " به ".join(map(cardinal, fields))
+            elif fields[1] > 59 or (len(fields) == 3 and fields[2] > 59) or (len(fields) == 2 and fields[0] > 23):
+                replacement = " دونقطه ".join(map(cardinal, fields))
+            else:
+                if has_hour:
+                    lead = lead[:has_hour.start()]
+                replacement = (f"ساعت {cardinal(fields[0])}" if has_hour or len(fields) == 2
+                               else f"{cardinal(fields[0])} ساعت")
+                if fields[1] or len(fields) == 3:
+                    replacement += f" و {cardinal(fields[1])} دقیقه"
+                if len(fields) == 3:
+                    replacement += f" و {cardinal(fields[2])} ثانیه"
+        elif kind == "phone":
+            replacement = digit_words(value)
+        elif kind in {"fraction", "range"}:
+            left, right = re.split(r"\s*[/\-–]\s*", value)
+            left_words = scalar_words(left, cardinal)
+            denominator = right.replace(",", "").replace("٬", "")
+            if kind == "fraction" and len(denominator) < 19 and int(denominator) >= 2:
+                replacement = f"{left_words} {ordinal(int(denominator))}"
+            else:
+                linker = "تا" if kind == "range" else "تقسیم بر"
+                replacement = f"{left_words} {linker} {scalar_words(right, cardinal)}"
+        elif kind == "scientific":
+            replacement = numeric_notation(value, cardinal)
+        elif kind == "version":
+            replacement = " نقطه ".join(scalar_words(part, cardinal) for part in value.lstrip("vV").split("."))
+        elif kind == "measurement":
+            unit = match["unit"]
+            replacement = f"{scalar_words(value[:-len(unit)].strip(), cardinal)} {unit_words(unit, lambda value: numeric_notation(value, cardinal))}"
+        elif kind == "number":
+            quantity = value.rstrip("%٪").rstrip()
+            if "." in quantity and VERSION_CUE.search(context):
+                replacement = " نقطه ".join(scalar_words(part, cardinal) for part in quantity.split("."))
+            else:
+                replacement = scalar_words(quantity, cardinal, identifier=bool(ID_CUE.search(context)))
+            if quantity != value:
+                replacement += " درصد"
+        elif kind == "standalone_unit":
+            replacement = unit_words(value, lambda value: numeric_notation(value, cardinal))
+        else:
+            replacement = spell_latin(value)
+            if re.search(r"[.][0-9]", value) and re.match(r"^[vV][0-9]", value):
+                parts_of_version = value[1:].split(".")
+                if all(part.isdigit() for part in parts_of_version):
+                    replacement = "نسخهٔ " + " نقطه ".join(scalar_words(part, cardinal) for part in parts_of_version)
+        if lead and lead[-1].isalpha():
+            lead += " "
+        elif not lead and parts and parts[-1][-1:].isalnum():
+            lead = " "
+        if end < len(text) and text[end].isalpha():
+            replacement += " "
+        parts.extend((lead, replacement))
+        if spans is not None:
+            spans.extend(((lead, False), (replacement, True)))
+        cursor = end
+    parts.append(text[cursor:])
+    if spans is not None:
+        spans.append((text[cursor:], False))
+    return "".join(parts)
+
+
+# The closed vocabulary is pronounced directly so a digit or spelled letter
+# cannot be skipped, repeated or reinterpreted by the sentence model.
+ANCHOR_PHONES = dict(zip(
+    ("صفر یک دو سه چهار پنج شش هفت هشت نه ده یازده دوازده سیزده چهارده پانزده شانزده "
+     "هفده هجده نوزده بیست سی چهل پنجاه شصت هفتاد هشتاد نود صد دویست سیصد چهارصد پانصد "
+     "ششصد هفتصد هشتصد نهصد هزار میلیون میلیارد تریلیون کوادریلیون").split(),
+    ("sefɾ jek do se ʧæhɒɾ pænʤ ʃeʃ hæft hæʃt noh dæh jɒzdæh dævɒzdæh sizdæh ʧæhɒɾdæh pɒnzdæh ʃɒnzdæh "
+     "hævdæh heʒdæh nuzdæh bist si ʧehel pænʤɒh ʃæst hæftɒd hæʃtɒd nævæd sæd devist sisæd ʧehɒɾsæd pɒnsæd "
+     "ʃeʃsæd hæftsæd hæʃtsæd nohsæd hezɒɾ miljun miljɒɾd teɾiljun kuvɒdeɾiljun").split(), strict=True))
+ANCHOR_PHONES.update(dict(zip(
+    ("ای اِی بی سی دی اِف جی اِچ آی جِی کِی اِل اِم اِن اُ پی کیو آر اِس تی یو وی "
+     "دابلیو اِکس وای زِد").split(),
+    ("ʔej ʔej bi si di ʔef ʤi ʔeʧ ʔɒj ʤej kej ʔel ʔem ʔen ʔo pi kju ʔɒɾ ʔes ti ju vi "
+     "dɒbliju ʔeks vɒj zed").split(), strict=True)))
+ANCHOR_PHONES.update({
+    "و": "o", "ممیز": "momæjjez", "مثبت": "mosbæt", "منفی": "mænfi", "درصد": "dæɾsæd",
+    "ساعت": "sɒʔæt", "دقیقه": "dæɣiɣe", "ثانیه": "sɒnije", "به": "be", "تا": "tɒ",
+    "سال": "sɒl", "ماه": "mɒh", "روز": "ɾuz", "یکم": "jekom", "دوم": "dovvom", "سوم": "sevvom",
+    "تقسیم": "tæɣsim", "بر": "bæɾ", "نقطه": "noɣte", "خط": "xæt", "مورب": "moɾæb",
+    "تیره": "tiɾe", "دونقطه": "donoɣte", "علاوه": "ʔælɒve", "اَت": "ʔæt", "زیرخط": "ziɾxæt",
+    "علامت": "ʔælɒmæt", "سؤال": "soʔɒl", "اَمپرسند": "ʔæmpæɾsænd", "مساوی": "mosɒvi",
+    "هشتگ": "hæʃtæɡ", "موجک": "mowʤæk", "پایتون": "pɒjton", "جِیسون": "ʤejsun",
+    "لینوکس": "linoks", "ویندوز": "vindoz", "اندروید": "ʔændɾojd", "گیت‌هاب": "ɡithɒb",
+    "گیت": "ɡit", "داکِر": "dɒkeɾ", "کنترل": "kontoɾol", "آلت": "ʔɒlt", "شیفت": "ʃift",
+    "اِنتِر": "ʔenteɾ", "آدیو": "ʔɒdijo", "ویدیو": "vidijo", "وُرد": "voɾd", "نسخهٔ": "nosxeje",
+    "میلی": "mili", "میکرو": "mikɾo", "نانو": "nɒno", "هرتز": "heɾtz", "کیلو": "kilu",
+    "مگا": "meɡɒ", "گیگا": "ɡiɡɒ", "ترا": "teɾɒ", "متر": "metɾ", "سانتی": "sɒnti",
+    "گرم": "ɡæɾm", "لیتر": "litɾ", "مجذور": "mæʤzuɾ", "درجهٔ": "dæɾæʤeje",
+    "سلسیوس": "selsius", "فارنهایت": "fɒɾenhɒjt", "وُلت": "volt", "وات": "vɒt",
+    "بایت": "bɒjt", "بیت": "bit", "نُه": "noh",
+    "ضرب": "zæɾb", "در": "dæɾ", "توان": "tævɒn",
+    "منهای": "mænhɒje", "کوچک‌تر": "kuʧektæɾ", "بزرگ‌تر": "bozoɾɡtæɾ", "از": "ʔæz", "یا": "jɒ",
+    "نیست": "nist", "تقریباً": "tæɣɾibæn", "قدر": "ɣædɾe", "مطلق": "motlæɣ", "پایان": "pɒjɒne",
+    "جذر": "ʤæzɾe", "ریشهٔ": "ɾiʃeje", "مرتبهٔ": "moɾtæbeje", "سومِ": "sevvome", "چهارمِ": "ʧæhɒɾome",
+    "باز": "bɒz", "بسته": "bæste", "پرانتز": "pæɾɒntez", "آکولاد": "ʔɒkolɒd", "کروشه": "kɾuʃe",
+    "انتگرال": "ʔenteɡɾɒl", "دوگانه": "doɡɒne", "سه‌گانه": "seɡɒne", "کران": "kæɾɒne",
+    "آغاز": "ʔɒɣɒz", "مجموع": "mæʤmuʔ", "حاصل": "hɒsele", "وقتی": "væɣti", "حد": "hæd",
+    "کسر": "kæsɾ", "با": "bɒ", "صورت": "suɾæt", "مخرج": "mæxɾæʤ", "زیرنویس": "ziɾnevis",
+    "مشتق": "moʃtæɣ", "جزئی": "ʤozʔi", "نسبت": "nesbæt", "پریم": "pɾim", "سمت": "sæmte",
+    "سینوس": "sinus", "کسینوس": "kosinus", "تانژانت": "tɒnʒɒnt", "کتانژانت": "kotɒnʒɒnt",
+    "آرک": "ʔɒɾk", "سکانت": "sekɒnt", "لگاریتم": "loɡɒɾitm", "طبیعی": "tæbiʔi", "فاکتوریل": "fɒktoɾijel",
+    "ماتریس": "mɒtɾis", "ردیف": "ɾædif", "دترمینان": "deteɾminɒn", "احتمال": "ʔehtemɒl",
+    "هم‌نهشت": "hæmneheʃt", "متناسب": "motænɒseb", "عضوِ": "ʔozve", "عضو": "ʔozv",
+    "اشتراک": "ʔeʃteɾɒk", "اجتماع": "ʔeʤtemɒʔ", "مجموعهٔ": "mæʤmuʔeje", "تهی": "tohi",
+    "زیرمجموعهٔ": "ziɾmæʤmuʔeje", "زیرمجموعه": "ziɾmæʤmuʔe", "بی‌نهایت": "binæhɒjæt",
+    "نتیجه": "nætiʤe", "می‌دهد": "midehæd", "اگر": "ʔæɡæɾ", "تنها": "tænhɒ", "منطقی": "mænteɣi",
+    "نقیض": "næɣiz", "وجود": "voʤud", "دارد": "dɒɾæd", "به‌ازای": "beʔæzɒje", "هر": "hæɾ",
+    "نابلا": "nɒblɒ", "موازی": "movɒzi", "عمود": "ʔæmud", "زاویهٔ": "zɒvijeje",
+    "آلفا": "ʔɒlfɒ", "بتا": "betɒ", "گاما": "ɡɒmɒ", "دلتا": "deltɒ", "اپسیلون": "ʔepsilon",
+    "زتا": "zetɒ", "اتا": "ʔetɒ", "تتا": "tetɒ", "یوتا": "jutɒ", "کاپا": "kɒpɒ", "لامبدا": "lɒmdɒ",
+    "مو": "mu", "نو": "nu", "کسی": "ksi", "اومیکرون": "ʔomikɾon", "رو": "ɾo", "سیگما": "siɡmɒ",
+    "تاو": "tɒv", "اوپسیلون": "ʔopsilon", "فی": "fi", "خی": "xi", "پسی": "psi", "امگا": "ʔomeɡɒ",
+    "نیوتن": "njutæn", "ژول": "ʒul", "پاسکال": "pɒskɒl", "کلوین": "kelvin", "آمپر": "ʔɒmpeɾ",
+    "اهم": "ʔohm", "مول": "mol", "الکترون": "ʔelektɾon", "تسلا": "teslɒ", "وبر": "vebæɾ",
+    "گری": "ɡɾej", "سیورت": "siveɾt", "فاراد": "fɒɾɒd", "کولن": "kulon", "رادیان": "ɾɒdijɒn",
+    "درجه": "dæɾæʤe", "مربع": "moɾæbbæʔ", "مکعب": "mokæʔʔæb",
+    "هیدروژن": "hidɾoʒen", "اکسیژن": "ʔoksiʒen", "نیتروژن": "nitɾoʒen", "کربن": "kæɾbon",
+    "گوگرد": "ɡuɡeɾd", "کلر": "koloɾ", "سدیم": "sodijum", "کلسیم": "kælsijom",
+    "آهن": "ʔɒhæn", "مس": "mes", "پتاسیم": "potɒsijom", "بار": "bɒɾ", "تبدیل": "tæbdil",
+    "می‌شود": "miʃævæd", "تعادل": "tæʔɒdol", "محلول": "mæhlule", "آبی": "ʔɒbi",
+    "جامد": "ʤɒmed", "مایع": "mɒjeʔ", "گاز": "ɡɒz", "آب‌پوشیده": "ʔɒbpuʃide",
+    "پلاس": "pelɒs", "شارپ": "ʃɒɾp", "دات": "dɒt", "نِت": "net", "جاوا": "ʤɒvɒ",
+    "اسکریپت": "eskɾipt", "تایپ": "tɒjp", "بزرگ": "bozoɾɡ", "کوچک": "kuʧek",
+    "تتای": "tetɒje", "امگای": "ʔomeɡɒje",
+    "شرطِ": "ʃæɾte", "اعداد": "ʔæʔdɒde", "صحیح": "sæhih", "گویا": "ɡujɒ",
+    "حقیقی": "hæɣiɣi", "مختلط": "moxtælæt", "وَلیو": "vælju", "اِرور": "ʔeɾoɾ",
+    "باقی‌ماندهٔ": "bɒɣimɒndeje", "پیمانه": "pejmɒne", "آزمون": "ʔɒzmune", "برابری": "bæɾɒbæɾi",
+    "انتساب": "ʔentesɒb", "سخت‌گیرانه": "sæxtɡiɾɒne", "پیکان": "pejkɒn",
+    "مساویِ": "mosɒvije", "نامساویِ": "nɒmosɒvije", "باقی‌مانده": "bɒɣimɒnde",
+    "فمتو": "femto", "پیکو": "piko", "دسی": "desi", "فلوئور": "foluʔoɾ", "اورانیوم": "ʔoɾɒnijom",
+    "اوگانسون": "ʔoɡɒnson", "برم": "boɾom", "ید": "jod", "منیزیم": "mæɡnezijom",
+    "ترکیب": "tæɾkib", "انتخاب": "ʔentexɒb", "بردار": "boɾdɒɾ", "منها": "mænhɒ",
+    "جمع": "ʤæmʔ", "عضویت": "ʔozvijæt", "عدم": "ʔædæme", "نامساوی": "nɒmosɒvi", "مجموعه": "mæʤmuʔe",
+})
+ANCHOR_MARKS = str.maketrans({"،": ",", "؛": ";", "؟": "?", "！": "!"})
+ANCHOR_TOKENS = re.compile(r"[،؛:!.؟?…]+|[^\s،؛:!.؟?…]+")
+
+
+def anchor_ipa(text):
+    phones = []
+    for word in ANCHOR_TOKENS.findall(text):
+        ipa = ANCHOR_PHONES.get(word)
+        if ipa is None and word.endswith("م"):
+            base = ANCHOR_PHONES.get(word[:-1])
+            if base:
+                ipa = base + "om"
+        if ipa is None and all(mark in "،؛:!.؟?…" for mark in word):
+            phones[-1:] = [phones[-1] + word.translate(ANCHOR_MARKS)] if phones else [word.translate(ANCHOR_MARKS)]
+            continue
+        if ipa is None:
+            return None
+        if phones and phones[-1] in {"sɒʔæt", "sɒl", "mɒh", "ɾuz", "xæt"} and word != "و":
+            phones[-1] += "e" + ipa
+        else:
+            phones.append(ipa)
+    return " ".join(phones) if phones else None

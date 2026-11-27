@@ -2,6 +2,7 @@
 
 import re
 import unicodedata
+from functools import lru_cache
 
 SHORT_VOWELS = {"َ": "/", "ِ": "e", "ُ": "o", "ْ": ""}
 LETTERS = dict(zip("بپتثجحخدذرزسشصضطظعغفقکلمنه", "bptsjhxdzrzs$sztz@qfqklmnh", strict=True))
@@ -15,13 +16,34 @@ WORD = re.compile(r"[\u0621-\u063a\u0641-\u065f\u0670\u067e\u0686\u0698\u06a9\u0
 EDGE = '«»“”"\'()[]{}،؛:؟?!,.…！'
 PAUSES = str.maketrans({"،": ",", "؛": ";"})
 TERMINALS = str.maketrans({"؟": "?", "！": "!"})
+CLOSERS = '»”"\')]}'
+TERMINAL_MARKS = re.compile(r"[.؟?!！…]+$")
+PHONE_MARKS = re.compile(r"[.,;:!،؛؟…]+$")
 NOUN_MODIFIERS = {
     "جوان", "پیر", "سالخورده", "میانسال", "بزرگ", "بزرگواری", "دانا", "دانایی",
     "مهربان", "مهربانی", "غریبه", "خوب", "خوبی", "مسن",
 }
 COPULAS = {"است", "بود", "هست", "نیست", "نبود", "باش", "باشد"}
+PREDICATE_ADJECTIVES = {"تشنه", "گرسنه", "خسته", "بیدار", "آماده", "حاضر", "نیازمند", "ممنوع", "خالی"}
 CREAM_MODIFIERS = {"ضدآفتاب", "ضد", "مرطوب‌کننده", "مرطوب", "آرایشی", "ترمیم‌کننده", "دست", "صورت", "پودر"}
 WORM_MODIFIERS = {"خاکی", "ابریشم", "روده", "کدو", "انگل", "ریز"}
+PAST_STEMS = ("آمد", "افتاد", "ایستاد", "برگشت", "پرید", "پرسید", "خوابید", "دوید",
+              "رسید", "رفت", "سوخت", "گریخت", "مرد", "گذاشت", "گفت", "دید", "خورد",
+              "گرفت", "نوشت", "داشت", "برد", "خواند")
+FINITE_PAST = re.compile(rf"(?:ن)?(?:{'|'.join(PAST_STEMS)})(?:م|ی|یم|ید|ند)?$")
+PARTICIPLE = re.compile(rf"(?:ن)?(?:{'|'.join(PAST_STEMS)})ه$")
+PAST_AUXILIARY = re.compile(r"(?:ن)?بود(?:م|ی|یم|ید|ند)?$")
+VERB_STEMS = {"توان", "خواه", "دان", "رس", "آی", "رو", "گفت", "گو", "رفت", "دانست", "خوان",
+              "فهم", "پرس", "بین", "دید", "شنو", "شنید", "گیر", "گرفت", "نویس", "نوشت", "کن",
+              "کرد", "شو", "شد", "کش", "کشید", "برگرد", "برگشت", "افت", "افتاد", "خورد", "خور"}
+VERBAL_SPACES = re.compile(rf"(?<![\w‌])(ن?می) +(?=(?:{'|'.join(sorted(VERB_STEMS))})(?:م|ی|د|یم|ید|ند|ه|ن)?(?![\w‌]))")
+HOURS = frozenset("یک دو سه چهار پنج شش هفت هشت نه ده یازده دوازده سیزده چهارده پانزده شانزده "
+                  "هفده هجده نوزده بیست".split())
+CLOCK_GOVERNORS = {"از", "تا", "حدود", "حوالی", "قبل", "بعد", "بین", "راس", "رأس", "نزدیک", "زنگ", "عقربه"}
+COLORS = {"آبی", "بنفش", "خاکستری", "زرد", "سبز", "سرخ", "سفید", "سیاه", "قهوه‌ای",
+          "صورتی", "قرمز", "نارنجی", "نخودی", "کرم"}
+COLOR_NOUNS = {"پرده", "دیوار", "در", "لباس", "کاغذ", "پارچه", "پاکت", "فرش", "پیراهن", "مانتو",
+               "کیف", "کفش", "شال", "پالتو", "رنگ", "رنگش", "رنگشان", "رنگشون"}
 
 
 def plain(word):
@@ -32,18 +54,24 @@ def spellings(word):
     return re.findall(r"[^\u064b-\u065f\u0670][\u064b-\u065f\u0670]*", word)
 
 
-def apply_written_vowels(word, phones, joins):
-    """Edit vowel slots only if the generated stem fits the written letters."""
-    groups = spellings(word.replace("‌", ""))
+@lru_cache(maxsize=4096)
+def stem_pattern(groups):
     if not groups or any(group[0] not in LETTERS for group in groups):
-        return phones
+        return None
     pattern = ""
     for index, group in enumerate(groups):
         consonant = LETTERS[group[0]]
         if group[0] == "ه" and index == len(groups) - 1 and index:
             consonant = "[he]"
         pattern += f"({consonant})([/eo]?)"
-    match = re.fullmatch(pattern + r"(ye1?|1)?", phones)
+    return re.compile(pattern)
+
+
+def apply_written_vowels(word, phones, joins):
+    """Edit vowel slots only if the generated stem fits the written letters."""
+    groups = tuple(spellings(word.replace("‌", "")))
+    pattern = stem_pattern(groups)
+    match = re.fullmatch(pattern.pattern + r"(ye1?|1)?", phones) if pattern else None
     if not match:
         return phones
 
@@ -51,29 +79,134 @@ def apply_written_vowels(word, phones, joins):
     for index, group in enumerate(groups):
         stem, vowel = match.group(2 * index + 1, 2 * index + 2)
         for mark in group[1:]:
-            if mark in SHORT_VOWELS:
+            if mark in SHORT_VOWELS and not (joins and index == len(groups) - 1 and mark == "ِ"):
                 vowel = SHORT_VOWELS[mark]
         result.append(stem + vowel)
     suffix = match.groups()[-1] or ""
     if joins and groups[-1][0] == "ه" and "ٔ" in groups[-1]:
         return "".join(result).removesuffix("h").removesuffix("e") + "eye1"
-    if joins and "ِ" in groups[-1] and not suffix.startswith("ye"):
-        suffix = "1"
+    if joins and "ِ" in groups[-1]:
+        stem = "".join(result).removesuffix("e") if groups[-1][0] != "ه" else "".join(result)
+        ends_in_vowel = stem.endswith(("a", "A", "u", "i", "e")) or (
+            groups[-1][0] == "و" and stem.endswith("o"))
+        return stem + ("ye1" if ends_in_vowel else "e1")
     return "".join(result) + suffix
 
 
-def contextualize(word, phones, previous, following):
+def contextualize(word, phones, previous, following, *, color_modifier=False):
     if word == "مرد" and following in COPULAS:
         return re.sub(r"^m[/eo]rde?1?$", "m/rd", phones)
     if word == "مرد" and (following in NOUN_MODIFIERS or previous in {"هر", "یک"}):
         return re.sub(r"^m[/eo]rd(?=e?1?$)", "m/rd", phones)
-    if word == "کرم" and re.fullmatch(r"k[/eo]r[/eo]?me?1?", phones):
-        suffix = phones[phones.index("m") + 1:]
+    cream_stem = re.fullmatch(r"k[/eo]r(?:[/eo]r)?[/eo]?m(e?1?)", phones) if word == "کرم" else None
+    if cream_stem:
+        suffix = cream_stem[1]
         if following in WORM_MODIFIERS:
             return "kerm" + suffix
-        if following in CREAM_MODIFIERS or previous in {"رنگ", "به‌رنگ"}:
+        if color_modifier or following in CREAM_MODIFIERS or previous in {"رنگ", "به‌رنگ"}:
             return "kerem" + suffix
     return phones
+
+
+def remove_inferred_ezafe(word, phones):
+    if word.endswith(("ِ", "ٔ")):
+        return phones
+    pattern = stem_pattern(tuple(spellings(word.replace("‌", ""))))
+    if pattern is None:
+        return phones
+    body = phones.removesuffix("1")
+    ending = "ye" if plain(word).endswith(("ه", "ا", "آ", "و", "ی")) else "e"
+    if body.endswith(ending) and pattern.fullmatch(body[:-len(ending)]):
+        body = body[:-len(ending)]
+    if pattern.fullmatch(body):
+        # The converter discards this separator but it prevents a lexical
+        # final vowel from being interpreted as a new ezafe.
+        return body + "‌" if body.endswith(ending) else body
+    return phones
+
+
+def color_predicate(keys, index):
+    return (index > 0 and index + 1 < len(keys) and keys[index] in COLORS
+            and keys[index + 1] in COPULAS
+            and (keys[index - 1] in COLOR_NOUNS or "رنگ" in keys[max(0, index - 4):index]))
+
+
+def blocks_ezafe(keys, index):
+    following = keys[index + 1:]
+    if not following:
+        return False
+    if len(following) == 1 and FINITE_PAST.fullmatch(following[0]):
+        return True
+    if len(following) == 2 and (following[0] in PREDICATE_ADJECTIVES and following[1] in COPULAS
+                               or PARTICIPLE.fullmatch(following[0]) and PAST_AUXILIARY.fullmatch(following[1])):
+        return True
+    if color_predicate(keys, index + 1):
+        return True
+    return (len(following) > 2 and following[0] == "ساعت" and following[1] in HOURS
+            and keys[index] not in CLOCK_GOVERNORS and not {"را", "رو"}.intersection(following[2:]))
+
+
+def terminal_marks(text):
+    match = TERMINAL_MARKS.search(text.rstrip(CLOSERS))
+    return match[0] if match else ""
+
+
+def normalize_terminal_marks(text):
+    text = re.sub(r"(?<=[؟?!！])\s+(?=[؟?!！])", "", text)
+    return re.sub(r"\.{3,}", "…", text)
+
+
+def normalize_verbal_spaces(text):
+    return VERBAL_SPACES.sub(r"\1‌", text)
+
+
+def pronunciation_prompt(text):
+    marks = terminal_marks(text)
+    if marks and (len(marks) > 1 or marks == "…"):
+        stem = text[:-len(marks)].rstrip()
+        return stem + ("؟" if {"؟", "?"}.intersection(marks) else "") if stem else text
+    return text.removesuffix(":").rstrip() or text
+
+
+def align_written_words(written, tokens):
+    """Resolve selective half-space splits if their phone groups agree."""
+    if len(written) == len(tokens):
+        return written
+    @lru_cache(maxsize=None)
+    def align(word_index, phone_index):
+        if word_index == len(written):
+            return 0, () if phone_index == len(tokens) else None
+        if phone_index >= len(tokens):
+            return 0, None
+        word = written[word_index]
+        components = tuple(piece for piece in word.split("‌") if piece)
+        options = [(1, (word,))]
+        if len(components) > 1:
+            options.append((1, components))
+        if word_index + 1 < len(written) and WORD.fullmatch(word):
+            options.append((2, ("‌".join(written[word_index:word_index + 2]),)))
+        best_score, best = -1, None
+        for consumed, pieces in options:
+            end = phone_index + len(pieces)
+            observed = tokens[phone_index:end]
+            if len(observed) != len(pieces):
+                continue
+            matching = 0
+            for piece, token in zip(pieces, observed):
+                groups = tuple(spellings(piece.strip(EDGE).replace("‌", "")))
+                pattern = stem_pattern(groups)
+                token = PHONE_MARKS.sub("", token).removesuffix("1")
+                matching += bool(pattern and (
+                    pattern.fullmatch(token) or token.endswith("ye") and pattern.fullmatch(token[:-2])))
+            if (len(pieces) > 1 or consumed > 1) and matching != len(pieces):
+                continue
+            score, rest = align(word_index + consumed, end)
+            score += matching + int(consumed > 1)
+            if rest is not None and score > best_score:
+                best_score, best = score, pieces + rest
+        return best_score, best
+
+    return align(0, 0)[1] or ()
 
 
 def restore_spelling(text, ge2pe, *, preserve_pauses=False):
@@ -81,38 +214,53 @@ def restore_spelling(text, ge2pe, *, preserve_pauses=False):
     tokens = ge2pe.split()
     if not written or not tokens:
         return ge2pe
-    words = [part.strip(EDGE) for part in written]
-    # A half-space may appear as a full token boundary in the G2P output.
-    if len(words) < len(tokens):
-        expanded = [part for word in written for part in word.split("‌") if part]
-        if len(expanded) == len(tokens):
-            written = expanded
-            words = [part.strip(EDGE) for part in written]
-    if len(words) == len(tokens):
+    written = align_written_words(written, tokens)
+    if written:
+        words = [part.strip(EDGE) for part in written]
         keys = [plain(word) for word in words]
+        # Punctuation partitions grammatical evidence into separate clauses.
+        breaks = [i + 1 for i, part in enumerate(written) if part.rstrip(CLOSERS).endswith(
+            ("،", ",", "؛", ";", ":", ".", "؟", "?", "!", "！", "…"))] + [len(words)]
+        start = 0
+        end = breaks.pop(0)
         for index, (word, token) in enumerate(zip(words, tokens)):
+            if index == end:
+                start, end = end, breaks.pop(0)
             if not WORD.fullmatch(word):
                 continue
-            following = keys[index + 1] if index + 1 < len(words) and written[index].endswith(word) else ""
-            previous = keys[index - 1] if index and written[index - 1].endswith(words[index - 1]) else ""
-            punctuation = written[index].rstrip('»”"\')]}')[-1:]
-            suffix = re.search(r"[.,;!،؛؟…]+$", token)
+            following = keys[index + 1] if index + 1 < end else ""
+            previous = keys[index - 1] if index > start else ""
+            punctuation = written[index].rstrip(CLOSERS)[-1:]
+            if keys[index].endswith("ژ"):
+                token = re.sub(r";(?=[.,;:!،؛؟…]*$)", "Z", token, count=1)
+            suffix = PHONE_MARKS.search(token)
             phones = token[:suffix.start()] if suffix else token
+            if "ژ" in keys[index]:
+                pattern = stem_pattern(tuple(spellings(word.replace("‌", ""))))
+                if pattern and pattern.fullmatch(phones.removesuffix("1")):
+                    phones = phones.replace(";", "Z")
             mark = suffix[0] if suffix else ""
-            question = re.search(r"[؟?][!！]*$", written[index].rstrip('»”"\')]}'))
-            if question and not plain(word).endswith(("ء", "ئ", "أ", "ؤ")):
+            marks = terminal_marks(written[index])
+            if ("؟" in marks or "?" in marks) and not keys[index].endswith(("ء", "ئ", "أ", "ؤ")):
                 phones = re.sub(r"[@?]+$", "", phones) or phones
-            phones = contextualize(keys[index], phones, previous, following)
+            marked_color_head = previous in COLOR_NOUNS and words[index - 1].endswith(("ِ", "ٔ"))
+            phones = contextualize(keys[index], phones, previous, following, color_modifier=marked_color_head)
+            if keys[index] == "کرم" and color_predicate(keys[start:end], index - start):
+                phones = re.sub(r"^k[/eo]r[/eo]?m(?=e?1?$)", "kerem", phones)
             if word != keys[index]:
                 phones = apply_written_vowels(word, phones, bool(following))
-            if preserve_pauses and following == "" and punctuation in "،؛,;":
+            if following and blocks_ezafe(keys[start:end], index - start):
+                phones = remove_inferred_ezafe(word, phones)
+            if preserve_pauses and following == "" and punctuation in {"،", "؛", ",", ";", ":"}:
                 phones = phones.removesuffix("1")
                 mark = punctuation.translate(PAUSES)
+            if marks:
+                mark = marks.translate(TERMINALS).replace("?", "؟")
             tokens[index] = phones + mark
 
-    terminal = re.search(r"[.؟?!！…]+$", text.rstrip('»”"\')]}'))
+    terminal = terminal_marks(text)
     if terminal:
-        marks = terminal[0].translate(TERMINALS)
+        marks = terminal.translate(TERMINALS)
         # A literal '?' in GE2PE is a glottal stop, so use its Persian counterpart.
         tokens[-1] = tokens[-1].rstrip(".؟!…") + marks.replace("?", "؟")
     return " ".join(tokens)

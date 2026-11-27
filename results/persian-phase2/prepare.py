@@ -13,7 +13,8 @@ from scipy.signal import resample_poly
 from transformers import AutoFeatureExtractor, AutoModelForCTC, AutoTokenizer, T5ForConditionalGeneration
 
 from audio_io import read_audio
-from pronunciation import restore_spelling
+from pronunciation import normalize_terminal_marks, normalize_verbal_spaces, pronunciation_prompt, restore_spelling
+from spoken_text import ANCHOR_MARKS, QUOTE_MARKS, anchor_ipa, verbalize
 
 OUT = Path(__file__).resolve().parent
 ROOT = OUT.parents[1]
@@ -21,7 +22,10 @@ PHASE1 = OUT.parent / "persian-phase1"
 SR = 24000
 FRAME = 600
 MARKS = frozenset(' ;:,.!?—…“”"()ˈˌː')
-FRONTEND_VERSION = 2
+FRONTEND_VERSION = 9
+EZAFE_CONTEXT = " واژه."
+EZAFE_CONTEXT_IPA = re.compile(r" ?vɒ[ʒ;]e\.?$")
+LEADING_PAUSE = re.compile(r"^[،؛,;:]+")
 ALIASES = {"ʧ": ("tʃ", "t", "ʃ"), "ʤ": ("dʒ", "d", "ʒ"), "ɒ": ("ɑ",),
            "ɣ": ("ɣ", "ʁ"), "ɡ": ("g",), "ɾ": ("r",), "æ": ("a",)}
 PROBES = [
@@ -52,7 +56,7 @@ class PersianFrontend:
         from ava_tts.frontend import validate_phonemes
         from ava_tts.g2p import ensure_model
         from ava_tts.pronunciation import apply_lexicon, load_lexicon
-        from ava_tts.text import normalize_persian
+        from ava_tts.text import normalize_persian, number_to_ordinal, number_to_words
 
         path = ensure_model(assets / "ava/cache")
         self.tokenizer = AutoTokenizer.from_pretrained(path, local_files_only=True)
@@ -60,14 +64,24 @@ class PersianFrontend:
         self.device = device
         self.lexicon = load_lexicon(assets / "ava/pronunciations.json")
         self.vocab = json.loads((assets / "base/config.json").read_text())["vocab"]
-        self.normalize = normalize_persian
+        self.normalize_written = normalize_persian
+        self.cardinal = number_to_words
+        self.ordinal = number_to_ordinal
         self.validate = validate_phonemes
         self.apply = apply_lexicon
 
-    @torch.inference_mode()
-    def batch(self, texts, *, preserve_pauses=False, **generation_options):
-        normalized = [self.normalize(text, spoken=True) for text in texts]
-        inputs = self.tokenizer(normalized, padding=True, add_special_tokens=False,
+    def normalize(self, text, *, spoken=True):
+        verbalized = verbalize(text, self.cardinal, self.ordinal, spoken=spoken)
+        return self.clean_written(verbalized)
+
+    def clean_written(self, text):
+        return normalize_verbal_spaces(normalize_terminal_marks(self.normalize_written(text, spoken=False)))
+
+    def predict(self, normalized, preserve_pauses, generation_options):
+        if not normalized:
+            return []
+        spoken = [pronunciation_prompt(text) for text in normalized]
+        inputs = self.tokenizer(spoken, padding=True, add_special_tokens=False,
                                 return_attention_mask=True, return_tensors="pt").to(self.device)
         raw = self.tokenizer.batch_decode(
             self.model.generate(**inputs, num_beams=5, min_length=1, max_length=512, early_stopping=True,
@@ -84,12 +98,85 @@ class PersianFrontend:
             if terminal in {".", "?", "!"} and not ipa.endswith((".", "?", "!")):
                 ipa += terminal
                 corrections.append("restore-terminal-punctuation")
+            records.append(dict(ge2pe=phonemes, ipa=ipa, ipa_before_corrections=original, corrections=corrections))
+        return records
+
+    @torch.inference_mode()
+    def batch(self, texts, *, preserve_pauses=False, **generation_options):
+        requests, unprotected = [], []
+        for text in texts:
+            spans = []
+            verbalize(text, self.cardinal, self.ordinal, spans=spans)
+            spans = [(span if structured else span.translate(QUOTE_MARKS), structured)
+                     for span, structured in spans]
+            normalized = self.clean_written("".join(span for span, _ in spans))
+            plan, pending = [], ""
+            if normalized not in self.lexicon["full_text_overrides"]:
+                for span, structured in spans:
+                    phones = anchor_ipa(span) if structured else None
+                    if phones and set(phones) <= self.vocab.keys():
+                        if pending.strip():
+                            plan.append((self.clean_written(pending), None))
+                        plan.append((self.clean_written(span), phones))
+                        pending = ""
+                    else:
+                        pending += span
+            if not plan:
+                plan.append((normalized, None))
+            elif pending.strip():
+                plan.append((self.clean_written(pending), None))
+            if any(phones is not None for _, phones in plan):
+                with_pauses = []
+                for chunk, phones in plan:
+                    pause = LEADING_PAUSE.match(chunk) if phones is None and preserve_pauses else None
+                    if pause:
+                        with_pauses.append((pause[0], None))
+                        chunk = chunk[pause.end():].lstrip()
+                    if chunk:
+                        with_pauses.append((chunk, phones))
+                plan = with_pauses
+            plan = [(chunk, phones, phones is None and chunk.endswith(("ٔ", "ِ"))
+                     and i + 1 < len(plan) and plan[i + 1][1] is not None)
+                    for i, (chunk, phones) in enumerate(plan)]
+            requests.append((normalized, plan))
+            unprotected.extend(chunk + (EZAFE_CONTEXT if context else "") for chunk, phones, context in plan
+                               if phones is None and any(char.isalnum() for char in chunk))
+
+        decoded = iter(self.predict(unprotected, preserve_pauses, generation_options))
+        records = []
+        for text, plan in requests:
+            phones_out, raw_out, original_out, corrections = [], [], [], []
+            anchored = 0
+            for chunk, phones, context in plan:
+                if phones is not None:
+                    anchored += 1
+                    phones_out.append(phones)
+                    original_out.append(phones)
+                elif any(char.isalnum() for char in chunk):
+                    part = next(decoded)
+                    if context:
+                        restored, count = EZAFE_CONTEXT_IPA.subn("", part["ipa"])
+                        if count:
+                            part = {**part, "ipa": restored, "ge2pe": part["ge2pe"].rsplit(" ", 1)[0],
+                                    "ipa_before_corrections": EZAFE_CONTEXT_IPA.sub("", part["ipa_before_corrections"])}
+                        else:
+                            part = self.predict([chunk], preserve_pauses, generation_options)[0]
+                    phones_out.append(part["ipa"])
+                    raw_out.append(part["ge2pe"])
+                    original_out.append(part["ipa_before_corrections"])
+                    corrections.extend(part["corrections"])
+                else:
+                    phones_out.append(chunk.translate(ANCHOR_MARKS))
+            ipa = re.sub(r" +(?=[.,;:?!…])", "", " ".join(phones_out))
+            if anchored:
+                corrections.append("structured-pronunciation")
             unknown = sorted(set(ipa) - self.vocab.keys())
-            record = dict(normalized=text, ge2pe=phonemes, ipa=ipa, unknown=unknown, frontend_version=FRONTEND_VERSION,
-                          ipa_before_corrections=original, corrections=corrections)
+            record = dict(normalized=text, ge2pe=" ".join(raw_out), ipa=ipa, unknown=unknown,
+                          frontend_version=FRONTEND_VERSION, ipa_before_corrections=" ".join(original_out),
+                          corrections=list(dict.fromkeys(corrections)), structured_spans=anchored)
             try:
                 record["ipa"] = self.validate(ipa, self.vocab)
-                if not 1 <= len(record["ipa"]) <= 510:
+                if not any(phone.isalpha() for phone in ipa) or len(ipa) > 510:
                     raise ValueError("phoneme sequence outside context window")
             except ValueError as error:
                 record["frontend_error"] = str(error)

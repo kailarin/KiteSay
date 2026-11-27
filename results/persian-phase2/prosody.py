@@ -1,6 +1,7 @@
 import math
 import re
 import time
+import unicodedata
 from dataclasses import dataclass
 
 import numpy as np
@@ -11,6 +12,9 @@ from audio_io import validate_audio
 from learned_delivery import apply_accent
 from learned_timing import apply_timing
 from prepare import SR
+from math_reading import DELIMITED_MATH
+from spoken_text import TOKEN
+from technical_terms import INLINE_CODE
 from train import features, render
 
 
@@ -73,13 +77,23 @@ def delivery_profile(style, delivery="classic"):
                    (first.phrase_end + second.phrase_end) / 2, (first.pause + second.pause) / 2)
 
 
+QUESTION_WORDS = frozenset("چرا کجا کدام کدوم چطور چگونه چقدر چه چی کی چند چجوری".split())
+QUOTE_OPEN = '«“"'
+QUOTE_CLOSE = '»”"'
+END_CLOSERS = QUOTE_CLOSE + ")]}"
+QUOTE_PAIRS = dict(zip(QUOTE_OPEN, QUOTE_CLOSE, strict=True))
+SENTENCE_BOUNDARY = re.compile(r'[؟?!！…]+[»”"\)\]}]*|\.+[»”"\)\]}]*(?=\s|$)|\n+')
+PAUSE_FRAMES = {",": 3, ";": 5, ":": 3, "…": 6}
+
+
 def infer_style(text):
-    text = text.strip().strip('«»“”"')
-    if re.search(r"[؟?]\s*[!！]|[!！]\s*[؟?]", text):
+    text = text.strip().rstrip(END_CLOSERS).strip()
+    if re.search(r"[؟?]\s*[!！]$|[!！]\s*[؟?]$", text):
         return "surprise"
     if text.endswith(("؟", "?")):
-        words = set(re.findall(r"[^\W\d_]+", text))
-        return "wh-question" if words & {"چرا", "کجا", "کدام", "چطور", "چگونه", "چقدر", "چه"} else "question"
+        plain = "".join(char for char in text if not unicodedata.combining(char))
+        words = re.findall(r"[^\W\d_]+", plain)
+        return "wh-question" if "آیا" not in words[:3] and QUESTION_WORDS.intersection(words) else "question"
     if re.match(r"^(?:وای|عجب)(?:[\s،!]|$)", text):
         return "surprise"
     if re.match(r"^(?:تبریک|آفرین|چه عالی)(?:[\s،!]|$)", text):
@@ -96,6 +110,11 @@ def token_scales(phones, profile, intensity, device):
         if phone in ",;:…":
             scale[i] = 1 + (profile.pause - 1) * intensity
     return scale
+
+
+def minimum_pauses(durations, phones):
+    floors = durations.new_tensor([0, *(PAUSE_FRAMES.get(phone, 0) for phone in phones), 0])
+    return torch.maximum(durations, floors)
 
 
 def contour(points, phase):
@@ -132,9 +151,10 @@ def render_expressive(model, voice, row, *, style, speed, intensity, delivery="c
         raise ValueError("invalid delivery settings")
     learned = accent is not None and accent_strength > 0
     learned_timing = timing is not None and timing_strength > 0
-    if (style == "neutral" or intensity == 0) and not learned and not learned_timing:
-        return render(model, voice, row, speed=speed)
     phones = row["ipa"]
+    explicit_pauses = delivery == "dialogue" and intensity > 0 and any(phone in PAUSE_FRAMES for phone in phones)
+    if (style == "neutral" or intensity == 0) and not learned and not learned_timing and not explicit_pauses:
+        return render(model, voice, row, speed=speed)
     if not 1 <= len(phones) <= 510 or not set(phones) <= model.vocab.keys():
         raise ValueError(f"invalid phonemes for {row['id']}")
     rate = min(2.0, max(.5, speed * math.pow(profile.rate, intensity)))
@@ -148,9 +168,11 @@ def render_expressive(model, voice, row, *, style, speed, intensity, delivery="c
             torch.cuda.default_generators[devices[0]].manual_seed(27)
         scale = token_scales(phones, profile, intensity, model.device)
         adjust_timing = None
-        if learned_timing:
+        if learned_timing or explicit_pauses:
             def adjust_timing(hidden, durations, symbols):
-                return apply_timing(timing, hidden, durations, symbols, timing_strength)
+                if learned_timing:
+                    durations = apply_timing(timing, hidden, durations, symbols, timing_strength)
+                return minimum_pauses(durations, symbols) if explicit_pauses else durations
         hidden, encoded, f0, noise, decoder_style, alignment = features(
             model, phones, voice, None, speed=rate, token_scale=scale, return_alignment=True, timing=adjust_timing)
         learned_level = 0
@@ -170,8 +192,39 @@ def render_expressive(model, voice, row, *, style, speed, intensity, delivery="c
 
 
 def split_sentences(text):
-    boundary = r"\n+|(?<=[؟!?！…])\s*(?=[^\s؟!?！…»”\"])|(?<=\.)\s+"
-    return [part.strip() for part in re.split(boundary, text) if part.strip()]
+    protected = [match.span() for match in TOKEN.finditer(text) if match.lastgroup == "url"]
+    protected.extend(match.span() for match in INLINE_CODE.finditer(text))
+    protected.extend(match.span() for match in DELIMITED_MATH.finditer(text))
+    protected.extend(match.span() for match in re.finditer(r"!=|(?<=[\d)\]])!(?=\s*[-+*/=×÷<>,])", text))
+    cuts = {match.end() for match in SENTENCE_BOUNDARY.finditer(text)
+            if not any(start <= match.start() < end for start, end in protected)}
+    openings = []
+    for quote in re.finditer(r'[«»“”"]', text):
+        if any(start <= quote.start() < end for start, end in protected):
+            continue
+        mark = quote[0]
+        if openings and openings[-1][0] == mark:
+            _, start = openings.pop()
+            if terminal_inside_quote(text[start:quote.end()]):
+                cuts.update((start, quote.end()))
+        elif mark in QUOTE_PAIRS:
+            openings.append((QUOTE_PAIRS[mark], quote.start()))
+    bounds = [0, *sorted(cuts - {0, len(text)}), len(text)]
+    pieces = [piece for a, b in zip(bounds, bounds[1:]) if (piece := text[a:b].strip())]
+    while len(pieces) > 1 and not pieces[-1].strip("–—-،؛,; "):
+        pieces.pop()
+    return pieces
+
+
+def terminal_inside_quote(text):
+    return text.rstrip(QUOTE_CLOSE).rstrip().endswith(("؟", "?", "!", "！"))
+
+
+def utterance_gaps(texts):
+    """Tighter transitions between narration and a delimited direct quote."""
+    return [(.105 if following.startswith(tuple(QUOTE_OPEN)) else
+             .15 if previous.endswith(tuple(QUOTE_CLOSE)) and terminal_inside_quote(previous) else None)
+            for previous, following in zip(texts, texts[1:])]
 
 
 def shorten_edges(audio):
@@ -193,7 +246,7 @@ def shorten_edges(audio):
     return clip
 
 
-def join_utterances(utterances, *, delivery="classic"):
+def join_utterances(utterances, *, delivery="classic", gaps=None):
     if len(utterances) == 1:
         return utterances[0][0]
     parts = []
@@ -201,6 +254,8 @@ def join_utterances(utterances, *, delivery="classic"):
         if i:
             previous_style = utterances[i-1][1]
             base_pause = .35 if set(previous_style.split("+")) & {"question", "wh-question", "surprise"} else .24
+            if gaps is not None and gaps[i-1] is not None:
+                base_pause = gaps[i-1]
             parts.append(np.zeros(round(SR * base_pause * delivery_profile(previous_style, delivery).pause), dtype=np.float32))
         parts.append(shorten_edges(audio))
     return np.concatenate(parts)

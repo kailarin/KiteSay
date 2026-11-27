@@ -5,7 +5,9 @@ import re
 import unittest
 
 from prepare import PersianFrontend
-from pronunciation import restore_spelling
+from assess_pronunciation import assess_case
+from pronunciation import align_written_words, pronunciation_prompt, restore_spelling
+from spoken_text import anchor_ipa
 from synthesize import phonemize_for_delivery
 
 
@@ -35,9 +37,46 @@ class PronunciationChecks(unittest.TestCase):
         self.assertEqual(restore_spelling("دِل", "delb/r"), "delb/r")
         self.assertEqual(restore_spelling("دِل پرنده", "del o p/r/nde"), "del o p/r/nde")
 
+    def test_mixed_half_space_splits_keep_marks_aligned(self):
+        written = "نیم‌ساعت لَک‌لَک رسید.".split()
+        raw = "nim sa@/t l/kl/k resid".split()
+        self.assertEqual(align_written_words(written, raw), ("نیم", "ساعت", "لَک‌لَک", "رسید."))
+        self.assertEqual(restore_spelling("نیم‌ساعت لَک‌لَک رسید.", "nim sa@/t loklek resid"),
+                         "nim sa@/t l/kl/k resid.")
+
+    def test_clause_endings_and_explicit_ezafe_are_distinct(self):
+        self.assertEqual(restore_spelling("گربه رسید.", "gorbeye1 resid"), "gorbe resid.")
+        self.assertEqual(restore_spelling("گربهٔ همسایه رسید.", "gorbeye1 h/msaye resid"),
+                         "gorbeye1 h/msaye‌ resid.")
+        self.assertEqual(restore_spelling("پرندهٔ زخمی رسید.", "p/r/ndeye1 z/xmi resid"),
+                         "p/r/ndeye1 z/xmi resid.")
+        self.assertEqual(restore_spelling("آبیِ دریا", "@abiye d/rya"), "@abiye1 d/rya")
+        self.assertEqual(restore_spelling("پرتوِ صبح", "p/rto sobh"), "p/rtoye1 sobh")
+
+    def test_color_predicate_does_not_override_the_other_reading(self):
+        self.assertEqual(restore_spelling("دیوار کرم بود.", "divare1 k/r/m bud"), "divar kerem bud.")
+        self.assertEqual(restore_spelling("تو ظرف کرم بود.", "to z/rf kerm bud"), "to z/rf kerm bud.")
+        self.assertEqual(restore_spelling("پارچهٔ سبز بود.", "parceye1 s/bz bud"), "parceye1 s/bz bud.")
+        self.assertEqual(restore_spelling("پارچهٔ کِرِم بود.", "parceye1 kerer/m bud"), "parceye1 kerem bud.")
+        self.assertEqual(restore_spelling("رنگِ کَرَم", "r/nge1 kerem"), "r/nge1 k/r/m")
+
     def test_question_marker_is_not_a_glottal_stop(self):
         self.assertEqual(restore_spelling("«رسید؟!»", "resid@!"), "resid؟!")
         self.assertEqual(restore_spelling("جزء؟", "joz@@"), "joz@@؟")
+
+    def test_predictor_receives_stable_terminal_marks(self):
+        self.assertEqual(pronunciation_prompt("واقعاً!؟"), "واقعاً؟")
+        self.assertEqual(pronunciation_prompt("باشه …"), "باشه")
+
+    def test_compound_predicates_do_not_create_ezafe(self):
+        self.assertEqual(restore_spelling("شیرِ جنگل تشنه است.", "$ire1 j/ng/le1 te$ne @/st"),
+                         "$ire1 j/ng/l te$ne @/st.")
+        self.assertEqual(restore_spelling("روی میز گذاشته بودند.", "ruye1 mize1 goza$te bud/nd"),
+                         "ruye1 miz goza$te bud/nd.")
+
+    def test_spelled_sequence_has_one_pronunciation_per_atom(self):
+        self.assertEqual(anchor_ipa("اِکس صفر دو نقطه اِم"), "ʔeks sefɾ do noɣte ʔem")
+        self.assertEqual(anchor_ipa("میلی ثانیه"), "mili sɒnije")
 
     def test_pauses_are_kept_when_requested(self):
         text = "خب، بیا؛ همین‌جا."
@@ -61,7 +100,7 @@ class PersianPronunciationIntegration(unittest.TestCase):
         path = Path(__file__).resolve().parents[2] / "bench" / "persian_pronunciation.json"
         cases = json.loads(path.read_text(encoding="utf-8"))
         for case in cases:
-            if case["split"] != "development" or case["id"] == "d07":
+            if case["split"] != "development":
                 continue
             with self.subTest(text=case["text"]):
                 row = phonemize_for_delivery(self.frontend, case["text"], preserve_pauses=True, register="colloquial")
@@ -77,6 +116,99 @@ class PersianPronunciationIntegration(unittest.TestCase):
             with self.subTest(text=text):
                 row = phonemize_for_delivery(self.frontend, text, preserve_pauses=True, register="verbatim")
                 self.assertRegex(row["ipa"], pattern)
+
+    def test_reviewed_context_cases_use_complete_phone_sequences(self):
+        path = Path(__file__).resolve().parents[2] / "bench" / "persian_context.json"
+        cases = json.loads(path.read_text(encoding="utf-8"))
+        for case in cases:
+            if case.get("split") == "contrast":
+                continue
+            with self.subTest(text=case["text"]):
+                result = assess_case(self.frontend, case, "colloquial")
+                self.assertEqual(result["phone_edits"], 0, result["ipa"])
+                self.assertTrue(result["punctuation_match"])
+                self.assertIsNot(result["style_match"], False)
+
+    def test_structured_text_semantics_and_pronounced_spans(self):
+        examples = [
+            ("نسبت ۲:۰۳ بود.", "نسبت دو به سه بود.", "do be se"),
+            ("ضریب ۳/۸ را بنویس.", "ضریب سه هشتم را بنویس.", "se hæʃtom"),
+            ("زمان ۲۷:۴۵:۰۸ بود.", "زمان بیست و هفت ساعت و چهل و پنج دقیقه و هشت ثانیه بود.",
+             "bist o hæft sɒʔæt o ʧehel o pænʤ dæɣiɣe o hæʃt sɒnije"),
+            ("کد ورود ۰۰۷۵ بود.", "کد ورود صفر صفر هفت پنج بود.", "sefɾ sefɾ hæft pænʤ"),
+            ("حجم ۴GB است.", "حجم چهار گیگا بایت است.", "ʧæhɒɾ ɡiɡɒ bɒjt"),
+            ("توان 3e-4 است.", "توان سه ضرب در ده به توان منفی چهار است.", "se zæɾb dæɾ dæh be tævɒn mænfi ʧæhɒɾ"),
+            ("نسخهٔ Python 3.12 را نصب کن.", "نسخهٔ پایتون سه نقطه دوازده را نصب کن.", "pɒjton se noɣte dævɒzdæh"),
+            ("نمودار ۳، صفحهٔ ۲۷ را بررسی کن.", "نمودار سه، صفحهٔ بیست و هفت را بررسی کن.",
+             "se, sæfheje bist o hæft"),
+        ]
+        for text, normalized, phones in examples:
+            with self.subTest(text=text):
+                row = phonemize_for_delivery(self.frontend, text, preserve_pauses=True, register="colloquial")
+                self.assertEqual(row["normalized"], normalized)
+                self.assertIn(phones, row["ipa"])
+                self.assertGreater(row["structured_spans"], 0)
+
+    def test_technical_notation_is_spoken_in_source_order(self):
+        cases = [
+            (r"این مقدار $\int_{۲}^{۴} x^2\,dx$ بود.",
+             "انتگرال از دو تا چهار اِکس به توان دو دی اِکس",
+             "ʔenteɡɾɒl ʔæz do tɒ ʧæhɒɾ ʔeks be tævɒn do di ʔeks"),
+            (r"بخوان \(\sqrt[۳]{۸}\) چند می‌شود؟",
+             "ریشهٔ مرتبهٔ سه از هشت", "ɾiʃeje moɾtæbeje se ʔæz hæʃt"),
+            ("فرمول d²y/dx² را بخوان.", "مشتق مرتبهٔ دو وای نسبت به اِکس",
+             "moʃtæɣ moɾtæbeje do vɒj nesbæt be ʔeks"),
+            ("شتاب a=۹٫۸ m/s² ثبت شد.", "اِی مساوی نه ممیز هشت متر بر مجذور ثانیه",
+             "ʔej mosɒvi noh momæjjez hæʃt metɾ bæɾ mæʤzuɾ sɒnije"),
+            ("دربارهٔ ۵ kg·m/s² صحبت کن.", "پنج کیلو گرم ضرب در متر بر مجذور ثانیه",
+             "pænʤ kilu ɡæɾm zæɾb dæɾ metɾ bæɾ mæʤzuɾ sɒnije"),
+            ("واکنش H₂ + Cl₂ → 2HCl را بخوان.",
+             "هیدروژن دو به علاوه کلر دو تبدیل می‌شود به دو هیدروژن کلر",
+             "hidɾoʒen do be ʔælɒve koloɾ do tæbdil miʃævæd be do hidɾoʒen koloɾ"),
+            ("بار یون Fe³⁺ مثبت است.", "آهن با بار سه مثبت", "ʔɒhæn bɒ bɒɾ se mosbæt"),
+            ("در C++ و C#:", "سی پلاس پلاس و سی شارپ", "si pelɒs pelɒs"),
+            ("شرط `x != ۲ && y == ۳` را بررسی کن.",
+             "اِکس مساوی نیست با دو و منطقی وای آزمون برابری سه",
+             "ʔeks mosɒvi nist bɒ do o mænteɣi vɒj ʔɒzmune bæɾɒbæɾi se"),
+        ]
+        for text, phrase, phones in cases:
+            with self.subTest(text=text):
+                row = phonemize_for_delivery(self.frontend, text, preserve_pauses=True, register="colloquial")
+                self.assertIn(phrase, row["normalized"])
+                self.assertIn(phones, row["ipa"])
+                self.assertGreater(row["structured_spans"], 0)
+
+    def test_context_disambiguates_compact_numbers_and_letter_suffixes(self):
+        cases = [
+            ("صفحه‌های ۲-۸ را بخوان.", "دو تا هشت"),
+            ("حاصل عبارت ۲-۸ را بخوان.", "دو منهای هشت"),
+            ("تاریخ ۱۴۰۳-۰۸-۰۱ را بنویس.", "ماه هشتم، روز یکم"),
+            ("در فرمت H2 ذخیره شد.", "اِچ دو"),
+            ("فرمول شیمیایی H2 را بنویس.", "هیدروژن دو"),
+            ("محاسبه کن $4/2$ را.", "چهار تقسیم بر دو"),
+            ("فرمول $4x^2+3m$ را بخوان.", "چهار اِکس به توان دو به علاوه سه اِم"),
+            ("نسبت ۴/۲ را بنویس.", "چهار دوم"),
+        ]
+        for text, phrase in cases:
+            with self.subTest(text=text):
+                self.assertIn(phrase, self.frontend.normalize(text))
+
+    def test_semantic_punctuation_and_verb_spacing_on_synthesis_path(self):
+        for text in ("باشه…", "بله…", "نه …", "باشه..."):
+            self.assertTrue(phonemize_for_delivery(self.frontend, text, preserve_pauses=True,
+                                                  register="colloquial")["ipa"].endswith("…"))
+        left = "بیژن نمی‌داند کلید را کجا گذاشته است."
+        right = left.replace("نمی‌داند", "نمی داند")
+        for register in ("verbatim", "colloquial", "colloquial-clear"):
+            a, b = [phonemize_for_delivery(self.frontend, text, preserve_pauses=True, register=register)["ipa"]
+                    for text in (left, right)]
+            self.assertEqual(a, b)
+            self.assertIn("ʒ", b)
+
+    def test_short_exclamation_recovers_without_losing_its_mark(self):
+        row = phonemize_for_delivery(self.frontend, "خب!", preserve_pauses=True, register="colloquial")
+        self.assertEqual(row["normalized"], "خب!")
+        self.assertEqual(row["ipa"], "xob!")
 
 
 if __name__ == "__main__":

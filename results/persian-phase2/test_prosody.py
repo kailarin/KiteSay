@@ -7,13 +7,14 @@ import torch
 from learned_delivery import apply_accent, natural_targets
 from learned_timing import redistribute
 from prepare import SR
-from prosody import PROFILES, change_pitch, delivery_profile, infer_style, join_utterances, split_sentences
+from prosody import PROFILES, change_pitch, delivery_profile, infer_style, join_utterances, minimum_pauses, split_sentences, utterance_gaps
 from synthesize import colloquial_pronunciation, colloquial_text, utterances
 
 
 class ProsodyChecks(unittest.TestCase):
     def test_route_question_types_and_interjections(self):
         self.assertEqual(infer_style("بسته رسید؟"), "question")
+        self.assertEqual(infer_style("آیا می‌دانی چرا بسته نرسید؟"), "question")
         self.assertEqual(infer_style("چرا؟"), "wh-question")
         self.assertEqual(infer_style("واقعاً؟!"), "surprise")
         self.assertEqual(infer_style("چه عالی، قبول شدی!"), "joy")
@@ -22,6 +23,32 @@ class ProsodyChecks(unittest.TestCase):
     def test_split_keeps_decimal_and_combined_punctuation(self):
         self.assertEqual(split_sentences("ساعت ۴.۵ است. واقعاً؟!وای!\nتمام شد."),
                          ["ساعت ۴.۵ است.", "واقعاً؟!", "وای!", "تمام شد."])
+
+    def test_delimited_questions_are_delivered_as_their_own_clause(self):
+        text = "او گفت: «میای؟ پس کِی می‌رسی؟» و خندید."
+        pieces = split_sentences(text)
+        self.assertEqual(pieces, ["او گفت:", "«میای؟", "پس کِی می‌رسی؟»", "و خندید."])
+        self.assertEqual([infer_style(piece) for piece in pieces],
+                         ["conversational", "question", "wh-question", "conversational"])
+        self.assertEqual(utterance_gaps(pieces), [.105, None, .15])
+        self.assertEqual(split_sentences('پروژهٔ «بهار» آماده است.'), ['پروژهٔ «بهار» آماده است.'])
+        self.assertEqual(split_sentences('پرسید "کجا؟" من جواب دادم.'), ['پرسید', '"کجا؟"', 'من جواب دادم.'])
+        self.assertEqual(split_sentences('گفت «کتاب «بوف کور» را خواندی؟» و خندید.'),
+                         ['گفت', '«کتاب «بوف کور» را خواندی؟»', 'و خندید.'])
+        self.assertEqual(split_sentences('به example.com/find?q=12 بروید. سپس صبر کنید.'),
+                         ['به example.com/find?q=12 بروید.', 'سپس صبر کنید.'])
+
+    def test_sentence_boundaries_preserve_operators_and_code(self):
+        self.assertEqual(split_sentences("عبارت 5! + 2 را بخوان. شرط `x != 2` برقرار است؟"),
+                         ["عبارت 5! + 2 را بخوان.", "شرط `x != 2` برقرار است؟"])
+        self.assertEqual(split_sentences(r"عبارت \(3!+2\) چند است؟ جواب بده."),
+                         [r"عبارت \(3!+2\) چند است؟", "جواب بده."])
+        self.assertEqual(split_sentences("گزارش چند صفحه است؟ –"), ["گزارش چند صفحه است؟"])
+
+    def test_pause_floors_only_lengthen_short_punctuation(self):
+        frames = torch.tensor([2, 3, 1, 4, 1, 3, 8, 2])
+        actual = minimum_pauses(frames, "a,b;c…")
+        self.assertEqual(actual.tolist(), [2, 3, 3, 4, 5, 3, 8, 2])
 
     def test_accept_two_modes_and_reject_unknown(self):
         profile = delivery_profile("surprise+question")
