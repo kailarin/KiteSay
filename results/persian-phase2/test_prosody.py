@@ -46,6 +46,8 @@ class ProsodyChecks(unittest.TestCase):
         self.assertEqual(split_sentences("گزارش چند صفحه است؟ –"), ["گزارش چند صفحه است؟"])
         self.assertEqual(split_sentences("در کد x??fallback استفاده می‌شود. بعد بررسی کن."),
                          ["در کد x??fallback استفاده می‌شود.", "بعد بررسی کن."])
+        self.assertEqual(split_sentences("عبارت $۲!$ را بخوان. نرخ $5 و $7 ثبت شد."),
+                         ["عبارت $۲!$ را بخوان.", "نرخ $5 و $7 ثبت شد."])
 
     def test_pause_floors_only_lengthen_short_punctuation(self):
         frames = torch.tensor([2, 3, 1, 4, 1, 3, 8, 2])

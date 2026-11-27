@@ -1,0 +1,328 @@
+"""Repeatable text, phone, waveform and recognition checks for domain inputs."""
+
+import argparse
+from collections import Counter, defaultdict, deque
+from hashlib import sha256
+import json
+from pathlib import Path
+import re
+import statistics
+import sys
+import time
+from types import SimpleNamespace
+
+import numpy as np
+import torch
+
+from audio_io import playback_gain, read_audio, validate_audio, write_wav
+from domain_benchmark_cases import FINANCE, cases
+from learned_delivery import load_accent
+from persian_runtime import apply_weights, load_start, mix_voice
+from prepare import PersianFrontend, SR
+from pronunciation import normalize_terminal_marks, normalize_verbal_spaces
+from prosody import join_utterances, render_expressive, utterance_gaps
+from specialty_lexicon import ARABIC_VARIANTS, VOWELS
+from spoken_text import QUOTE_MARKS, anchor_ipa, verbalize
+from synthesize import colloquial_pronunciation, colloquial_text, phonemize_for_delivery, utterances
+
+
+def read_rows(path):
+    with path.open(encoding="utf-8") as stream:
+        return [json.loads(line) for line in stream]
+
+
+def write_row(stream, row):
+    stream.write(json.dumps(row, ensure_ascii=False) + "\n")
+
+
+def json_report(path, payload):
+    temp = path.with_suffix(".tmp")
+    temp.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    temp.replace(path)
+
+
+def normalized_words(text):
+    result = VOWELS.sub("", text.translate(ARABIC_VARIANTS)).replace("\u200c", " ")
+    return " ".join(re.findall(r"\w+", result, flags=re.UNICODE))
+
+
+def normalized_phones(ipa):
+    return "".join(c for c in ipa if c.isalpha())
+
+
+def missing_sequence(expected, actual, normalize):
+    remaining = f" {normalize(actual)} "
+    missing = []
+    for item in expected:
+        key = normalize(item)
+        if not key:
+            continue
+        phrase = " " + key + " " if normalize is normalized_words else key
+        index = remaining.find(phrase)
+        if index == -1:
+            missing.append(item)
+        else:
+            remaining = remaining[index + len(phrase):]
+            if normalize is normalized_words:
+                remaining = " " + remaining
+    return missing
+
+
+def plans_for(corpus):
+    plans, rejected = {}, {}
+    for item in corpus:
+        try:
+            plans[item["id"]] = utterances(SimpleNamespace(dialogue=None, text=item["text"], style="auto", intensity=.8))
+        except ValueError as error:
+            rejected[item["id"]] = str(error)
+    return plans, rejected
+
+
+def front_end(args, corpus, plans, rejected, numbers):
+    normalize_persian, cardinal, ordinal = numbers
+    work = {piece: colloquial_text(piece) for plan in plans.values() for piece, _, _ in plan}
+    items = sorted(work, key=lambda piece: len(work[piece]))
+    results = {}
+    started = time.perf_counter()
+    if args.stage == "phones":
+        frontend = PersianFrontend(args.assets, args.device)
+        for start in range(0, len(items), args.batch_size):
+            texts = items[start:start + args.batch_size]
+            rows = frontend.batch([work[p] for p in texts], preserve_pauses=True)
+            for piece, row in zip(texts, rows, strict=True):
+                marks = lambda text: re.findall(r"[,;]", text.translate(str.maketrans("،؛", ",;")))
+                if (row.get("frontend_error") or len(row["ipa"]) > 2 * len(row["normalized"])
+                        or marks(row["ipa"]) != marks(row["normalized"])):
+                    try:
+                        row = phonemize_for_delivery(frontend, piece, preserve_pauses=True, register="colloquial")
+                    except ValueError as error:
+                        row["error"] = str(error)
+                else:
+                    row["ipa"] = colloquial_pronunciation(row["normalized"], row["ipa"])
+                results[piece] = row
+            if start % (32 * args.batch_size) == 0:
+                print(f"phones {start + len(texts)}/{len(items)} [{time.perf_counter()-started:.1f}s]", flush=True)
+    else:
+        for piece in items:
+            spans = []
+            verbalize(work[piece], cardinal, ordinal, spans=spans)
+            spoken = "".join(text if structured else text.translate(QUOTE_MARKS) for text, structured in spans)
+            written = normalize_verbal_spaces(normalize_terminal_marks(normalize_persian(spoken, spoken=False)))
+            results[piece] = {"normalized": written}
+
+    totals = Counter()
+    by_domain, by_family = defaultdict(Counter), defaultdict(Counter)
+    with (args.out / f"{args.stage}.jsonl").open("w", encoding="utf-8") as stream:
+        for item in corpus:
+            plan = plans.get(item["id"], ())
+            rows = [results[piece] for piece, _, _ in plan]
+            normalized = " ".join(row["normalized"] for row in rows)
+            ipa = " ".join(row.get("ipa", "") for row in rows)
+            error = rejected.get(item["id"]) or next((row["error"] for row in rows if row.get("error")), None)
+            missing = missing_sequence(item["expected"], normalized, normalized_words)
+            anchors = [phones for expected in item["expected"] if (phones := anchor_ipa(expected))]
+            missing_phones = missing_sequence(anchors, ipa, normalized_phones) if args.stage == "phones" else []
+            for count in (totals, by_domain[item["domain"]], by_family[item["family"]]):
+                count["inputs"] += 1
+                count["rejected"] += bool(error)
+                count["text_matches"] += not (error or missing)
+                if args.stage == "phones":
+                    count["with_expected_phones"] += bool(anchors)
+                    count["phone_matches"] += bool(anchors) and not (error or missing_phones)
+            write_row(stream, dict(**item, normalized=normalized, ipa=ipa, error=error, missing=missing,
+                                   missing_phones=missing_phones, segments=[dict(normalized=row["normalized"],
+                                   ipa=row.get("ipa", ""), text=piece, style=style, intensity=intensity)
+                                   for row, (piece, style, intensity) in zip(rows, plan, strict=True)]))
+    json_report(args.out / f"{args.stage}-summary.json",
+                dict(overall=totals, by_domain=by_domain, by_family=by_family, seconds=time.perf_counter()-started))
+    print(dict(totals), flush=True)
+
+
+def ordered_audio(rows, limit, finance_limit, seed):
+    grouped = defaultdict(list)
+    for row in rows:
+        if not row["error"] and not row["missing"]:
+            grouped[row["domain"]].append(row)
+    interleaved = {}
+    for domain, choices in grouped.items():
+        choices.sort(key=lambda row: sha256(f"{seed}:{row['id']}".encode()).digest())
+        by_family = defaultdict(deque)
+        queue = deque()
+        for row in choices:
+            if row["family"] == "finance-golden":
+                queue.append(row)
+            else:
+                by_family[row["family"]].append(row)
+        while any(by_family.values()):
+            for family in by_family.values():
+                if family:
+                    queue.append(family.popleft())
+        cap = finance_limit if domain == FINANCE and finance_limit is not None else limit
+        if cap:
+            while len(queue) > cap:
+                queue.pop()
+        interleaved[domain] = queue
+    for _ in range(max(map(len, interleaved.values()), default=0)):
+        for domain, queue in sorted(interleaved.items()):
+            if queue:
+                yield queue.popleft()
+
+
+def segment_key(segment):
+    return segment["ipa"], segment["style"], segment["intensity"]
+
+
+def render_batch(args):
+    phone_file = args.out / "phones.jsonl"
+    rows = read_rows(phone_file)
+    evidence_dir = args.out / "audio"
+    evidence_dir.mkdir(exist_ok=True)
+    report = args.out / "waveforms.jsonl"
+    settings_file = args.out / "waveforms-settings.json"
+    settings = dict(phones_sha256=sha256(phone_file.read_bytes()).hexdigest(), device=args.device,
+                    assets=str(args.assets.resolve()), checkpoint=str(args.checkpoint.resolve()),
+                    checkpoint_sha256=sha256(args.checkpoint.read_bytes()).hexdigest(),
+                    accent_sha256=sha256(args.accent_model.read_bytes()).hexdigest(), voice_mix=[1, 1],
+                    speed=.73, accent_strength=.6, delivery="dialogue")
+    if report.exists() and json.loads(settings_file.read_text(encoding="utf-8")) != settings:
+        raise ValueError("saved waveform results belong to different phones or model settings")
+    json_report(settings_file, settings)
+    previous = read_rows(report) if report.exists() else []
+    completed = {row["id"] for row in previous if not row.get("error")}
+    started = time.perf_counter()
+    model, voice, identity = load_start(args.assets, args.device, "reference")
+    apply_weights(model, args.checkpoint, identity)
+    voice = mix_voice(voice, args.assets, 1, 1, None)
+    accent = load_accent(args.accent_model, args.device)
+    selected = list(ordered_audio(rows, args.audio_per_domain, args.finance_audio, args.seed))
+    print(f"waveforms {len(completed)}/{len(selected)} before rendering", flush=True)
+    counts = Counter(row["domain"] for row in previous if not row.get("error"))
+    remaining = Counter(segment_key(segment) for row in selected if row["id"] not in completed
+                        for segment in row["segments"])
+    cache = {}
+    with report.open("a", encoding="utf-8", buffering=1) as stream:
+        for index, row in enumerate(selected, 1):
+            if row["id"] in completed:
+                continue
+            item = {"id": row["id"], "domain": row["domain"], "family": row["family"]}
+            start = time.perf_counter()
+            try:
+                waves = []
+                for segment in row["segments"]:
+                    key = segment_key(segment)
+                    remaining[key] -= 1
+                    audio = cache.get(key)
+                    if audio is None:
+                        audio, _ = render_expressive(model, voice, {**segment, "id": row["id"]},
+                                                     style=segment["style"], speed=.73, intensity=segment["intensity"],
+                                                     delivery="dialogue", accent=accent, accent_strength=.6)
+                        if remaining[key]:
+                            cache[key] = audio
+                    elif not remaining[key]:
+                        del cache[key]
+                    waves.append((audio, segment["style"]))
+                waveform = join_utterances(waves, delivery="dialogue",
+                    gaps=utterance_gaps([segment["text"] for segment in row["segments"]]))
+                gain = playback_gain(waveform)
+                waveform = waveform * gain
+                validate_audio(waveform, row["id"])
+                peak = float(np.max(np.abs(waveform)))
+                if peak >= 1:
+                    raise ValueError("playback waveform clips")
+                # Retain representative files and work in memory for the remaining cases.
+                if counts[row["domain"]] < args.keep_per_domain or row["family"] == "finance-golden":
+                    path = evidence_dir / f"{row['id']}.wav"
+                    write_wav(path, waveform, SR)
+                    item["wav"] = str(path.absolute())
+                item.update(seconds=len(waveform)/SR, peak=peak, gain=gain, compute_s=time.perf_counter()-start,
+                            rms=float(np.sqrt(np.mean(waveform.astype(np.float64)**2))))
+                counts[row["domain"]] += 1
+            except (ValueError, RuntimeError) as error:
+                item["error"] = str(error)
+            write_row(stream, item)
+            if index % 256 == 0:
+                print(f"waveforms {index}/{len(selected)} [{time.perf_counter()-started:.1f}s]", flush=True)
+    results = {row["id"]: row for row in read_rows(report)}
+    chosen = [results[row["id"]] for row in selected if row["id"] in results]
+    successful = [row for row in chosen if not row.get("error")]
+    summary = dict(requested=len(selected), waveforms=len(successful),
+                   errors=sum(bool(row.get("error")) for row in chosen),
+                   files=sum("wav" in row for row in successful),
+                   by_domain=Counter(row["domain"] for row in successful),
+                   gain_adjustments=sum(row["gain"] != 1 for row in successful),
+                   median_compute_s=statistics.median(row["compute_s"] for row in successful) if successful else None,
+                   seconds=time.perf_counter()-started)
+    json_report(args.out / "waveforms-summary.json", summary)
+    print(summary, flush=True)
+
+
+def recognize(args):
+    from evaluate import Recognizer, clean, edit_count
+
+    frontend = {row["id"]: row for row in read_rows(args.out / "phones.jsonl")}
+    recognizer = Recognizer(args.assets / "asr", args.device)
+    fields = Counter()
+    with (args.out / "recognition.jsonl").open("w", encoding="utf-8") as stream:
+        for row in read_rows(args.out / "waveforms.jsonl"):
+            if "wav" not in row or row.get("error"):
+                continue
+            expected = frontend[row["id"]]
+            transcript = recognizer(read_audio(row["wav"], SR))
+            ref, hyp = clean(expected["normalized"]).split(), clean(transcript).split()
+            edits = edit_count(ref, hyp)
+            fields.update({"clips": 1, "reference_words": len(ref), "word_edits": edits})
+            write_row(stream, dict(**row, text=expected["text"], normalized=expected["normalized"],
+                                   recognized=transcript, word_edits=edits, reference_words=len(ref)))
+    json_report(args.out / "recognition-summary.json", fields)
+    print(dict(fields), flush=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("stage", choices=("corpus", "written", "phones", "audio", "asr"))
+    parser.add_argument("--out", required=True, type=Path)
+    parser.add_argument("--assets", required=True, type=Path)
+    parser.add_argument("--corpus", type=Path)
+    parser.add_argument("--checkpoint", type=Path)
+    parser.add_argument("--accent-model", type=Path)
+    parser.add_argument("--device", choices=("cpu", "cuda"), default="cpu")
+    parser.add_argument("--per-domain", type=int, default=1000)
+    parser.add_argument("--audio-per-domain", type=int, default=0)
+    parser.add_argument("--finance-audio", type=int)
+    parser.add_argument("--keep-per-domain", type=int, default=12)
+    parser.add_argument("--batch-size", type=int, default=32)
+    parser.add_argument("--seed", type=int, default=32951)
+    args = parser.parse_args()
+    if (args.per_domain < 1 or args.batch_size < 1 or args.audio_per_domain < 0 or args.keep_per_domain < 0
+            or args.finance_audio is not None and args.finance_audio < 0):
+        parser.error("corpus and batch sizes must be positive and waveform limits cannot be negative")
+    torch.set_num_threads(4)
+    torch.set_num_interop_threads(1)
+    args.out.mkdir(parents=True, exist_ok=True)
+    if args.stage == "audio":
+        if not args.checkpoint or not args.accent_model:
+            parser.error("audio requires --checkpoint and --accent-model")
+        render_batch(args)
+        return
+    if args.stage == "asr":
+        recognize(args)
+        return
+    sys.path.insert(0, str(args.assets / "ava/package"))
+    from ava_tts.text import normalize_persian, number_to_ordinal, number_to_words
+
+    corpus_file = args.corpus or args.out / "corpus.jsonl"
+    if args.stage == "corpus":
+        with corpus_file.open("w", encoding="utf-8") as stream:
+            for row in cases(number_to_words, number_to_ordinal, per_domain=args.per_domain, seed=args.seed):
+                write_row(stream, row)
+        return
+    corpus = read_rows(corpus_file)
+    ids = [row["id"] for row in corpus]
+    if len(set(ids)) != len(ids) or any(not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", key) for key in ids):
+        parser.error("corpus IDs must be unique filenames")
+    plans, rejected = plans_for(corpus)
+    front_end(args, corpus, plans, rejected, (normalize_persian, number_to_words, number_to_ordinal))
+
+
+if __name__ == "__main__":
+    main()

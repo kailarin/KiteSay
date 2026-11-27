@@ -22,10 +22,12 @@ PHASE1 = OUT.parent / "persian-phase1"
 SR = 24000
 FRAME = 600
 MARKS = frozenset(' ;:,.!?—…“”"()ˈˌː')
-FRONTEND_VERSION = 11
+FRONTEND_VERSION = 12
 EZAFE_CONTEXT = " واژه."
-EZAFE_CONTEXT_IPA = re.compile(r" ?vɒ[ʒ;]e\.?$")
+EZAFE_CONTEXT_IPA = re.compile(r" ?vɒ[ʒ;]e(?:je)?\.?$")
+EZAFE_RETRY_IPA = re.compile(r" ?mætn(?:e)?\.?$")
 LEADING_PAUSE = re.compile(r"^[،؛,;:]+")
+STRUCTURED_CONNECTIVES = {"تا", "یا", "و"}
 ALIASES = {"ʧ": ("tʃ", "t", "ʃ"), "ʤ": ("dʒ", "d", "ʒ"), "ɒ": ("ɑ",),
            "ɣ": ("ɣ", "ʁ"), "ɡ": ("g",), "ɾ": ("r",), "æ": ("a",)}
 PROBES = [
@@ -101,6 +103,21 @@ class PersianFrontend:
             records.append(dict(ge2pe=phonemes, ipa=ipa, ipa_before_corrections=original, corrections=corrections))
         return records
 
+    def recover_ezafe(self, chunk, part, preserve_pauses, generation_options):
+        def without_context(row, pattern):
+            ipa, removed = pattern.subn("", row["ipa"])
+            if removed and 0 < len(ipa) <= 2 * len(chunk):
+                return {**row, "ipa": ipa, "ge2pe": row["ge2pe"].rsplit(" ", 1)[0],
+                        "ipa_before_corrections": pattern.sub("", row["ipa_before_corrections"])}
+            return None
+
+        restored = without_context(part, EZAFE_CONTEXT_IPA)
+        if restored:
+            return restored
+        retry = self.predict([chunk + " متن."], preserve_pauses, generation_options)[0]
+        return (without_context(retry, EZAFE_RETRY_IPA)
+                or self.predict([chunk], preserve_pauses, generation_options)[0])
+
     @torch.inference_mode()
     def batch(self, texts, *, preserve_pauses=False, **generation_options):
         requests, unprotected = [], []
@@ -119,7 +136,10 @@ class PersianFrontend:
                     phones = anchor_ipa(span) if structured else None
                     if phones and set(phones) <= self.vocab.keys():
                         if pending.strip():
-                            plan.append((self.clean_written(pending), None))
+                            between = pending.strip()
+                            connective = (anchor_ipa(between) if plan and plan[-1][1]
+                                          and between in STRUCTURED_CONNECTIVES else None)
+                            plan.append((self.clean_written(pending), connective))
                         plan.append((self.clean_written(span), phones))
                         pending = ""
                     else:
@@ -158,12 +178,7 @@ class PersianFrontend:
                 elif any(char.isalnum() for char in chunk):
                     part = next(decoded)
                     if context:
-                        restored, count = EZAFE_CONTEXT_IPA.subn("", part["ipa"])
-                        if count:
-                            part = {**part, "ipa": restored, "ge2pe": part["ge2pe"].rsplit(" ", 1)[0],
-                                    "ipa_before_corrections": EZAFE_CONTEXT_IPA.sub("", part["ipa_before_corrections"])}
-                        else:
-                            part = self.predict([chunk], preserve_pauses, generation_options)[0]
+                        part = self.recover_ezafe(chunk, part, preserve_pauses, generation_options)
                     phones_out.append(part["ipa"])
                     raw_out.append(part["ge2pe"])
                     original_out.append(part["ipa_before_corrections"])

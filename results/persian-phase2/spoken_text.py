@@ -3,8 +3,9 @@
 import re
 import unicodedata
 
-from math_reading import DELIMITED_MATH, math_spans, read_expression
+from math_reading import DELIMITED_MATH, math_spans, mixed_quantity_spans, read_expression
 from computing_lexicon import COMPUTING_PHONES, COMPUTING_TERMS
+from financial_reading import financial_spans
 from physical_units import UNIT_PATTERN, unit_words
 from programming_reading import programming_spans
 from specialty_lexicon import pronunciations, specialty_spans
@@ -31,7 +32,11 @@ LOANWORDS = {
     "audio": "آدیو", "video": "ویدیو", "word": "وُرد",
 }
 NUM = r"(?:[0-9]{1,3}(?:[,٬][0-9]{3})+|[0-9]+)"
-SCALAR = rf"[+−-]?{NUM}(?:[.٫][0-9]+)?"
+SCALAR = rf"[+−-]?(?:{NUM}(?:[.٫][0-9]+)?|[.٫][0-9]+)"
+QUANTIFIED_RATIO = re.compile(
+    rf"(?<![\w.٫٬])({SCALAR})[ \t]*({UNIT_PATTERN})[ \t]*/[ \t]*({SCALAR})"
+    rf"[ \t]*({UNIT_PATTERN})(?![\w/])"
+)
 TOKEN = re.compile(
     r"(?P<url>(?:https?://|www\.)[^\s«»<>\"]+|[A-Za-z0-9._+%-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"
     r"|[A-Za-z0-9][A-Za-z0-9.-]*\.[A-Za-z]{2,}[/?#][^\s«»<>\"]+)"
@@ -68,6 +73,7 @@ def scalar_words(value, cardinal, *, identifier=False):
     if sign:
         value = value[1:]
     whole, point, decimal = value.partition(".")
+    whole = whole or "0"
     integer = (digit_words(whole) if len(whole) >= 19 or identifier or (len(whole) > 1 and whole.startswith("0"))
                else cardinal(int(whole)))
     return sign + integer + (f" ممیز {digit_words(decimal)}" if point else "")
@@ -116,15 +122,40 @@ def notation_tokens(text, tokens, cardinal):
     programming = list(programming_spans(text, urls, numeric, spell_latin))
     occupied = [(start, end) for start, end, _ in programming]
     delimited = [match.span() for match in DELIMITED_MATH.finditer(text)]
-    specialties = list(specialty_spans(text, protected + occupied + delimited))
+    specialty_candidates = list(specialty_spans(text, protected + occupied + delimited))
+    specialty_prefixes = {(start, end) for start, end, _ in specialty_candidates}
+    finance = list(financial_spans(text, urls + occupied + delimited, numeric, digit_words, specialty_prefixes))
+    occupied.extend((start, end) for start, end, _ in finance)
+    rates = []
+    for match in QUANTIFIED_RATIO.finditer(text):
+        if not any(a < match.end() and match.start() < b for a, b in urls + occupied + delimited):
+            first = f"{numeric(match[1])} {unit_words(match[2], numeric)}"
+            second = f"{numeric(match[3])} {unit_words(match[4], numeric)}"
+            rates.append((match.start(), match.end(), f"{first} بر {second}"))
+            occupied.append(match.span())
+    specialties = [(start, end, spoken) for start, end, spoken in specialty_candidates
+                   if not any(a < end and start < b for a, b in occupied)]
     occupied.extend((start, end) for start, end, _ in specialties)
     specialists = list(specialist_spans(text, protected + occupied, numeric, read_expression, spell_latin))
     occupied.extend((start, end) for start, end, _ in specialists)
-    for span in math_spans(text, protected, numeric, lambda value: spell_latin(value, exact=True)):
+    def letter(value):
+        return spell_latin(value, exact=True)
+
+    quantities = finance + rates
+    if quantities:
+        quantity_bounds = {(start, end) for start, end, _ in quantities}
+        blocked = [span for span in occupied if span not in quantity_bounds] + urls + delimited
+        mixed = list(mixed_quantity_spans(text, quantities, blocked, numeric, letter))
+        quantities = [(start, end, spoken) for start, end, spoken in quantities
+                      if not any(a.start <= start and end <= a.end for a in mixed)]
+        specialists.extend((span.start, span.end, span.spoken) for span in mixed)
+        occupied.extend((span.start, span.end) for span in mixed)
+    for span in math_spans(text, protected, numeric, letter):
         if not any(start < span.end and span.start < end for start, end in occupied):
             specialists.append((span.start, span.end, span.spoken))
             occupied.append((span.start, span.end))
     return ([(start, end, spoken, "computing") for start, end, spoken in programming]
+            + [(start, end, spoken, True) for start, end, spoken in quantities]
             + [(start, end, spoken, True) for start, end, spoken in specialists]
             + [(start, end, spoken, "specialty") for start, end, spoken in specialties])
 
@@ -304,6 +335,18 @@ ANCHOR_PHONES.update({
 })
 ANCHOR_MARKS = str.maketrans({"،": ",", "؛": ";", "؟": "?", "！": "!"})
 ANCHOR_PHONES.update(COMPUTING_PHONES)
+ANCHOR_PHONES.update({
+    "دلار": "dolɒɾ", "آمریکا": "ʔæmɾikɒ", "یورو": "juɾo", "تومان": "tumɒn",
+    "ریال": "ɾijɒl", "ایران": "ʔiɾɒn", "پوند": "pond", "بریتانیا": "beɾitɒnijɒ",
+    "درهم": "deɾhæm", "امارات": "ʔemɒɾɒt", "فرانک": "fɾɒŋk", "سوئیس": "suʔis",
+    "کانادا": "kɒnɒdɒ", "استرالیا": "ʔostɾɒlijɒ", "ین": "jen", "ژاپن": "ʒɒpon",
+    "یوان": "juɒn", "چین": "ʧin", "لیر": "liɾ", "ترکیه": "toɾkije",
+    "عربستان": "ʔæɾæbestɒn", "قطر": "ɣætæɾ", "دینار": "dinɒɾ", "کویت": "kovejt",
+    "روپیه": "ɾupije", "هند": "hend", "وون": "vun", "کره": "koɾe", "روبل": "ɾubl",
+    "روسیه": "ɾusije", "بیت‌کوین": "bitkojn", "اتر": "ʔetæɾ",
+    "واحد": "vɒhede", "پایه": "pɒje",
+    "ایزو": "ʔizo",
+})
 ANCHOR_TOKENS = re.compile(r"[،؛:!.؟?…]+|[^\s،؛:!.؟?…]+")
 
 

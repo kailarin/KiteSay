@@ -61,7 +61,13 @@ NETWORK = rf"(?:\[{V6}\](?::[0-9]{{1,5}})?|{V4}(?::[0-9]{{1,5}})?|{V6})(?:/[0-9]
 VERSION = r"[vV]?[0-9]+(?:\.[0-9]+){2}(?:-[A-Za-z0-9]+(?:[.-][A-Za-z0-9]+)*)?(?:\+[A-Za-z0-9]+(?:[.-][A-Za-z0-9]+)*)?"
 PATH = r"(?:[A-Za-z]:\\|(?:\.{1,2}|~)/|/(?!/))[\w.-]+(?:[/\\][\w.-]+)*"
 PACKAGE = r"(?:@[A-Za-z0-9][\w.-]*/)?[A-Za-z_][\w.-]*@"+VERSION
-FILENAME = r"(?:\.[A-Za-z0-9_][\w.-]*|[\w-]+\.(?:py|js|ts|tsx|jsx|go|rs|c|cpp|h|java|kt|json|toml|ya?ml|sh|conf|xml|sql|log|md|env|ini))"
+FILENAME = r"(?:\.[A-Za-z_][\w.-]*|[\w-]+\.(?:py|js|ts|tsx|jsx|go|rs|c|cpp|h|java|kt|json|toml|ya?ml|sh|conf|xml|sql|log|md|env|ini))"
+TIME_ZONE = re.compile(r"(?<![\w/])(UTC|GMT)\s*([+−-])\s*([0-9]{1,2}):([0-9]{2})(?![\w:])")
+STANDARD_REF = re.compile(
+    r"(?<![\w/])(ISO/IEC|ISO|IEC|ASTM|ASME|IEEE|DIN|EN|ISIRI|NFPA|BS)"
+    r"[ \t]+([A-Z]{0,4}[0-9]+(?:[.:-][0-9]+)*(?:/[A-Z]{0,4}[0-9]+[A-Z]?)?)(?![\w/])"
+)
+STANDARD_PART = re.compile(r"[A-Z]+|[0-9]+|[.:/-]")
 URL = r"(?:https?|wss?)://[^\s\"'<>)`]+"
 SYMBOLIC_TERMS = re.compile(
     r"(?<![\w.])(?:" + "|".join(re.escape(term).replace(r"\ ", r"[ \t]+")
@@ -277,6 +283,25 @@ def programming_spans(text, excluded, numeric, letter):
 
     def available(start, end):
         return not any(a < end and start < b for a, b in occupied)
+
+    for match in TIME_ZONE.finditer(text):
+        hour, minute = int(match[3]), int(match[4])
+        if available(*match.span()) and hour < 24 and minute < 60:
+            sign = "مثبت" if match[2] == "+" else "منفی"
+            spoken = f"{letter(match[1], exact=True)} {sign} {numeric(str(hour))} ساعت"
+            if minute:
+                spoken += f" و {numeric(str(minute))} دقیقه"
+            yield match.start(), match.end(), spoken
+            occupied.append(match.span())
+    for match in STANDARD_REF.finditer(text):
+        if available(*match.span()):
+            guide = {"ISO": "ایزو", "ISO/IEC": "ایزو خط مورب آی ای سی"}
+            label = guide.get(match[1]) or letter(match[1], exact=True)
+            parts = STANDARD_PART.findall(match[2])
+            code = " ".join(numeric(part) if part.isdecimal() else
+                            LITERAL_SYMBOLS.get(part) or letter(part, exact=True) for part in parts)
+            yield match.start(), match.end(), f"{label} {code}"
+            occupied.append(match.span())
 
     for regex, hint in ((COMMAND_LINE, COMMAND_CUE), (EXPRESSION, CODE_CUE)):
         for match in regex.finditer(text):

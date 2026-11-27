@@ -65,10 +65,11 @@ OPENERS = {"(": (")", "پرانتز"), "[": ("]", "کروشه"), "{": ("}", "آ�
 SUPERSCRIPTS = str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻", "0123456789+-")
 SUBSCRIPTS = str.maketrans("₀₁₂₃₄₅₆₇₈₉₊₋", "0123456789+-")
 DIGIT = r"[0-9]"
-NUMBER = rf"(?:{DIGIT}{{1,3}}(?:[,٬]{DIGIT}{{3}})+|{DIGIT}+)(?:[.٫]{DIGIT}+)?(?:[eE][+−-]?{DIGIT}+)?"
+NUMBER = (rf"(?:(?:{DIGIT}{{1,3}}(?:[,٬]{DIGIT}{{3}})+|{DIGIT}+)(?:[.٫]{DIGIT}+)?"
+          rf"|[.٫]{DIGIT}+)(?:[eE][+−-]?{DIGIT}+)?")
 DIFFERENTIAL = r"(?<![A-Za-z])[d∂](?:[²³]|\^[2-9])?\s*[A-Za-zα-ω]?\s*/\s*[d∂]\s*[A-Za-zα-ω](?:[²³]|\^[2-9])?"
 # Single spaces may belong to a formula. Newlines and Persian prose delimit spans.
-CANDIDATE = re.compile(r"[A-Za-z0-9Α-Ωα-ωϕϑςµ⁰-⁹₀-₉¹²³⁺⁻₊₋∑∏∫∮∬∭√∛∜∇∂∞∅∈∉⊂⊆∪∩∖∀∃¬∧∨∥⊥∠±∓≈≃≡≠≤≥∝→⇒⇔⌊⌋⌈⌉ℕℤℚℝℂℏ+−*/×÷·⋅=<>|_^&%٪‰°′″.,،٬٫:;!(){}\[\]$\\~ -]+")
+CANDIDATE = re.compile(r"[A-Za-z0-9Α-Ωα-ωϕϑςµ⁰-⁹₀-₉¹²³⁺⁻₊₋∑∏∫∮∬∭√∛∜∇∂∞∅∈∉⊂⊆∪∩∖∀∃¬∧∨∥⊥∠±∓≈≃≡≠≤≥∝→⇒⇔⌊⌋⌈⌉ℕℤℚℝℂℏ+−*/×÷·⋅=<>|_^&%٪‰°′″.,،٬٫:;!(){}\[\]$\\~\ue000-\uf8ff -]+")
 LEXER = (rf"(?P<derivative>{DIFFERENTIAL})|(?P<number>{NUMBER})|(?P<word>[A-Za-z]+)|(?P<super>[⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻]+)"
          r"|(?P<sub>[₀-₉₊₋]+)|(?P<symbol>[^\s])")
 MATH_LEXER = re.compile(LEXER)
@@ -76,7 +77,10 @@ MEASUREMENT_LEXER = re.compile(
     rf"(?P<measurement>{NUMBER}(?:\s+|(?=°))(?:{UNIT_PATTERN})(?![\w/²³^·⋅]))|{LEXER}"
 )
 TEX = re.compile(r"\\([A-Za-z]+|[,;!{}|%])")
-DELIMITED_MATH = re.compile(r"\$\$[^$]+\$\$|\$[^$\n]+\$|\\\([^\n]*?\\\)|\\\[[\s\S]*?\\\]")
+DELIMITED_MATH = re.compile(
+    r"\$\$[^$]+\$\$|(?<!\$)\$[^$\n\u0621-\u063a\u0641-\u065f\u066e-\u06d3]+\$(?![\d$])"
+    r"|\\\([^\n]*?\\\)|\\\[[\s\S]*?\\\]"
+)
 MATH_HINT = re.compile(r"حاصل|محاسب|حساب\s+کن|معادله|فرمول|رابطه|تفریق|جمع|تفاضل|عبارت|ریاضی|الگوریتم|تابع|ماشین[ ‌-]?حساب|تمرین|تخته|نمایشگر")
 SYMBOL_HINT = re.compile(r"(?:علامت|نماد|عملگر)[ِٔ]?\s*$")
 RANGE_HINT = re.compile(r"(?:از|(?:صفحه|بازه|سطر|فصل|سال|شماره|ردیف)(?:[ٔ‌]|‌?های)?|صفحات)\s*$")
@@ -94,7 +98,7 @@ class NotationSpan:
     spoken: str
 
 
-def math_spans(text, excluded, numeric, letter):
+def math_spans(text, excluded, numeric, letter, resolved=None):
     """Locate symbolic expressions while leaving dates, links and measurements intact."""
     delimited = []
     for match in DELIMITED_MATH.finditer(text):
@@ -107,7 +111,7 @@ def math_spans(text, excluded, numeric, letter):
             yield NotationSpan(match.start(), match.end(), replacement)
     for match in CANDIDATE.finditer(text):
         raw = match[0]
-        body = raw.strip(" .,،:;")
+        body = raw.lstrip(" ،:;").rstrip(" .,،:;")
         if body.endswith("!") and not re.search(r"[\d)\]}]!?$", body):
             body = body.rstrip("!")
         if not body:
@@ -120,7 +124,7 @@ def math_spans(text, excluded, numeric, letter):
         if body in SYMBOL_NAMES and (body == text.strip() or SYMBOL_HINT.search(context)):
             yield NotationSpan(start, end, SYMBOL_NAMES[body])
             continue
-        if not any(c.isalnum() or c in "∞∅" for c in body):
+        if not any(c.isalnum() or c in "∞∅" or (resolved and c in resolved) for c in body):
             continue
         symbolic = SIGNAL.search(body) or (
             body.startswith(("$", "\\")) or "∫" in body or "∑" in body or "∏" in body or
@@ -135,18 +139,43 @@ def math_spans(text, excluded, numeric, letter):
         # Leave an isolated scientific measurement, an ASCII shortcut and a plain range to the existing reader.
         if re.fullmatch(r"(?i)(?:ctrl|alt|shift|super|win)(?:\+[a-z0-9]+)+", body):
             continue
-        replacement = read_expression(body, numeric, letter, units=True)
+        replacement = read_expression(body, numeric, letter, units=True, resolved=resolved)
         if replacement:
             yield NotationSpan(start, end, replacement)
 
 
-def read_expression(expression, numeric, letter, units=False):
+def mixed_quantity_spans(text, quantities, excluded, numeric, letter):
+    """Let the expression reader compose amounts that already have a reading."""
+    if not quantities or not (SIGNAL.search(text) or "-" in text):
+        return
+    pieces, positions, spoken = [], {}, {}
+    cursor = 0
+    markers = (chr(i) for i in range(0xE000, 0xF900) if chr(i) not in text)
+    # Padding keeps the positions of tokens around a quantity unchanged.
+    for (start, end, reading), marker in zip(sorted(quantities), markers):
+        pieces.extend((text[cursor:start], marker + " " * (end - start - 1)))
+        positions[marker] = (start, end)
+        spoken[marker] = reading
+        cursor = end
+    pieces.append(text[cursor:])
+    masked = "".join(pieces)
+    for span in math_spans(masked, excluded, numeric, letter, resolved=spoken):
+        covered = [positions[mark] for mark in masked[span.start:span.end] if mark in positions]
+        if not covered:
+            continue
+        end = max(span.end, covered[-1][1])
+        if not any(a < end and span.start < b for a, b in excluded):
+            yield NotationSpan(span.start, end, span.spoken)
+
+
+def read_expression(expression, numeric, letter, units=False, resolved=None):
     matrix = MATRIX.fullmatch(expression.strip("$ "))
     if matrix:
         rows = [line.strip() for line in matrix[2].split(r"\\") if line.strip()]
         if not rows:
             return None
-        cells = [[read_expression(cell.strip(), numeric, letter, units) for cell in line.split("&")] for line in rows]
+        cells = [[read_expression(cell.strip(), numeric, letter, units, resolved)
+                  for cell in line.split("&")] for line in rows]
         if any(not cell for row in cells for cell in row):
             return None
         return "ماتریس " + "؛ ".join("ردیف " + "، ".join(row) for row in cells) + " پایان ماتریس"
@@ -169,7 +198,9 @@ def read_expression(expression, numeric, letter, units=False):
     tokens = []
     for token in lexer.finditer(expression):
         kind, value = token.lastgroup, token[0]
-        if kind == "measurement":
+        if resolved and value in resolved:
+            kind, value = "measurement", resolved[value]
+        elif kind == "measurement":
             quantity = re.match(NUMBER, value)[0]
             value = numeric(quantity) + " " + unit_words(value[len(quantity):].strip(), numeric)
         elif kind == "derivative":

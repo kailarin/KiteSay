@@ -6,6 +6,7 @@ import unittest
 
 from prepare import PersianFrontend
 from assess_pronunciation import assess_case
+from domain_benchmark_cases import fixed_finance_cases
 from pronunciation import align_written_words, pronunciation_prompt, restore_spelling
 from spoken_text import anchor_ipa
 from synthesize import phonemize_for_delivery, synthesis_pieces
@@ -283,6 +284,41 @@ class PersianPronunciationIntegration(unittest.TestCase):
                 row = phonemize_for_delivery(self.frontend, text, preserve_pauses=True, register="colloquial")
                 self.assertIn(ipa, row["ipa"])
                 self.assertGreater(row["structured_spans"], 0)
+
+    def test_financial_amounts_and_identifiers_keep_their_values(self):
+        for text, phrases in fixed_finance_cases():
+            with self.subTest(text=text):
+                row = phonemize_for_delivery(self.frontend, text, preserve_pauses=True, register="colloquial")
+                remaining = row["normalized"].replace("نُه", "نه")
+                for phrase in phrases:
+                    _, found, remaining = remaining.partition(phrase)
+                    self.assertTrue(found, row["normalized"])
+                    if phones := anchor_ipa(phrase):
+                        self.assertIn(phones, row["ipa"])
+
+    def test_numeric_dates_and_units_keep_their_role(self):
+        cases = [
+            ("زمانِ گزارش UTC+03:30 بود.", "یو تی سی مثبت سه ساعت و سی دقیقه"),
+            ("استاندارد EN 1992-1-1 درج شد.", "ای اِن هزار و نهصد و نود و دو خط تیره یک خط تیره یک"),
+            ("مقدار ۵۰mg/100mL ثبت شد.", "پنجاه میلی گرم بر صد میلی لیتر"),
+            ("مقدار −.075kg ثبت شد.", "منفی صفر ممیز صفر هفت پنج کیلو گرم"),
+            ("عبارت $.5+1$ را بخوان.", "صفر ممیز پنج به علاوه یک"),
+        ]
+        for text, phrase in cases:
+            with self.subTest(text=text):
+                self.assertIn(phrase, self.frontend.normalize(text).replace("نُه", "نه"))
+
+    def test_connective_between_structured_ranges_is_spoken_once(self):
+        row = phonemize_for_delivery(self.frontend, "از ۵ تا ۷ صفحه بخوان.",
+                                     preserve_pauses=True, register="colloquial")
+        self.assertIn("pænʤ tɒ hæft", row["ipa"])
+        self.assertNotIn("tɒ tɒ", row["ipa"])
+
+    def test_ezafe_before_formula_does_not_repeat_the_clause(self):
+        row = phonemize_for_delivery(self.frontend, "brand equity و محاسبهٔ 41−43 را بخوان.",
+                                     preserve_pauses=True, register="colloquial")
+        self.assertEqual(row["ipa"].count("mohɒsebeje"), 1)
+        self.assertRegex(row["ipa"], r"mohɒsebeje ʧehel o jek mænhɒje ʧehel o se")
 
 
 if __name__ == "__main__":
