@@ -25,31 +25,7 @@ TERMS = {
     "ecg": "ای سی جی", "mri": "اِم آر آی", "eeg": "ای ای جی", "bmi": "بی اِم آی",
     "stress": "تنش", "strain": "کرنش", "torque": "گشتاور",
 }
-SPECIAL_TERM = re.compile(r"(?<![\w.])(?:C\+\+|C#|\.NET)(?![\w+#])", re.I)
 COMPLEXITY = re.compile(r"(?<!\w)([OoΘΩ])\s*\(((?:[^()\n]|\([^()\n]*\))+)\)")
-INLINE_CODE = re.compile(r"`([\x20-\x7E]+?)`")
-CODE_CUE = re.compile(r"(?:کد|شرط|دستور|عملگر|برنامه|متغیر|اسکریپت|خط|کوئری)\b")
-CODE_FRAGMENT = re.compile(
-    r"(?<!\w)[A-Za-z_][A-Za-z_0-9]*(?:\.[A-Za-z_][A-Za-z_0-9]*)*"
-    r"(?:\s*(?:===|!==|==|!=|&&|\|\||\?\?|\+=|-=|\*=|/=|%=|:=|::|<<|>>|%)\s*[A-Za-z_0-9.]+)+"
-)
-CODE_SYMBOLS = {
-    "===": "مساویِ سخت‌گیرانه", "!==": "نامساویِ سخت‌گیرانه", "==": "آزمون برابری", "!=": "مساوی نیست با",
-    ">=": "بزرگ‌تر یا مساوی", "<=": "کوچک‌تر یا مساوی", "&&": "و منطقی", "||": "یا منطقی",
-    "??": "عملگر مقدار جایگزین", "->": "پیکان", "=>": "پیکان دوتایی", "::": "دو دونقطه",
-    "<<": "شیفت چپ", ">>": "شیفت راست", ":=": "انتساب", "+=": "جمع و انتساب",
-    "-=": "تفریق و انتساب", "*=": "ضرب و انتساب", "/=": "تقسیم و انتساب", "%=": "باقی‌مانده و انتساب",
-    "%": "باقی‌ماندهٔ تقسیم", "!": "نقیض", "<": "کوچک‌تر از", ">": "بزرگ‌تر از",
-    "=": "انتساب", "+": "به علاوه", "-": "منهای", "*": "ضرب در", "/": "تقسیم بر",
-    "(": "پرانتز باز", ")": "پرانتز بسته", "[": "کروشه باز", "]": "کروشه بسته",
-    "{": "آکولاد باز", "}": "آکولاد بسته", ".": "نقطه", "_": "زیرخط", ":": "دونقطه",
-    ";": "نقطه‌ویرگول", ",": "،", "&": "و بیتی", "|": "یا بیتی", "^": "یای انحصاری بیتی",
-    "~": "نقیض بیتی", "#": "هشتگ", "@": "اَت", "?": "علامت سؤال", "$": "دلار",
-    '"': "نقل قول دوتایی", "'": "نقل قول تکی", "\\": "خط مورب معکوس",
-}
-CODE_TOKENS = re.compile(
-    "|".join(map(re.escape, sorted(CODE_SYMBOLS, key=len, reverse=True))) + r"|[A-Za-z]+|[0-9]+|[^\s]"
-)
 ELEMENTS = {
     "H": "هیدروژن", "He": "هلیم", "Li": "لیتیم", "Be": "بریلیم", "B": "بور",
     "C": "کربن", "N": "نیتروژن", "O": "اکسیژن", "F": "فلوئور", "Ne": "نئون",
@@ -129,29 +105,7 @@ def chemical_formula(raw, numeric, *, explicit=False):
     return " ".join(parts)
 
 
-def code_words(raw, numeric, letter):
-    return " ".join(
-        CODE_SYMBOLS[token] if token in CODE_SYMBOLS else
-        numeric(token) if token.isdecimal() else TERMS.get(token.lower()) or letter(token)
-        for token in CODE_TOKENS.findall(raw)
-    )
-
-
 def specialist_spans(text, excluded, numeric, math, letter):
-    code = [match.span() for match in INLINE_CODE.finditer(text)
-            if not any(a < match.end() and match.start() < b for a, b in excluded)]
-    for start, end in code:
-        yield start, end, code_words(text[start + 1:end - 1], numeric, letter)
-    excluded = [*excluded, *code]
-    for match in CODE_FRAGMENT.finditer(text):
-        if any(a < match.end() and match.start() < b for a, b in excluded):
-            continue
-        if CODE_CUE.search(text[max(0, match.start() - 40):match.start()]):
-            yield match.start(), match.end(), code_words(match[0], numeric, letter)
-            excluded.append(match.span())
-    for match in SPECIAL_TERM.finditer(text):
-        if not any(a <= match.start() < b for a, b in excluded):
-            yield match.start(), match.end(), TERMS[match[0].lower()]
     for match in COMPLEXITY.finditer(text):
         if any(a <= match.start() < b for a, b in excluded):
             continue

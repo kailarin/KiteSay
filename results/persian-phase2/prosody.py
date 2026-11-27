@@ -14,7 +14,7 @@ from learned_timing import apply_timing
 from prepare import SR
 from math_reading import DELIMITED_MATH
 from spoken_text import TOKEN
-from technical_terms import INLINE_CODE
+from programming_reading import code_expression_spans, code_regions
 from train import features, render
 
 
@@ -193,7 +193,8 @@ def render_expressive(model, voice, row, *, style, speed, intensity, delivery="c
 
 def split_sentences(text):
     protected = [match.span() for match in TOKEN.finditer(text) if match.lastgroup == "url"]
-    protected.extend(match.span() for match in INLINE_CODE.finditer(text))
+    protected.extend((region.start, region.end) for region in code_regions(text))
+    protected.extend(code_expression_spans(text))
     protected.extend(match.span() for match in DELIMITED_MATH.finditer(text))
     protected.extend(match.span() for match in re.finditer(r"!=|(?<=[\d)\]])!(?=\s*[-+*/=×÷<>,])", text))
     cuts = {match.end() for match in SENTENCE_BOUNDARY.finditer(text)

@@ -14,7 +14,7 @@ from transformers import AutoFeatureExtractor, AutoModelForCTC, AutoTokenizer, T
 
 from audio_io import read_audio
 from pronunciation import normalize_terminal_marks, normalize_verbal_spaces, pronunciation_prompt, restore_spelling
-from spoken_text import ANCHOR_MARKS, QUOTE_MARKS, anchor_ipa, verbalize
+from spoken_text import ANCHOR_MARKS, QUOTE_MARKS, anchor_ipa, computing_fragments, verbalize
 
 OUT = Path(__file__).resolve().parent
 ROOT = OUT.parents[1]
@@ -22,7 +22,7 @@ PHASE1 = OUT.parent / "persian-phase1"
 SR = 24000
 FRAME = 600
 MARKS = frozenset(' ;:,.!?—…“”"()ˈˌː')
-FRONTEND_VERSION = 9
+FRONTEND_VERSION = 10
 EZAFE_CONTEXT = " واژه."
 EZAFE_CONTEXT_IPA = re.compile(r" ?vɒ[ʒ;]e\.?$")
 LEADING_PAUSE = re.compile(r"^[،؛,;:]+")
@@ -112,7 +112,10 @@ class PersianFrontend:
             normalized = self.clean_written("".join(span for span, _ in spans))
             plan, pending = [], ""
             if normalized not in self.lexicon["full_text_overrides"]:
-                for span, structured in spans:
+                fragments = (fragment for span, structured in spans
+                             for fragment in (computing_fragments(span) if structured == "computing"
+                                              else [(span, structured)]))
+                for span, structured in fragments:
                     phones = anchor_ipa(span) if structured else None
                     if phones and set(phones) <= self.vocab.keys():
                         if pending.strip():

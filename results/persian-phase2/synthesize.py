@@ -12,13 +12,14 @@ from learned_timing import load_timing
 from math_reading import DELIMITED_MATH, SYMBOL_NAMES
 from persian_runtime import apply_weights, load_start, mix_voice
 from prepare import PersianFrontend, SR
+from programming_reading import code_line_markup, code_regions
 from pronunciation import CLOSERS, TERMINALS, normalize_verbal_spaces, terminal_marks
 from prosody import PROFILES, delivery_profile, infer_style, join_utterances, render_expressive, split_sentences, utterance_gaps
 
 
 def phonemize(frontend, text, *, preserve_pauses=False):
     if not (any(char.isalnum() for char in text) or text.strip() in SYMBOL_NAMES
-            or DELIMITED_MATH.fullmatch(text.strip())):
+            or DELIMITED_MATH.fullmatch(text.strip()) or code_regions(text)):
         raise ValueError("supply text with at least one letter or digit")
     row = frontend.batch([text], preserve_pauses=preserve_pauses)[0]
     if len(row["ipa"]) > 2 * len(row["normalized"]):
@@ -72,7 +73,14 @@ COLLOQUIAL_WORDS = re.compile(r"(?<![\w\u200c])(?:" + "|".join(map(re.escape, CO
 
 
 def colloquial_text(text):
-    return COLLOQUIAL_WORDS.sub(lambda match: COLLOQUIAL[match[0]], normalize_verbal_spaces(text))
+    def prose(value):
+        return COLLOQUIAL_WORDS.sub(lambda match: COLLOQUIAL[match[0]], normalize_verbal_spaces(value))
+
+    parts, start = [], 0
+    for region in code_regions(text):
+        parts.extend((prose(text[start:region.start]), text[region.start:region.end]))
+        start = region.end
+    return "".join([*parts, prose(text[start:])])
 
 
 COLLOQUIAL_PHONES = (
@@ -107,6 +115,19 @@ def phonemize_for_delivery(frontend, text, *, preserve_pauses, register):
     return row
 
 
+def synthesis_pieces(text, *, split_prose):
+    def prose(value):
+        return split_sentences(value) if split_prose else [value.strip()] if value.strip() else []
+
+    start = 0
+    for region in code_regions(text):
+        if region.fenced:
+            yield from prose(text[start:region.start])
+            yield from (code_line_markup(line, region.language) for line in region.body.splitlines() if line.strip())
+            start = region.end
+    yield from prose(text[start:])
+
+
 def utterances(args):
     if args.dialogue:
         turns = json.loads(args.dialogue.read_text(encoding="utf-8"))
@@ -127,8 +148,7 @@ def utterances(args):
             delivery_profile(style)
         if isinstance(intensity, bool) or not isinstance(intensity, (int, float)) or not 0 <= intensity <= 1.5:
             raise ValueError("intensity must be between zero and 1.5")
-        pieces = split_sentences(text) if style != "neutral" or args.dialogue else [text.strip()]
-        for piece in pieces:
+        for piece in synthesis_pieces(text, split_prose=style != "neutral" or args.dialogue):
             if len(piece) > 350:
                 raise ValueError("each utterance must contain at most 350 characters")
             planned.append((piece, infer_style(piece) if style == "auto" else style, intensity))

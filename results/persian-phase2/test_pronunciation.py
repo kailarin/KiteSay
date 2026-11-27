@@ -8,7 +8,7 @@ from prepare import PersianFrontend
 from assess_pronunciation import assess_case
 from pronunciation import align_written_words, pronunciation_prompt, restore_spelling
 from spoken_text import anchor_ipa
-from synthesize import phonemize_for_delivery
+from synthesize import phonemize_for_delivery, synthesis_pieces
 
 
 class PronunciationChecks(unittest.TestCase):
@@ -188,6 +188,65 @@ class PersianPronunciationIntegration(unittest.TestCase):
             ("محاسبه کن $4/2$ را.", "چهار تقسیم بر دو"),
             ("فرمول $4x^2+3m$ را بخوان.", "چهار اِکس به توان دو به علاوه سه اِم"),
             ("نسبت ۴/۲ را بنویس.", "چهار دوم"),
+        ]
+        for text, phrase in cases:
+            with self.subTest(text=text):
+                self.assertIn(phrase, self.frontend.normalize(text))
+
+    def test_computing_words_and_tokens_on_synthesis_path(self):
+        cases = [
+            ("خطای `TypeError: cannot read properties of undefined` ثبت شد.",
+             "تایپ اِرور دونقطه کَنات رید پراپِرتیز آو آندِفایند",
+             "tɒjp ʔeɾoɾ donoɣte kænɒt ɾid pɾopæɾtiz ʔɒv ʔɒndefɒjnd"),
+            ("تابع `userProfile.getDisplayName()` را بخوان.",
+             "یوزِر پروفایل نقطه گِت دیسپلی نِیم پرانتز باز پرانتز بسته",
+             "juzeɾ pɾofɒjl noɣte ɡet displej nejm"),
+            ("دستور `git checkout --sort-by=2.5 ./src/app.py` را بخوان.",
+             "دو خط تیره سورت خط تیره بای علامت مساوی دو ممیز پنج نقطه خط مورب",
+             "do xætetiɾe soɾt xætetiɾe bɒj ʔælɒmæt mosɒvi do momæjjez pænʤ"),
+            ("نشانی IPv6 [2001:db8::10]:443 را بازگو کن.",
+             "دو صفر صفر یک دونقطه دی بی هشت دو دونقطه یک صفر، درگاه",
+             "do sefɾ sefɾ jek donoɣte di bi hæʃt do donoɣte jek sefɾ, dæɾɡɒhe"),
+            ("عدد `0x0A + 0b1011 + 1.25e-3` در کد است.",
+             "مبنای شانزده، صفر اِی به علاوه مبنای دو، یک صفر یک یک",
+             "mæbnɒje ʃɒnzdæh, sefɾ ʔej be ʔælɒve mæbnɒje do, jek sefɾ jek jek"),
+            ("بستهٔ @app/client@1.4.0-rc.2 نصب شد.",
+             "اَت اَپ خط مورب کلایِنت، نسخهٔ یک نقطه چهار نقطه صفر خط تیره آر سی نقطه دو",
+             "ʔæt ʔæp xætemoɾæb klɒjent, nosxeje jek noɣte ʧæhɒɾ noɣte sefɾ"),
+        ]
+        for text, phrase, phones in cases:
+            with self.subTest(text=text):
+                row = phonemize_for_delivery(self.frontend, text, preserve_pauses=True, register="colloquial")
+                self.assertIn(phrase, row["normalized"])
+                self.assertIn(phones, row["ipa"])
+
+    def test_fenced_code_keeps_indentation_strings_and_language(self):
+        text = ('بخوان.\n```python\nif ready:\n    print("سلام!")\n'
+                '    value = 8 // 2\n```\nپایان.')
+        parts = list(synthesis_pieces(text, split_prose=True))
+        self.assertEqual(len(parts), 5)
+        first, literal, operator = [
+            phonemize_for_delivery(self.frontend, part, preserve_pauses=True, register="colloquial")
+            for part in parts[1:4]
+        ]
+        self.assertEqual(first["normalized"], "ایف رِدی دونقطه")
+        self.assertIn("تورفتگی چهار فاصله، پرینت پرانتز باز نقل قول دوتایی باز سلام علامت تعجب",
+                      literal["normalized"])
+        self.assertIn("sælɒm ʔælɒmæt tæʔæʤob", literal["ipa"])
+        self.assertIn("هشت تقسیم صحیح دو", operator["normalized"])
+        javascript = self.frontend.normalize("```javascript\nvalue = 8 // note\n```")
+        self.assertIn("هشت توضیح،", javascript)
+
+    def test_explicit_code_precedes_date_quantity_and_url_rules(self):
+        cases = [
+            ("مقدار `2026-07-12` را در کد ببین.", "منهای صفر هفت منهای دوازده"),
+            ("تاریخ 2026-07-12 را بنویس.", "ماه هفتم، روز دوازدهم"),
+            ("در کد `2m + 4` آمده است.", "دو اِم به علاوه چهار"),
+            ("شتاب 2 m/s² ثبت شد.", "دو متر بر مجذور ثانیه"),
+            ("نشانی `https://example.org/a?v=1.2.3` را بخوان.", "علامت سؤال وی علامت مساوی یک نقطه دو نقطه سه"),
+            ("در .NET و Node.js یک API ساختیم.", "دات نِت و نود جِی اِس"),
+            ("فایل .env را بخوان.", "نقطه ای اِن وی"),
+            ("فرمول شیمیایی H2O را بخوان.", "هیدروژن دو اکسیژن"),
         ]
         for text, phrase in cases:
             with self.subTest(text=text):

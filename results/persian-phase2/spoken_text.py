@@ -4,7 +4,9 @@ import re
 import unicodedata
 
 from math_reading import math_spans, read_expression
+from computing_lexicon import COMPUTING_PHONES, COMPUTING_TERMS
 from physical_units import UNIT_PATTERN, unit_words
+from programming_reading import programming_spans
 from technical_terms import TERMS, specialist_spans
 
 DIGITS = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789")
@@ -21,6 +23,7 @@ SYMBOL_NAMES = {
 }
 LOANWORDS = {
     **TERMS,
+    **COMPUTING_TERMS,
     "python": "پایتون", "json": "جِیسون", "linux": "لینوکس", "windows": "ویندوز",
     "android": "اندروید", "github": "گیت‌هاب", "git": "گیت", "docker": "داکِر",
     "ctrl": "کنترل", "alt": "آلت", "shift": "شیفت", "enter": "اِنتِر",
@@ -70,6 +73,8 @@ def scalar_words(value, cardinal, *, identifier=False):
 
 
 def spell_latin(value, *, exact=False):
+    if not exact and value.lower() in LOANWORDS:
+        return LOANWORDS[value.lower()]
     parts = []
     for part in SPLIT_LATIN.findall(value):
         key = part.lower()
@@ -106,12 +111,16 @@ def notation_tokens(text, tokens, cardinal):
         return numeric_notation(value, cardinal)
 
     protected = [match.span() for match in tokens if match.lastgroup in ATOMIC_KINDS]
-    specialists = list(specialist_spans(text, protected, numeric, read_expression, spell_latin))
-    occupied = [(start, end) for start, end, _ in specialists]
-    for span in math_spans(text, protected, numeric, spell_latin):
+    urls = [match.span() for match in tokens if match.lastgroup == "url"]
+    programming = list(programming_spans(text, urls, numeric, spell_latin))
+    occupied = [(start, end) for start, end, _ in programming]
+    specialists = list(specialist_spans(text, protected + occupied, numeric, read_expression, spell_latin))
+    occupied.extend((start, end) for start, end, _ in specialists)
+    for span in math_spans(text, protected, numeric, lambda value: spell_latin(value, exact=True)):
         if not any(start < span.end and span.start < end for start, end in occupied):
             specialists.append((span.start, span.end, span.spoken))
-    return sorted(specialists)
+    return ([(start, end, spoken, "computing") for start, end, spoken in programming]
+            + [(start, end, spoken, True) for start, end, spoken in specialists])
 
 
 def verbalize(text, cardinal, ordinal, *, spoken=True, spans=None):
@@ -123,10 +132,10 @@ def verbalize(text, cardinal, ordinal, *, spoken=True, spans=None):
     parts, cursor = [], 0
     tokens = list(TOKEN.finditer(text))
     specialized = notation_tokens(text, tokens, cardinal)
-    entries = [(start, end, None, replacement) for start, end, replacement in specialized]
-    entries.extend((match.start(), match.end(), match, None) for match in tokens
-                   if not any(start < match.end() and match.start() < end for start, end, _ in specialized))
-    for start, end, match, replacement in sorted(entries):
+    entries = [(start, end, None, replacement, style) for start, end, replacement, style in specialized]
+    entries.extend((match.start(), match.end(), match, None, True) for match in tokens
+                   if not any(start < match.end() and match.start() < end for start, end, _, _ in specialized))
+    for start, end, match, replacement, structure in sorted(entries, key=lambda entry: entry[:2]):
         if start < cursor:
             continue
         lead = text[cursor:start]
@@ -191,6 +200,8 @@ def verbalize(text, cardinal, ordinal, *, spoken=True, spans=None):
             replacement = unit_words(value, lambda value: numeric_notation(value, cardinal))
         else:
             replacement = spell_latin(value)
+            if value.lower() in COMPUTING_TERMS:
+                structure = "computing"
             if re.search(r"[.][0-9]", value) and re.match(r"^[vV][0-9]", value):
                 parts_of_version = value[1:].split(".")
                 if all(part.isdigit() for part in parts_of_version):
@@ -203,7 +214,7 @@ def verbalize(text, cardinal, ordinal, *, spoken=True, spans=None):
             replacement += " "
         parts.extend((lead, replacement))
         if spans is not None:
-            spans.extend(((lead, False), (replacement, True)))
+            spans.extend(((lead, False), (replacement, structure)))
         cursor = end
     parts.append(text[cursor:])
     if spans is not None:
@@ -286,6 +297,7 @@ ANCHOR_PHONES.update({
     "جمع": "ʤæmʔ", "عضویت": "ʔozvijæt", "عدم": "ʔædæme", "نامساوی": "nɒmosɒvi", "مجموعه": "mæʤmuʔe",
 })
 ANCHOR_MARKS = str.maketrans({"،": ",", "؛": ";", "؟": "?", "！": "!"})
+ANCHOR_PHONES.update(COMPUTING_PHONES)
 ANCHOR_TOKENS = re.compile(r"[،؛:!.؟?…]+|[^\s،؛:!.؟?…]+")
 
 
@@ -307,3 +319,16 @@ def anchor_ipa(text):
         else:
             phones.append(ipa)
     return " ".join(phones) if phones else None
+
+
+def computing_fragments(text):
+    """Keep verifiable notation and spelled names when nearby words need G2P."""
+    start, anchored = 0, None
+    for token in ANCHOR_TOKENS.finditer(text):
+        known = anchor_ipa(token[0]) is not None
+        if anchored is not None and anchored != known:
+            yield text[start:token.start()], anchored
+            start = token.start()
+        anchored = known
+    if start < len(text):
+        yield text[start:], anchored
