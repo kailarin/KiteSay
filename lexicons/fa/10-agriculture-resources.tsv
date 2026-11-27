@@ -1,0 +1,123 @@
+specialty	written	spoken	cues	ipa
+زراعت	crop rotation	تَناوُبِ زِراعی
+زراعت	cover crop	گیاهِ پوشِشی
+زراعت	intercropping	کِشتِ مُخَتلِط
+زراعت	germination rate	نرخِ جَوانه‌زَنی
+زراعت	sowing depth	عُمقِ بَذرکاری
+زراعت	seedbed	بَستَرِ بَذر
+زراعت	tillering	پَنجه‌زَنی
+زراعت	harvest index	شاخصِ بَرداشت
+زراعت	lodging	وَرس
+زراعت	phenological stage	مَرحَلهٔ پِدیده‌شناختی
+باغبانی	grafting	پِیوَندزَنی
+باغبانی	rootstock	پایهٔ پِیوَند		pɒjeje pejvænd
+باغبانی	scion	پِیوَندَک
+باغبانی	dormancy	خوابِ گیاهی
+باغبانی	apical dominance	غَلَبهٔ اَنتِهایی
+باغبانی	chilling requirement	نیازِ سَرمایی
+باغبانی	fruit thinning	تُنُک‌کردَنِ میوه
+باغبانی	vegetative propagation	اَفزایشِ رویِشی
+باغبانی	tissue culture	کِشتِ بافت
+باغبانی	pruning	هَرَس
+علوم دامی	feed conversion ratio	ضَریبِ تَبدیلِ خوراک
+علوم دامی	dry matter intake	مَصرَفِ مادّهٔ خُشک
+علوم دامی	ration formulation	جیره‌نویسی
+علوم دامی	forage quality	کِیفیَّتِ عُلوفه
+علوم دامی	silage	سیلاژ
+علوم دامی	rumination	نُشخوار
+علوم دامی	weaning	اَز شیرگیری
+علوم دامی	lactation curve	مُنحَنیِ شیردهی
+علوم دامی	average daily gain	میانگینِ اَفزایشِ وَزنِ روزانه
+علوم و صنایع غذایی	water activity	فعّالیَّتِ آب
+علوم و صنایع غذایی	pasteurization	پاستوریزاسیون
+علوم و صنایع غذایی	food shelf life	عُمرِ ماندِ خوراک
+علوم و صنایع غذایی	cold chain	زَنجیرهٔ سَرد
+علوم و صنایع غذایی	emulsification	اِمولسیون‌سازی
+علوم و صنایع غذایی	homogenization	هَمگُن‌سازی
+علوم و صنایع غذایی	sensory evaluation	اَرزیابیِ حِسّی
+علوم و صنایع غذایی	modified atmosphere packaging	بَسته‌بَندی با اَتمُسفِرِ تَعدیل‌شده
+علوم و صنایع غذایی	HACCP	هَسِپ
+علوم و صنایع غذایی	critical control point	نُقطهٔ کُنترلِ بُحرانی
+شیلات	aquaculture	آبزی‌پَروَری
+شیلات	hatchery	مَرکَزِ تَکثیرِ آبزیان
+شیلات	fingerling	بَچّه‌ماهی
+شیلات	spawning	تُخم‌ریزی
+شیلات	recirculating aquaculture	آبزی‌پَروَریِ مَداربَسته
+شیلات	dissolved oxygen	اُکسیژنِ مَحلول
+شیلات	stocking density	تَراکُمِ رَهاسازی
+شیلات	fish biomass	زیست‌تودهٔ ماهی
+شیلات	catch per unit effort	صید به‌اِزایِ واحدِ تَلاش
+جنگل‌داری	silviculture	جَنگَل‌پَروَری
+جنگل‌داری	forest stand	تودهٔ جَنگَلی
+جنگل‌داری	canopy cover	پوشِشِ تاجِ درختان
+جنگل‌داری	basal area	سَطحِ مَقطَعِ بُن
+جنگل‌داری	diameter at breast height	قُطر در اِرتِفاعِ سینه
+جنگل‌داری	selective logging	بَرداشتِ گُزینِشی
+جنگل‌داری	reforestation	بازجَنگَل‌کاری
+جنگل‌داری	forest inventory	آماربَرداریِ جَنگَل
+جنگل‌داری	understory	زیرِتاج
+مرتع‌داری	rangeland condition	وَضعیَّتِ مَرتَع
+مرتع‌داری	grazing capacity	ظَرفیَّتِ چرا
+مرتع‌داری	rotational grazing	چَرایِ چَرخِشی
+مرتع‌داری	stocking rate	نرخِ دام‌گُذاری
+مرتع‌داری	range improvement	بِهسازیِ مَرتَع
+مرتع‌داری	forage production	تولیدِ عُلوفه
+مرتع‌داری	vegetation transect	تَرانسِکتِ پوشِشِ گیاهی
+مرتع‌داری	grazing pressure	فِشارِ چرا
+مرتع‌داری	carrying capacity	ظرفیتِ بُرد
+خاک‌شناسی	soil texture	بافْتِ خاک
+خاک‌شناسی	soil structure	ساختارِ خاک
+خاک‌شناسی	soil horizon	اُفُقِ خاک
+خاک‌شناسی	bulk density	چِگالیِ ظاهِری
+خاک‌شناسی	cation exchange capacity	ظَرفیَّتِ تَبادُلِ کاتیونی
+خاک‌شناسی	soil salinity	شوریِ خاک
+خاک‌شناسی	soil sodicity	سُدیمی‌بودَنِ خاک
+خاک‌شناسی	permanent wilting point	نُقطهٔ پَژمُردِگیِ دائِم
+خاک‌شناسی	soil organic matter	مادّهٔ آلیِ خاک
+خاک‌شناسی	infiltration rate	نرخِ نُفوذ
+گیاه‌پزشکی	integrated pest management	مدیریتِ تَلفیقیِ آفَت
+گیاه‌پزشکی	economic injury level	سَطحِ زیانِ اِقتِصادی
+گیاه‌پزشکی	economic threshold	آستانهٔ اِقتِصادی
+گیاه‌پزشکی	biological control	کُنترلِ زیستی
+گیاه‌پزشکی	disease incidence	بُروزِ بیماریِ گیاهی
+گیاه‌پزشکی	disease severity	شِدَّتِ بیماریِ گیاهی
+گیاه‌پزشکی	plant quarantine	قَرَنطینهٔ گیاهی
+گیاه‌پزشکی	symptom assessment	اَرزیابیِ عَلائِمِ گیاهی
+گیاه‌پزشکی	pest scouting	پایشِ مَزرعه
+گیاه‌پزشکی	IPM	مدیریتِ تَلفیقیِ آفَت	آفت|گیاه پزشکی|زراعت
+آبیاری	drip irrigation	آبیاریِ قَطره‌ای		ʔɒbijɒɾije ɣætɾeʔi
+آبیاری	sprinkler irrigation	آبیاریِ بارانی
+آبیاری	furrow irrigation	آبیاریِ جویچه‌ای
+آبیاری	irrigation scheduling	زمان‌بَندیِ آبیاری
+آبیاری	crop coefficient	ضَریبِ گیاهی
+آبیاری	evapotranspiration	تَبخیر و تَعَرُّق
+آبیاری	application efficiency	راندمانِ کاربُردِ آب
+آبیاری	soil water deficit	کَمبودِ آبِ خاک
+آبیاری	emitter discharge	دِبیِ قَطره‌چِکان
+منابع طبیعی	natural capital	سَرمایهٔ طبیعی
+منابع طبیعی	ecosystem services	خِدماتِ بوم‌سازِگان
+منابع طبیعی	watershed management	آبخیزداری
+منابع طبیعی	land degradation	تَخریبِ سَرزَمین
+منابع طبیعی	erosion control	کُنترلِ فَرسایِش
+منابع طبیعی	resource inventory	سیاههٔ مَنابِع
+منابع طبیعی	land capability	توانِ زَمین
+منابع طبیعی	desertification	بیابان‌زایی
+منابع طبیعی	ecological restoration	اِحیایِ بوم‌شناختی
+محیط زیست	biodiversity assessment	اَرزیابیِ تَنَوُّعِ زیستی
+محیط زیست	protected area	مَنطَقهٔ حِفاظَت‌شده
+محیط زیست	wetland restoration	اِحیایِ تالاب
+محیط زیست	invasive species	گونهٔ مُهاجِم
+محیط زیست	ambient air quality	کِیفیَّتِ هوایِ مُحیط
+محیط زیست	solid waste management	مدیریتِ پَسماندِ جامِد
+محیط زیست	nature based solution	راهکارِ مَبتَنی بر طَبیعَت
+محیط زیست	habitat connectivity	پِیوَستِگیِ زیستگاه
+محیط زیست	environmental monitoring	پایشِ زیست‌مُحیطی
+کشاورزی ارگانیک	organic certification	گُواهیِ اُرگانیک
+کشاورزی ارگانیک	green manure	کودِ سَبز
+کشاورزی ارگانیک	composting	کُمپوست‌سازی
+کشاورزی ارگانیک	vermicompost	وِرمی‌کُمپوست
+کشاورزی ارگانیک	mulching	مالچ‌پاشی		mɒlʧpɒʃi
+کشاورزی ارگانیک	agroecology	بوم‌شناسیِ کِشاوَرزی
+کشاورزی ارگانیک	buffer zone	مَنطَقهٔ حائِل
+کشاورزی ارگانیک	conversion period	دورهٔ گُذارِ اُرگانیک
+کشاورزی ارگانیک	permitted input	نَهادهٔ مُجاز

@@ -1,0 +1,159 @@
+specialty	written	spoken	cues	ipa
+معلم	lesson plan	طَرحِ دَرس
+معلم	classroom management	مدیریتِ کَلاس
+معلم	learning objective	هَدَفِ یادگیری
+معلم	exit ticket	بَرگهٔ پَایانِ کَلاس
+معلم	peer assessment	هَمتاسَنجی
+معلم	grading rubric	مِعیارنامهٔ نُمره‌دهی
+معلم	student feedback	بازخورْدِ دانش‌آموز
+معلم	homework review	بَررَسیِ تَکلیف
+مدرس	course syllabus	سَرفَصلِ دوره
+مدرس	lesson sequencing	تَرتیب‌بَندیِ دَرس‌ها
+مدرس	learning module	پودمانِ یادگیری
+مدرس	pretest	پیش‌آزمون
+مدرس	posttest	پَس‌آزمون
+مدرس	blended learning	یادگیریِ تَرکیبی
+مدرس	facilitation	تَسهیل‌گَری
+مدرس	microlearning	خُردیادگیری
+مدرس	training evaluation	اَرزِشیابیِ آموزِش
+پلیس	incident report	گُزارِشِ رُخداد
+پلیس	witness statement	اِظهاراتِ شاهِد
+پلیس	chain of custody	زَنجیرهٔ حِفاظَتِ اَدلّه
+پلیس	community policing	پُلیسِ جامعه‌مَحور
+پلیس	traffic citation	بَرگهٔ تَخلُّف
+پلیس	scene preservation	حِفاظَت از صَحنه
+پلیس	public safety	ایمنیِ عمومی
+پلیس	missing person report	گُزارِشِ فَردِ مَفقود
+نظامی	rank insignia	نِشانِ دَرَجه
+نظامی	personnel roster	فِهرِستِ کارکُنان
+نظامی	service branch	رَستهٔ خِدمَت
+نظامی	commissioned officer	اَفسَر
+نظامی	noncommissioned officer	دَرَجه‌دار
+نظامی	service record book	دَفتَرچهٔ سوابِقِ خِدمَت
+نظامی	honor guard	گاردِ تَشریفات
+نظامی	medical discharge	تَرخُصِ پزشکی
+نظامی	logistics officer	اَفسَرِ پُشتیبانی
+دیپلمات	diplomatic protocol	تَشریفاتِ دیپلماتیک
+دیپلمات	letter of credence	اِعتِبارنامه
+دیپلمات	consular service	خِدمَتِ کُنسولی
+دیپلمات	note verbale	یادداشتِ شَفاهی
+دیپلمات	demarche	دِمارش
+دیپلمات	diplomatic pouch	کیسهٔ دیپلماتیک
+دیپلمات	consular jurisdiction	حُوزهٔ کُنسولی
+دیپلمات	bilateral meeting	دیدارِ دوجانِبه
+گردشگری و راهنمای تور	tour itinerary	بَرنامهٔ سَفَر
+گردشگری و راهنمای تور	guided tour	گَشتِ همراه با راهنما
+گردشگری و راهنمای تور	interpretive guide	راهنمایِ تَفسیری
+گردشگری و راهنمای تور	heritage site	مَحوَطهٔ میراثی
+گردشگری و راهنمای تور	tour voucher	واچِرِ تور
+گردشگری و راهنمای تور	local guide	راهنمایِ مَحلّی
+گردشگری و راهنمای تور	day excursion	گَشتِ یک‌روزه
+گردشگری و راهنمای تور	visitor orientation	آشناییِ بازدیدکُنَنده
+گردشگری و راهنمای تور	tour manifest	فِهرِستِ مُسافِرانِ تور
+مهمانداری	boarding pass	کارتِ پَرواز		kɒɾte pæɾvɒz
+مهمانداری	seat assignment	تَخصیصِ صَندَلی
+مهمانداری	cabin crew	خَدَمهٔ کابین
+مهمانداری	overhead bin	مَحفَظهٔ بالایِ سَر
+مهمانداری	service trolley	تِرالیِ خِدمَت
+مهمانداری	passenger manifest	فِهرِستِ مُسافِران
+مهمانداری	special meal request	دَرخواستِ غَذایِ ویژه
+مهمانداری	galley	آشپَزخانهٔ کابین
+مهمانداری	cabin baggage	بارِ دَستی
+فروشندگی	point of sale	نُقطهٔ فُروش
+فروشندگی	stock keeping unit	شِناسهٔ کالا
+فروشندگی	visual merchandising	چیدمانِ دیداریِ کالا
+فروشندگی	product demonstration	نَمایشِ کالا
+فروشندگی	customer objection	اِعتراضِ خَریدار
+فروشندگی	return policy	سیاستِ مَرجوعی
+فروشندگی	sales receipt	رِسیدِ فُروش
+فروشندگی	stock replenishment	تَکمیلِ موجودی
+فروشندگی	SKU	اِس کِی یو
+کارمند بانک	teller desk	باجهٔ بانک
+کارمند بانک	account opening	اِفتتاحِ حِساب
+کارمند بانک	identity verification	اِحرازِ هُویَّت
+کارمند بانک	bank transfer	اِنتِقالِ بانکی
+کارمند بانک	cheque clearing	وُصولِ چِک
+کارمند بانک	account statement	صورَت‌حِسابِ بانکی
+کارمند بانک	standing order	دَستورِ پَرداختِ دوره‌ای
+کارمند بانک	bank guarantee	ضَمانَت‌نامهٔ بانکی
+کارمند بانک	KYC	شِناساییِ مُشتَری	بانک|افتتاح حساب|احراز هویت
+منشی	appointment scheduling	زمان‌بَندیِ نوبَت‌ها
+منشی	correspondence register	دَفتَرِ ثَبتِ مُکاتِبات
+منشی	incoming correspondence	مُکاتِباتِ وارِده
+منشی	outgoing correspondence	مُکاتِباتِ صادِره
+منشی	meeting minutes	صورَت‌جَلَسه
+منشی	confidential filing	بایِگانیِ مَحرَمانِه
+منشی	calendar coordination	هَماهنگیِ تَقویمِ کاری
+منشی	document routing	اِرجاعِ سَنَد
+مترجم	glossary entry	مَدخلِ واژه‌نامه		mædxæle vɒʒenɒme
+مترجم	bilingual corpus	پیکَرهٔ دوزَبانِه
+مترجم	sight translation	تَرجُمهٔ دیداری
+مترجم	sworn translation	تَرجُمهٔ رَسمی
+مترجم	translation revision	بازبینیِ تَرجُمه
+مترجم	language localization	بومی‌سازیِ زَبانی
+مترجم	transliteration	نویسه‌گَردانی
+مترجم	terminology consistency	یَکنَواختیِ واژگان
+مترجم	CAT tool	ابزارِ تَرجُمهٔ رایانه‌یار
+گوینده	voice projection	پَرتابِ صَدا
+گوینده	diction	بیانِ واژِه
+گوینده	articulation exercise	تَمرینِ روشَنیِ گُفتار
+گوینده	intonation contour	مُنحَنیِ آهنگِ گُفتار
+گوینده	phrase stress	تَکیهٔ عِبارَت
+گوینده	breath group	گروهِ نَفَسی
+گوینده	narration pace	آهَنگِ روایَت
+گوینده	mic technique	تِکنیکِ میکروفون
+گوینده	studio read	خوانِشِ اِستودیویی
+مجری	opening remarks	سُخَنانِ آغازین
+مجری	program rundown	جَدوَلِ اِجرایِ برنامه
+مجری	cue card	کارتِ راهنما
+مجری	guest introduction	مُعَرِّفیِ مهمان
+مجری	audience interaction	تَعامُل با مُخاطَب
+مجری	closing remarks	سُخَنانِ پایانی
+مجری	live segment	بَخشِ زِنده
+مجری	stage cue	نِشانهٔ صَحنه
+مجری	time check	کُنترلِ زمان
+کارگزار بورس	brokerage account	حِسابِ کارگُزاری
+کارگزار بورس	limit order	سِفارِشِ مَحدود		sefɒɾeʃe mæhdud
+کارگزار بورس	market order	سِفارِش به قیمتِ بازار
+کارگزار بورس	bid ask spread	فاصِلهٔ قیمتِ خَرید و فُروش
+کارگزار بورس	order book	دَفتَرِ سِفارِش‌ها
+کارگزار بورس	settlement date	تاریخِ تَسویِه
+کارگزار بورس	trading volume	حَجمِ مُعامِلات
+کارگزار بورس	price band	دامَنهٔ نَوَسان
+کارگزار بورس	portfolio allocation	تَخصیصِ داراییِ سَبَد
+مشاور املاک	listing agreement	قَراردادِ سِپُردَنِ مِلک
+مشاور املاک	property viewing	بازدیدِ مِلک
+مشاور املاک	asking price	قیمَتِ پیشنهادی
+مشاور املاک	sale deed	سَنَدِ فُروش
+مشاور املاک	security deposit	وَدیعه
+مشاور املاک	lease renewal	تَمدیدِ اِجاره
+مشاور املاک	property disclosure	اِظهاراتِ مَربوط به مِلک
+مشاور املاک	buyer representation	نمایَندگیِ خَریدار
+مشاور املاک	مبایعه نامه	مُبایِعِه‌نامه
+مشاور تحصیلی	study plan	بَرنامهٔ مُطالَعه
+مشاور تحصیلی	academic advising	مُشاوِرهٔ تَحصیلی
+مشاور تحصیلی	course selection	اِنتِخابِ واحِد
+مشاور تحصیلی	credit transfer	تَطبیقِ واحِد
+مشاور تحصیلی	academic probation	مَشروطیِ تَحصیلی
+مشاور تحصیلی	prerequisite course	دَرسِ پیش‌نیاز
+مشاور تحصیلی	career pathway	مسیرِ شُغلی
+مشاور تحصیلی	academic progress	پیشِرَفتِ تَحصیلی
+مشاور تحصیلی	study habit	عادَتِ مُطالَعه
+مربی کودک	child observation	مُشاهَدِهٔ کودَک
+مربی کودک	daily routine	بَرنامهٔ روزمَرّه
+مربی کودک	free play	بازیِ آزاد
+مربی کودک	positive guidance	هِدایَتِ مُثبَت
+مربی کودک	parent handover	تَحویلِ کودَک به والِدِین
+مربی کودک	play corner	گوشهٔ بازی
+مربی کودک	sensory activity	فعّالیَّتِ حِسّی
+مربی کودک	story time	زمانِ قِصّه‌گویی
+مربی کودک	transition routine	رَوالِ جابه‌جاییِ فعّالیَّت
+کارشناس سنجش و ثبت‌نام	test blueprint	جَدوَلِ مُشَخَّصاتِ آزمون
+کارشناس سنجش و ثبت‌نام	item difficulty	شاخِصِ دُشواریِ سؤال
+کارشناس سنجش و ثبت‌نام	item discrimination	ضَریبِ تَمیزِ سؤال
+کارشناس سنجش و ثبت‌نام	raw score	نُمرهٔ خام
+کارشناس سنجش و ثبت‌نام	scaled score	نُمرهٔ تَرازشُده
+کارشناس سنجش و ثبت‌نام	cut score	نُمرهٔ بُرِش
+کارشناس سنجش و ثبت‌نام	eligibility check	بَررَسیِ اِحرازِ شَرایط
+کارشناس سنجش و ثبت‌نام	registration window	بازهٔ ثَبت‌نام
+کارشناس سنجش و ثبت‌نام	admission ticket	کارْتِ وُرود به جَلَسه

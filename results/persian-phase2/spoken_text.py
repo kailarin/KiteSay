@@ -3,10 +3,11 @@
 import re
 import unicodedata
 
-from math_reading import math_spans, read_expression
+from math_reading import DELIMITED_MATH, math_spans, read_expression
 from computing_lexicon import COMPUTING_PHONES, COMPUTING_TERMS
 from physical_units import UNIT_PATTERN, unit_words
 from programming_reading import programming_spans
+from specialty_lexicon import pronunciations, specialty_spans
 from technical_terms import TERMS, specialist_spans
 
 DIGITS = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789")
@@ -114,13 +115,18 @@ def notation_tokens(text, tokens, cardinal):
     urls = [match.span() for match in tokens if match.lastgroup == "url"]
     programming = list(programming_spans(text, urls, numeric, spell_latin))
     occupied = [(start, end) for start, end, _ in programming]
+    delimited = [match.span() for match in DELIMITED_MATH.finditer(text)]
+    specialties = list(specialty_spans(text, protected + occupied + delimited))
+    occupied.extend((start, end) for start, end, _ in specialties)
     specialists = list(specialist_spans(text, protected + occupied, numeric, read_expression, spell_latin))
     occupied.extend((start, end) for start, end, _ in specialists)
     for span in math_spans(text, protected, numeric, lambda value: spell_latin(value, exact=True)):
         if not any(start < span.end and span.start < end for start, end in occupied):
             specialists.append((span.start, span.end, span.spoken))
+            occupied.append((span.start, span.end))
     return ([(start, end, spoken, "computing") for start, end, spoken in programming]
-            + [(start, end, spoken, True) for start, end, spoken in specialists])
+            + [(start, end, spoken, True) for start, end, spoken in specialists]
+            + [(start, end, spoken, "specialty") for start, end, spoken in specialties])
 
 
 def verbalize(text, cardinal, ordinal, *, spoken=True, spans=None):
@@ -302,6 +308,8 @@ ANCHOR_TOKENS = re.compile(r"[،؛:!.؟?…]+|[^\s،؛:!.؟?…]+")
 
 
 def anchor_ipa(text):
+    if phones := pronunciations().get(text.strip()):
+        return phones
     phones = []
     for word in ANCHOR_TOKENS.findall(text):
         ipa = ANCHOR_PHONES.get(word)

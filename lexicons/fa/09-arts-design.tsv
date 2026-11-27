@@ -1,0 +1,224 @@
+specialty	written	spoken	cues	ipa
+گرافیک	typography	تایپوگرافی
+گرافیک	kerning	کِرنینگ		keɾninɡ
+گرافیک	tracking	تِرَکینگِ حروف
+گرافیک	leading	فاصلهٔ خُطوط	تایپوگرافی|حروف چینی|گرافیک
+گرافیک	bleed area	حاشیهٔ بُرِش
+گرافیک	vector graphics	گرافیکِ بُرداری
+گرافیک	raster image	تَصویرِ پیکْسِلی
+گرافیک	halftone	هَفتون
+گرافیک	spot color	رَنگِ ساختِگی
+گرافیک	CMYK	سی اِم وای کِی
+گرافیک	RGB	آر جی بی
+نقاشی	chiaroscuro	کیاروسکورو		kijɒɾoskuɾo
+نقاشی	underpainting	زیرنقّاشی
+نقاشی	glazing	لَعاب‌گذاری	نقاشی|لایه رنگ|رنگ روغن
+نقاشی	impasto	ایمپاستو
+نقاشی	gesso	جِسو
+نقاشی	vanishing point	نُقطهٔ گُریز
+نقاشی	color harmony	هَماهنگیِ رَنگ
+نقاشی	complementary color	رَنگِ مُکَمِّل
+نقاشی	brushwork	قَلَم‌زَنیِ نقّاشی
+نقاشی	still life	طَبیعَتِ بی‌جان
+مجسمه‌سازی	armature	آرماتورِ مُجَسَّمه
+مجسمه‌سازی	bas relief	نَقش‌بَرجَستهٔ کم‌عُمق
+مجسمه‌سازی	lost wax casting	ریخته‌گری با مومِ گُم‌شَوَنده
+مجسمه‌سازی	patina	پاتینا
+مجسمه‌سازی	carving	کَنده‌کاری
+مجسمه‌سازی	sculptural volume	حَجمِ مُجَسَّمه
+مجسمه‌سازی	plaster mold	قالِبِ گَچی
+مجسمه‌سازی	stone chisel	قَلمِ سَنگ‌تَراشی
+مجسمه‌سازی	plinth	پایهٔ مُجَسَّمه
+طراحی صنعتی	industrial ergonomics	اِرگونومیِ صَنعَتی
+طراحی صنعتی	rapid prototyping	نمونه‌سازیِ سریع
+طراحی صنعتی	design for manufacturing	طراحی برایِ ساخت
+طراحی صنعتی	design for assembly	طراحی برایِ مونتاژ
+طراحی صنعتی	tolerance stack up	اَنباشتِ تولِرانس‌ها
+طراحی صنعتی	product sketch	اِسکیسِ مَحصول
+طراحی صنعتی	human factors	عَوامِلِ اِنسانی
+طراحی صنعتی	physical mockup	ماک‌آپِ فیزیکی
+طراحی صنعتی	design iteration	تَکرارِ طراحی
+طراحی صنعتی	CMF	رَنگ و مادّه و پَرداخت	طراحی صنعتی|نمونه سازی|محصول
+طراحی داخلی	space planning	برنامه‌ریزیِ فَضا
+طراحی داخلی	ambient lighting	نورپَردازیِ مُحیطی
+طراحی داخلی	task lighting	نورِ کاری
+طراحی داخلی	accent lighting	نورِ تَأکیدی
+طراحی داخلی	material palette	پالِتِ مَصالح
+طراحی داخلی	acoustic treatment	بِهسازیِ آکوستیک
+طراحی داخلی	wall finish	پوشِشِ نِهاییِ دیوار
+طراحی داخلی	circulation path	مسیرِ گَردِش
+طراحی داخلی	false ceiling	سَقفِ کاذِب
+طراحی داخلی	built in furniture	مُبلمانِ توکار
+معماری	section drawing	نَقشهٔ بُرِش
+معماری	axonometric drawing	تَرسیمِ آکسونومِتریک
+معماری	curtain wall	دیوارِ پَرده‌ای
+معماری	building envelope	پوستهٔ بَنا
+معماری	thermal bridge	پُلِ حَرارتی
+معماری	adaptive reuse	بازکاربُردِ سازگار
+معماری	daylighting	بَهره‌گیری از نورِ روز
+معماری	brise soleil	بریز سولِی
+معماری	atrium	آتْریوم
+معماری	BIM	مُدِل‌سازیِ اِطّلاعاتِ ساختمان	معماری|ساختمان|مدلسازی
+شهرسازی	urban morphology	ریخت‌شناسیِ شَهری
+شهرسازی	floor area ratio	نِسبَتِ زیربَنا به زمین
+شهرسازی	mixed use development	توسِعهٔ کاربُریِ آمیخته
+شهرسازی	transit oriented development	توسِعهٔ حَمل‌ونَقل‌مَحور
+شهرسازی	urban sprawl	پِراکَنه‌رُوییِ شَهری
+شهرسازی	urban renewal	نوسازیِ شَهری
+شهرسازی	walkability	پیاده‌پَذیری
+شهرسازی	public realm	عَرصهٔ عمومی
+شهرسازی	urban block	بُلوکِ شَهری
+معماری منظر	landscape ecology	بوم‌شناسیِ مَنظَر
+معماری منظر	planting plan	طَرحِ کاشت
+معماری منظر	rain garden	باغِ بارانی
+معماری منظر	green corridor	کُریدورِ سَبز
+معماری منظر	hardscape	عَناصِرِ سَختِ مَنظَر
+معماری منظر	softscape	عَناصِرِ نَرمِ مَنظَر
+معماری منظر	permeable paving	کَف‌سازیِ نُفوذپَذیر
+معماری منظر	view corridor	مَحورِ دید
+معماری منظر	site grading	شیب‌بَندیِ مَحوَطه
+طراحی لباس	pattern grading	سایزبَندیِ اَلگو
+طراحی لباس	draping	دِرِیپینگ
+طراحی لباس	seam allowance	جایِ دَرز
+طراحی لباس	bias cut	بُرشِ اُریب
+طراحی لباس	dart manipulation	جابه‌جاییِ ساسون
+طراحی لباس	muslin fitting	پروِ مُسلین
+طراحی لباس	fabric drape	اُفتِ پارچه
+طراحی لباس	dress form	مانِکَنِ خَیّاطی
+طراحی لباس	capsule collection	مَجموعهٔ کَپسولی
+سینما / کارگردانی	mise en scène	میزانْسِن
+سینما / کارگردانی	blocking	بُلوکینگِ بازیگر
+سینما / کارگردانی	storyboard	اِستوری‌بورد
+سینما / کارگردانی	shot list	فِهرِستِ نَماها
+سینما / کارگردانی	coverage	پوشِشِ نَماها	فیلم|کارگردان|تدوین
+سینما / کارگردانی	establishing shot	نَمایِ مُعَرِّف
+سینما / کارگردانی	point of view shot	نَمایِ دیدگاه
+سینما / کارگردانی	screen direction	جِهَتِ حَرَکَتِ تَصویری
+سینما / کارگردانی	continuity direction	هِدایَتِ تَداوُم
+سینما / فیلم‌برداری	depth of field	عُمقِ مِیدان
+سینما / فیلم‌برداری	focal length	فاصِلهٔ کانونی
+سینما / فیلم‌برداری	dolly shot	نَمایِ دالی
+سینما / فیلم‌برداری	rack focus	جابِه‌جاییِ فُکوس
+سینما / فیلم‌برداری	white balance	تَرازِ سِفیدی
+سینما / فیلم‌برداری	anamorphic lens	لِنزِ آنامورفیک
+سینما / فیلم‌برداری	shutter angle	زاویهٔ شاتِر
+سینما / فیلم‌برداری	dynamic range	دامنهٔ پویا
+سینما / فیلم‌برداری	backlight	نورِ پُشتی
+سینما / فیلم‌برداری	color temperature	دَمایِ رَنگ
+سینما / تدوین	jump cut	بُرشِ پَرِشی
+سینما / تدوین	match cut	بُرشِ تَطبیقی
+سینما / تدوین	rough cut	تَدوینِ اوّلیّه
+سینما / تدوین	final cut	بُرشِ نِهایی
+سینما / تدوین	crosscutting	تَدوینِ مُتَقاطِع
+سینما / تدوین	montage	مونتاژ
+سینما / تدوین	J cut	بُرشِ جِی
+سینما / تدوین	L cut	بُرشِ اِل
+سینما / تدوین	edit decision list	فِهرِستِ تَصمیم‌هایِ تَدوین
+سینما / تدوین	color grading	دَرَجه‌بَندیِ رَنگ
+انیمیشن	keyframe	کِی‌فریم
+انیمیشن	inbetweening	میان‌فِریم‌سازی
+انیمیشن	rigging	ریگ‌بَندی
+انیمیشن	blend shape	بِلِند شِیپ
+انیمیشن	squash and stretch	فِشُردِگی و کِشیدِگی
+انیمیشن	anticipation	آماده‌سازیِ حَرَکَت	انیمیشن|فریم|ریگ
+انیمیشن	motion capture	ضَبطِ حَرَکَت
+انیمیشن	stop motion	اِستاپ‌موشِن
+انیمیشن	timing chart	نمودارِ زمان‌بَندی
+انیمیشن	render pass	گُذَرِ رِندِر
+عکاسی	aperture	دیافراگم
+عکاسی	exposure triangle	مُثَلَّثِ نوردهی
+عکاسی	shutter speed	سُرعَتِ شاتِر
+عکاسی	exposure compensation	جُبرانِ نوردهی
+عکاسی	bokeh	بوکِه
+عکاسی	hyperfocal distance	فاصِلهٔ هایپِرفوکال
+عکاسی	contact sheet	بَرگهٔ کُنتاکت
+عکاسی	lens distortion	اِعوِجاجِ لِنز
+عکاسی	histogram clipping	بُرشِ هیستوگرام
+عکاسی	long exposure	نوردهیِ طولانی
+موسیقی / آهنگ‌سازی	counterpoint	کُنتِرپوان
+موسیقی / آهنگ‌سازی	orchestration	اُرکِستراسیون
+موسیقی / آهنگ‌سازی	voice leading	هُدایَتِ صِداها
+موسیقی / آهنگ‌سازی	harmonic progression	تَوالیِ هارمونیک
+موسیقی / آهنگ‌سازی	cadence	کادانس
+موسیقی / آهنگ‌سازی	modulation	مُدولاسیون
+موسیقی / آهنگ‌سازی	ostinato	اُستیناتو
+موسیقی / آهنگ‌سازی	leitmotif	لایت‌موتیف
+موسیقی / آهنگ‌سازی	polyphony	پُلی‌فونی
+موسیقی / آهنگ‌سازی	syncopation	سَنکوپ
+موسیقی / نوازندگی	articulation marking	نِشانهٔ شیوهٔ اِجرا
+موسیقی / نوازندگی	legato	لِگاتو		leɡɒto
+موسیقی / نوازندگی	staccato	اِستاکاتو
+موسیقی / نوازندگی	pizzicato	پیتسیکاتو
+موسیقی / نوازندگی	arpeggio	آرپِژ
+موسیقی / نوازندگی	glissando	گِلیساندو
+موسیقی / نوازندگی	tremolo	تِرِمولو
+موسیقی / نوازندگی	finger positioning	مَوقِعیَّتِ اَنگُشتان
+موسیقی / نوازندگی	bowing	آرشه‌کِشی
+موسیقی / نوازندگی	rubato	روباتو
+موسیقی / خوانندگی	vocal register	رِژیستِرِ صَدا
+موسیقی / خوانندگی	chest voice	صَدایِ سینه
+موسیقی / خوانندگی	head voice	صَدایِ سَر
+موسیقی / خوانندگی	falsetto	فالْسِتو
+موسیقی / خوانندگی	vibrato	ویبراتو
+موسیقی / خوانندگی	passaggio	پاسادجو
+موسیقی / خوانندگی	breath support	پُشتیبانیِ نَفَس
+موسیقی / خوانندگی	vocal resonance	تَشدیدِ صوتی
+موسیقی / خوانندگی	vocal warmup	گَرم‌کردَنِ صَدا
+موسیقی / خوانندگی	pitch accuracy	دِقَّتِ زیر و بَمی
+تئاتر	stage directions	دَستورِ صَحنه
+تئاتر	soliloquy	تَک‌گوییِ دَرونی
+تئاتر	aside	گُفتارِ کِناری
+تئاتر	dramaturgy	دِراماتورژی
+تئاتر	dress rehearsal	تَمرینِ کامل با لِباس
+تئاتر	stage manager	مُدیرِ صَحنه
+تئاتر	fourth wall	دیوارِ چَهارُم
+تئاتر	proscenium	پروسِنیوم
+تئاتر	cue sheet	بَرگهٔ نِشانه‌هایِ اِجرا
+رقص	choreography	طَرّاحیِ رَقص
+رقص	plié	پِلیِه
+رقص	arabesque	آرابِسک
+رقص	pirouette	پیروئِت
+رقص	pas de deux	پا دُ دو
+رقص	spotting	اِسپاتینگ
+رقص	turnout	چَرخِش به بیرون
+رقص	contact improvisation	بَداهه‌پردازیِ تَماسی
+رقص	dance notation	نویسه‌گذاریِ حَرَکَت
+صنایع دستی	cloisonné	کْلوازونه
+صنایع دستی	enameling	میناکاری
+صنایع دستی	marquetry	مُعَرَّق‌کاری
+صنایع دستی	wood inlay	خاتَم‌کاری
+صنایع دستی	engraving	قَلَم‌زَنی
+صنایع دستی	glaze firing	پُختِ لَعاب
+صنایع دستی	potter wheel	چَرخِ سُفالگَری
+صنایع دستی	warp weighted loom	دارِ وزنه‌دارِ تار
+صنایع دستی	tapestry weaving	بافتِ دیوارآویز
+خوشنویسی	calligraphic ductus	تَرتیب و جِهَتِ قَلَم
+خوشنویسی	nib angle	زاویهٔ نوکِ قَلَم
+خوشنویسی	stroke contrast	کُنتراستِ ضَربهٔ قَلَم
+خوشنویسی	nasta'liq	نَستَعلیق
+خوشنویسی	thuluth	ثُلث
+خوشنویسی	kufic	کوفی
+خوشنویسی	شکسته نستعلیق	شِکَسته‌نَستَعلیق
+خوشنویسی	قط قلم	قَطِّ قَلَم
+خوشنویسی	نسبت حروف	نِسبَتِ حُروف
+خوشنویسی	کرسی خط	کُرسیِ خَطّ
+طراحی بازی	game mechanic	مِکانیکِ بازی
+طراحی بازی	core loop	حلقهٔ اصلیِ بازی
+طراحی بازی	level design	طراحیِ مَرحَله
+طراحی بازی	progression system	سامانهٔ پیشروی
+طراحی بازی	skill tree	دِرَختِ مَهارَت
+طراحی بازی	game balance	تَعادُلِ بازی
+طراحی بازی	difficulty curve	مُنحَنیِ دُشواری
+طراحی بازی	playtesting	آزمونِ بازی
+طراحی بازی	diegetic interface	رابطِ درون‌داستانی
+طراحی صدا	foley	فولی		foli
+طراحی صدا	diegetic sound	صَدایِ درون‌داستانی
+طراحی صدا	room tone	صَدایِ زمینهٔ اُتاق
+طراحی صدا	soundscape	مَنظَرِ صوتی
+طراحی صدا	reverberation	پَژواکِ دُنباله‌دار
+طراحی صدا	impulse response	پاسُخِ ضَربه
+طراحی صدا	equalization	اِکوآلایزِیشن
+طراحی صدا	dynamic compression	فِشُرده‌سازیِ دامنهٔ پویا
+طراحی صدا	noise gate	نویز گِیت
+طراحی صدا	sidechain	سایدچِین
+طراحی صدا	ADR	ضَبطِ دوبارهٔ دیالوگ	سینما|فیلم|دیالوگ|تدوین صدا

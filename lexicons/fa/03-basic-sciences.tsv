@@ -1,0 +1,256 @@
+specialty	written	spoken	cues	ipa
+ریاضی / محض	bijection	تناظُرِ یک‌به‌یک
+ریاضی / محض	isomorphism	یکریختی
+ریاضی / محض	homomorphism	همریختی
+ریاضی / محض	normal subgroup	زیرگروهِ نرمال
+ریاضی / محض	quotient space	فضایِ خارج‌قسمتی
+ریاضی / محض	compactness	فشردگی
+ریاضی / محض	metric space	فضایِ مِتریک
+ریاضی / محض	Lebesgue integral	انتگرالِ لُبِگ		ʔenteɡɾɒle lobeɡ
+ریاضی / محض	Cauchy sequence	دنبالهٔ کوشی
+ریاضی / محض	uniform convergence	همگراییِ یکنواخت
+ریاضی / محض	eigenvalue	مقدارِ ویژه		meɣdɒɾe viʒe
+ریاضی / محض	linear independence	استقلالِ خطّی
+ریاضی / محض	fixed point theorem	قضیهٔ نقطهٔ ثابت
+ریاضی / محض	combinatorics	ترکیبیات
+ریاضی / کاربردی	boundary value problem	مسئلهٔ مقدارِ مرزی
+ریاضی / کاربردی	initial value problem	مسئلهٔ مقدارِ اوّلیه
+ریاضی / کاربردی	finite difference	تفاضلِ محدود
+ریاضی / کاربردی	spectral method	روشِ طیفی
+ریاضی / کاربردی	gradient field	میدانِ گرادیان
+ریاضی / کاربردی	Laplace transform	تبدیلِ لاپلاس
+ریاضی / کاربردی	Fourier transform	تبدیلِ فوریه
+ریاضی / کاربردی	Jacobian matrix	ماتریسِ ژاکوبی
+ریاضی / کاربردی	Hessian matrix	ماتریسِ هِسیَن
+ریاضی / کاربردی	Lagrange multiplier	ضریبِ لاگرانژ
+ریاضی / کاربردی	convex optimization	بهینه‌سازیِ مُحدّب
+ریاضی / کاربردی	condition number	عددِ شَرط
+ریاضی / کاربردی	PDE	معادلهٔ دیفرانسیلِ جزئی	معادله|مشتق|شرط مرزی
+آمار	standard deviation	انحرافِ معیار
+آمار	standard error	خطایِ معیار
+آمار	confidence interval	فاصلهٔ اطمینان
+آمار	credible interval	فاصلهٔ باورپذیر
+آمار	null hypothesis	فرضیّهٔ صفر
+آمار	maximum likelihood	بیشینهٔ دُرُست‌نمایی
+آمار	p value	مقدارِ پی
+آمار	odds ratio	نسبتِ شانس
+آمار	sampling bias	سوگیریِ نمونه‌گیری
+آمار	heteroskedasticity	ناهمسانیِ واریانس
+آمار	quartile	چارَک
+آمار	interquartile range	دامنهٔ میان‌چارَکی
+آمار	bootstrap	بوت‌اِسترَپ
+آمار	CI	فاصلهٔ اطمینان	آمار|برآورد|اطمینان|حد پایین
+آمار	SEM	خطایِ معیارِ میانگین	آمار|میانگین|نمونه گیری
+فیزیک / نظری	wave function	تابعِ موج
+فیزیک / نظری	Hilbert space	فضایِ هیلبرت
+فیزیک / نظری	Hamiltonian	هَمیلتونی
+فیزیک / نظری	Lagrangian	لاگرانژی
+فیزیک / نظری	Noether theorem	قضیهٔ نوتِر
+فیزیک / نظری	partition function	تابعِ پارِش
+فیزیک / نظری	symmetry breaking	شکستِ تقارُن
+فیزیک / نظری	gauge invariance	ناوَرداییِ پیمانه‌ای
+فیزیک / نظری	Lorentz transformation	تبدیلِ لورِنتس
+فیزیک / نظری	uncertainty principle	اصلِ عدمِ قطعیت
+فیزیک / ذرات	standard model	مدلِ استاندارد
+فیزیک / ذرات	Higgs boson	بوزونِ هیگز
+فیزیک / ذرات	neutrino oscillation	نوسانِ نوترینو
+فیزیک / ذرات	lepton	لِپتون
+فیزیک / ذرات	hadron	هادرون
+فیزیک / ذرات	quark confinement	حَبسِ کوارک
+فیزیک / ذرات	scattering cross section	سطحِ مقطعِ پراکندگی
+فیزیک / ذرات	invariant mass	جرمِ ناوَردا
+فیزیک / ذرات	Feynman diagram	نمودارِ فاینمَن
+فیزیک / ذرات	antiparticle	پادذرّه
+فیزیک / حالت جامد	band gap	شکافِ نواری
+فیزیک / حالت جامد	Brillouin zone	ناحیهٔ بریلوئن
+فیزیک / حالت جامد	Fermi level	ترازِ فِرمی
+فیزیک / حالت جامد	phonon	فونون		fonon
+فیزیک / حالت جامد	exciton	اِکسیتون
+فیزیک / حالت جامد	dielectric constant	ثابتِ دی‌اِلِکتریک
+فیزیک / حالت جامد	superconductivity	اَبَررسانایی
+فیزیک / حالت جامد	Hall effect	اثرِ هال
+فیزیک / حالت جامد	Bloch wave	موجِ بلوخ
+فیزیک / حالت جامد	density of states	چگالیِ حالت‌ها
+فیزیک / اخترفیزیک	redshift	انتقال به سُرخ
+فیزیک / اخترفیزیک	event horizon	افقِ رویداد
+فیزیک / اخترفیزیک	accretion disk	قرصِ برافزایشی
+فیزیک / اخترفیزیک	gravitational lensing	همگراییِ گرانشی
+فیزیک / اخترفیزیک	neutron star	ستارهٔ نوترونی
+فیزیک / اخترفیزیک	white dwarf	کوتولهٔ سفید
+فیزیک / اخترفیزیک	dark matter	مادّهٔ تاریک
+فیزیک / اخترفیزیک	cosmic microwave background	زمینهٔ ریزموجِ کیهانی
+فیزیک / اخترفیزیک	gravitational wave	موجِ گرانشی
+فیزیک / اخترفیزیک	main sequence	رشتهٔ اصلی
+فیزیک / نجوم	right ascension	بُعد
+فیزیک / نجوم	declination	مِیل
+فیزیک / نجوم	apparent magnitude	قَدرِ ظاهری
+فیزیک / نجوم	absolute magnitude	قَدرِ مُطلق
+فیزیک / نجوم	parallax	اِختلافِ مَنظر
+فیزیک / نجوم	sidereal time	زمانِ نجومی
+فیزیک / نجوم	ecliptic	دایِرَتُ‌البُروج		dɒjeɾætolboɾuʤ
+فیزیک / نجوم	دایرةالبروج	دایِرَتُ‌البُروج		dɒjeɾætolboɾuʤ
+فیزیک / نجوم	دایره البروج	دایِرَتُ‌البُروج		dɒjeɾætolboɾuʤ
+فیزیک / نجوم	exoplanet	سیّارهٔ فراخورشیدی
+فیزیک / نجوم	lunar eclipse	ماه‌گرفتگی
+فیزیک / نجوم	spectroscopic binary	دوتاییِ طیف‌سنجی
+فیزیک / نجوم	heliocentric orbit	مدارِ خورشیدمرکزی
+شیمی / آلی	functional group	گروهِ عاملی
+شیمی / آلی	stereochemistry	فضاشیمی
+شیمی / آلی	enantiomer	اِنانتیومِر		ʔenɒntijomeɾ
+شیمی / آلی	diastereomer	دی‌آستِرئومِر
+شیمی / آلی	chirality	دَست‌سانی
+شیمی / آلی	nucleophile	هسته‌دوست
+شیمی / آلی	electrophile	الکترون‌دوست
+شیمی / آلی	aromaticity	آروماتیسیته
+شیمی / آلی	protecting group	گروهِ محافظ
+شیمی / آلی	resonance structure	ساختارِ رِزونانسی
+شیمی / آلی	regioselectivity	مکان‌گُزینی
+شیمی / معدنی	coordination number	عددِ کوئوردیناسیون
+شیمی / معدنی	oxidation state	حالتِ اکسایش
+شیمی / معدنی	ligand field	میدانِ لیگاند
+شیمی / معدنی	chelation	کِلات‌سازی
+شیمی / معدنی	crystal field splitting	شکافتِ میدانِ بِلوری
+شیمی / معدنی	coordination complex	کُمپلِکسِ کوئوردیناسیون
+شیمی / معدنی	Lewis acid	اسیدِ لوییس
+شیمی / معدنی	Lewis base	بازِ لوییس
+شیمی / معدنی	solubility product	حاصل‌ضربِ انحلال‌پذیری
+شیمی / معدنی	precipitation reaction	واکنشِ رُسوبی
+شیمی / تجزیه	titration	تیتراسیون
+شیمی / تجزیه	equivalence point	نقطهٔ هم‌ارزی
+شیمی / تجزیه	calibration curve	منحنیِ واسنجی
+شیمی / تجزیه	blank sample	نمونهٔ شاهدِ خالی
+شیمی / تجزیه	limit of detection	حدِّ آشکارسازی
+شیمی / تجزیه	retention time	زمانِ بازداری
+شیمی / تجزیه	chromatogram	کُروماتوگرام
+شیمی / تجزیه	mass spectrometry	طیف‌سنجیِ جرمی		tejfsænʤije ʤæɾmi
+شیمی / تجزیه	HPLC	اِچ پی اِل سی
+شیمی / تجزیه	GC-MS	جی سی خط تیره اِم اِس
+شیمی / تجزیه	IR	طیف‌سنجیِ فروسرخ	طیف سنجی|پیک جذبی|طیف جذبی|شیمی تجزیه
+شیمی / فیزیک	Gibbs free energy	انرژیِ آزادِ گیبس
+شیمی / فیزیک	chemical potential	پتانسیلِ شیمیایی
+شیمی / فیزیک	Arrhenius equation	معادلهٔ آرِنیوس
+شیمی / فیزیک	activation energy	انرژیِ فعّال‌سازی
+شیمی / فیزیک	rate constant	ثابتِ سرعت
+شیمی / فیزیک	equilibrium constant	ثابتِ تعادل
+شیمی / فیزیک	phase diagram	نمودارِ فاز
+شیمی / فیزیک	vapour pressure	فشارِ بخار
+شیمی / فیزیک	reaction order	مرتبهٔ واکنش
+شیمی / فیزیک	surface tension	کِششِ سطحی
+شیمی / فیزیک	enthalpy change	تغییرِ آنتالپی
+زیست‌شناسی / سلولی و مولکولی	cell membrane	غشایِ سلّولی
+زیست‌شناسی / سلولی و مولکولی	organelle	اَندامَک		ʔændɒmæk
+زیست‌شناسی / سلولی و مولکولی	cytoskeleton	اسکلتِ سلّولی
+زیست‌شناسی / سلولی و مولکولی	endoplasmic reticulum	شبکهٔ اَندوپلاسمی
+زیست‌شناسی / سلولی و مولکولی	Golgi apparatus	دستگاهِ گُلژی
+زیست‌شناسی / سلولی و مولکولی	cell cycle	چرخهٔ سلّولی
+زیست‌شناسی / سلولی و مولکولی	mitosis	میتوز
+زیست‌شناسی / سلولی و مولکولی	meiosis	میوز
+زیست‌شناسی / سلولی و مولکولی	apoptosis	آپوپتوز
+زیست‌شناسی / سلولی و مولکولی	ribosome	ریبوزوم
+زیست‌شناسی / سلولی و مولکولی	signal transduction	پیام‌رسانیِ سلّولی
+زیست‌شناسی / ژنتیک	allele	آلِل
+زیست‌شناسی / ژنتیک	genotype	ژنوتایپ
+زیست‌شناسی / ژنتیک	phenotype	فِنوتایپ
+زیست‌شناسی / ژنتیک	heterozygous	هِتِروزیگوت
+زیست‌شناسی / ژنتیک	homozygous	هوموزیگوت
+زیست‌شناسی / ژنتیک	linkage disequilibrium	عدمِ تعادلِ پیوستگی
+زیست‌شناسی / ژنتیک	genetic drift	رانشِ ژنتیکی
+زیست‌شناسی / ژنتیک	pedigree	شَجَره‌نامه
+زیست‌شناسی / ژنتیک	Punnett square	مربّعِ پانِت
+زیست‌شناسی / ژنتیک	epigenetics	اِپی‌ژنتیک
+زیست‌شناسی / ژنتیک	gene expression	بیانِ ژن
+زیست‌شناسی / ژنتیک	Mendelian inheritance	وراثتِ مِندِلی
+زیست‌شناسی / میکروبیولوژی	microbiome	میکروبیوم
+زیست‌شناسی / میکروبیولوژی	microbial ecology	بوم‌شناسیِ میکروبی
+زیست‌شناسی / میکروبیولوژی	Gram stain	رنگ‌آمیزیِ گِرَم
+زیست‌شناسی / میکروبیولوژی	bioburden	بارِ میکروبی
+زیست‌شناسی / میکروبیولوژی	microbial diversity	تنوّعِ میکروبی
+زیست‌شناسی / میکروبیولوژی	biofilm	بیوفیلم		biofilm
+زیست‌شناسی / میکروبیولوژی	colony morphology	ریخت‌شناسیِ کُلُنی
+زیست‌شناسی / میکروبیولوژی	microscopy	میکروسکوپی
+زیست‌شناسی / میکروبیولوژی	aseptic technique	روشِ آسپتیک
+زیست‌شناسی / میکروبیولوژی	commensalism	هم‌سُفرگی
+زیست‌شناسی / جانورشناسی	invertebrate	بی‌مُهره
+زیست‌شناسی / جانورشناسی	vertebrate	مُهره‌دار
+زیست‌شناسی / جانورشناسی	exoskeleton	اسکلتِ خارجی
+زیست‌شناسی / جانورشناسی	metamorphosis	دگردیسی
+زیست‌شناسی / جانورشناسی	ectotherm	بُرون‌گَرم
+زیست‌شناسی / جانورشناسی	endotherm	دَرون‌گَرم
+زیست‌شناسی / جانورشناسی	notochord	طنابِ پُشتی
+زیست‌شناسی / جانورشناسی	homologous structure	ساختارِ هم‌ساخت
+زیست‌شناسی / جانورشناسی	sexual dimorphism	دوریختیِ جنسی
+زیست‌شناسی / جانورشناسی	brood parasitism	اَنگَلیِ زادآوری
+زیست‌شناسی / گیاه‌شناسی	xylem	آوندِ چوبی
+زیست‌شناسی / گیاه‌شناسی	phloem	آوندِ آبکش
+زیست‌شناسی / گیاه‌شناسی	stomata	روزنه‌ها
+زیست‌شناسی / گیاه‌شناسی	mesophyll	میان‌بَرگ
+زیست‌شناسی / گیاه‌شناسی	meristem	مِریستِم
+زیست‌شناسی / گیاه‌شناسی	gametophyte	گامِتوفیت
+زیست‌شناسی / گیاه‌شناسی	sporophyte	اِسپُروفیت
+زیست‌شناسی / گیاه‌شناسی	phototropism	نورگَرایی
+زیست‌شناسی / گیاه‌شناسی	vascular bundle	دستهٔ آوندی
+زیست‌شناسی / گیاه‌شناسی	leaf venation	رگبرگ‌بندی
+زیست‌شناسی / بوم‌شناسی	ecological niche	آشیانِ بوم‌شناختی
+زیست‌شناسی / بوم‌شناسی	trophic level	سطحِ غذایی
+زیست‌شناسی / بوم‌شناسی	keystone species	گونهٔ کلیدی
+زیست‌شناسی / بوم‌شناسی	carrying capacity	ظرفیتِ بُرد
+زیست‌شناسی / بوم‌شناسی	habitat fragmentation	تکّه‌تکّه‌شدنِ زیستگاه
+زیست‌شناسی / بوم‌شناسی	ecological succession	توالیِ بوم‌شناختی
+زیست‌شناسی / بوم‌شناسی	symbiosis	همزیستی
+زیست‌شناسی / بوم‌شناسی	food web	شبکهٔ غذایی
+زیست‌شناسی / بوم‌شناسی	biome	زیست‌بوم
+زیست‌شناسی / بوم‌شناسی	population density	تراکمِ جمعیّت
+زمین‌شناسی	plate tectonics	زمین‌ساختِ ورقه‌ای
+زمین‌شناسی	subduction zone	ناحیهٔ فُرورانش
+زمین‌شناسی	sedimentary basin	حوضهٔ رُسوبی
+زمین‌شناسی	igneous rock	سنگِ آذَرین
+زمین‌شناسی	metamorphic facies	رخسارهٔ دگرگونی
+زمین‌شناسی	strike and dip	امتداد و شیب
+زمین‌شناسی	reverse fault	گُسَلِ معکوس
+زمین‌شناسی	unconformity	ناهم‌شیبی
+زمین‌شناسی	stratigraphy	چینه‌شناسی
+زمین‌شناسی	porphyry	پورفیری
+زمین‌شناسی	seismic magnitude	بزرگیِ زمین‌لرزه
+هواشناسی	dew point	نقطهٔ شَبنَم
+هواشناسی	relative humidity	رطوبتِ نسبی
+هواشناسی	atmospheric instability	ناپایداریِ جَوّی
+هواشناسی	temperature inversion	وارونگیِ دما
+هواشناسی	cold front	جبههٔ سرد
+هواشناسی	warm front	جبههٔ گرم
+هواشناسی	jet stream	رودباد
+هواشناسی	isobar	خطِّ هم‌فشار
+هواشناسی	lapse rate	آهنگِ کاهشِ دما
+هواشناسی	convective cloud	ابرِ هَم‌رَفتی
+هواشناسی	synoptic chart	نقشهٔ هَمدید
+اقیانوس‌شناسی	thermocline	دماشِیب
+اقیانوس‌شناسی	halocline	شوری‌شِیب
+اقیانوس‌شناسی	upwelling	فَرازآیی
+اقیانوس‌شناسی	ocean current	جریانِ اقیانوسی
+اقیانوس‌شناسی	tidal range	دامنهٔ جَزر و مَدّ
+اقیانوس‌شناسی	continental shelf	فَلاتِ قارّه
+اقیانوس‌شناسی	bathymetry	ژَرفاسنجی
+اقیانوس‌شناسی	mixed layer	لایهٔ آمیخته
+اقیانوس‌شناسی	gyre	گردشِ اقیانوسی
+اقیانوس‌شناسی	ocean acidification	اسیدی‌شدنِ اقیانوس
+بیوشیمی	enzyme kinetics	سینتیکِ آنزیمی
+بیوشیمی	active site	جایگاهِ فعّال
+بیوشیمی	cofactor	کوفاکتور
+بیوشیمی	allosteric regulation	تنظیمِ آلوستِریک
+بیوشیمی	glycolysis	گلیکولیز
+بیوشیمی	citric acid cycle	چرخهٔ اسیدِ سیتریک
+بیوشیمی	oxidative phosphorylation	فسفریلاسیونِ اکسایشی
+بیوشیمی	protein folding	تاخوردگیِ پروتئین
+بیوشیمی	amino acid	آمینواسید
+بیوشیمی	isoelectric point	نقطهٔ ایزوالکتریک
+بیوشیمی	Michaelis constant	ثابتِ میکائِلیس
+بیوانفورماتیک	sequence alignment	هم‌ترازیِ توالی
+بیوانفورماتیک	multiple sequence alignment	هم‌ترازیِ چندتوالی
+بیوانفورماتیک	phylogenetic tree	درختِ تبارزایی
+بیوانفورماتیک	gene annotation	حاشیه‌نویسیِ ژن
+بیوانفورماتیک	sequence motif	موتیفِ توالی
+بیوانفورماتیک	read mapping	نگاشتِ خوانش‌ها
+بیوانفورماتیک	genome browser	مرورگرِ ژِنوم
+بیوانفورماتیک	differential expression	بیانِ تفاضُلی
+بیوانفورماتیک	FASTA	فَستا
+بیوانفورماتیک	FASTQ	فَست‌کیو
+بیوانفورماتیک	BLAST	بِلَست	هم ترازی|توالی|بیوانفورماتیک

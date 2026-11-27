@@ -1,0 +1,209 @@
+specialty	written	spoken	cues	ipa
+علوم کامپیوتر	computational complexity	پیچیدگیِ محاسباتی
+علوم کامپیوتر	formal language	زبانِ صوری
+علوم کامپیوتر	finite automaton	ماشینِ متناهی
+علوم کامپیوتر	pushdown automaton	ماشینِ پشته‌ای
+علوم کامپیوتر	Turing machine	ماشینِ تورینگ
+علوم کامپیوتر	dynamic programming	برنامه‌ریزیِ پویا
+علوم کامپیوتر	divide and conquer	تقسیم و غلبه
+علوم کامپیوتر	topological sort	مرتب‌سازیِ توپولوژیک
+علوم کامپیوتر	strongly connected component	مؤلفهٔ قویاً هم‌بند
+علوم کامپیوتر	amortized analysis	تحلیلِ سراَشکَن
+علوم کامپیوتر	recurrence relation	رابطهٔ بازگشتی
+علوم کامپیوتر	garbage collector	گاربِج کالِکتِر
+هوش مصنوعی	knowledge representation	بازنماییِ دانش
+هوش مصنوعی	expert system	سامانهٔ خبره
+هوش مصنوعی	heuristic search	جست‌وجویِ اِبتکاری
+هوش مصنوعی	constraint satisfaction	اِرضایِ قیود
+هوش مصنوعی	planning horizon	افقِ برنامه‌ریزی
+هوش مصنوعی	inference engine	موتورِ استنتاج
+هوش مصنوعی	agent state	حالتِ کارگزار
+هوش مصنوعی	symbolic reasoning	استدلالِ نمادین
+هوش مصنوعی	minimax	مینی‌مَکس
+هوش مصنوعی	Monte Carlo tree search	جست‌وجویِ درختیِ مونتِ کارلو
+هوش مصنوعی	uncertainty quantification	کمّی‌سازیِ عدمِ قطعیت
+یادگیری ماشین	supervised learning	یادگیریِ نظارت‌شده
+یادگیری ماشین	unsupervised learning	یادگیریِ بدونِ نظارت
+یادگیری ماشین	reinforcement learning	یادگیریِ تقویتی
+یادگیری ماشین	gradient descent	نزولِ گرادیان
+یادگیری ماشین	backpropagation	پس‌انتشار
+یادگیری ماشین	cross validation	اعتبارسنجیِ متقاطع
+یادگیری ماشین	overfitting	بیش‌برازش
+یادگیری ماشین	regularization	منظم‌سازی
+یادگیری ماشین	feature engineering	مهندسیِ ویژگی
+یادگیری ماشین	confusion matrix	ماتریسِ درهم‌ریختگی
+یادگیری ماشین	hyperparameter tuning	تنظیمِ اَبَرپارامتر
+یادگیری ماشین	learning rate	نرخِ یادگیری
+یادگیری ماشین	ROC	آر اُ سی
+یادگیری ماشین	AUC	مساحتِ زیرِ منحنی	طبقه بندی|منحنی بازخوانی|یادگیری ماشین|منحنی راک|مدل طبقه‌بندی
+علم داده	data lineage	تبارِ داده
+علم داده	schema drift	رانشِ طرحواره
+علم داده	data leakage	نشتِ داده
+علم داده	missing values	مقادیرِ گُم‌شده
+علم داده	outlier	دادهٔ پَرت
+علم داده	data warehouse	انبارِ داده
+علم داده	data lake	دریاچهٔ داده
+علم داده	feature store	مخزنِ ویژگی
+علم داده	sampling frame	چارچوبِ نمونه‌گیری
+علم داده	statistical power	توانِ آماری
+علم داده	A/B testing	آزمونِ اِی بی
+علم داده	data quality	کیفیتِ داده
+امنیت سایبری	authentication	اِحرازِ هُویَّت
+امنیت سایبری	authorization	اعطایِ مجوّز
+امنیت سایبری	least privilege	کمترین سطحِ دسترسی
+امنیت سایبری	access control	کنترلِ دسترسی
+امنیت سایبری	public key infrastructure	زیرساختِ کلیدِ عمومی
+امنیت سایبری	certificate authority	مرجعِ صدورِ گواهی
+امنیت سایبری	key rotation	چرخشِ کلید
+امنیت سایبری	password hashing	هَش‌کردنِ گذرواژه
+امنیت سایبری	integrity check	بررسیِ یکپارچگی
+امنیت سایبری	threat modeling	مدل‌سازیِ تهدید
+امنیت سایبری	security audit	ممیزیِ امنیت
+امنیت سایبری	incident response	پاسخ به رخداد
+امنیت سایبری	SOC	مرکزِ عملیاتِ امنیت	امنیت|رخداد|پایش امنیت
+توسعه وب	server side rendering	رِندرِ سمتِ سِروِر
+توسعه وب	client side rendering	رِندرِ سمتِ کلایِنت
+توسعه وب	hydration	هایدرِیشن		hɒjdɾejʃen
+توسعه وب	responsive design	طراحیِ واکنش‌گرا
+توسعه وب	accessibility tree	درختِ دسترس‌پذیری
+توسعه وب	semantic HTML	اِچ تی اِم اِلِ معنایی
+توسعه وب	cache invalidation	بی‌اعتبارسازیِ کَش
+توسعه وب	content negotiation	مذاکرهٔ محتوا
+توسعه وب	web component	کامپونِنتِ وب
+توسعه وب	event loop	حلقهٔ رویداد
+توسعه وب	service worker	سِرویس وُرکِر
+توسعه وب	cross origin	میان‌مبدأ
+توسعه موبایل	deep link	پیوندِ عمیق
+توسعه موبایل	mobile lifecycle	چرخهٔ عمرِ برنامهٔ موبایل
+توسعه موبایل	push notification	پوش نوتیفیکِیشن
+توسعه موبایل	background task	وظیفهٔ پس‌زمینه
+توسعه موبایل	offline first	آفلاین‌فِرست
+توسعه موبایل	app bundle	باندِلِ اپ
+توسعه موبایل	view hierarchy	سلسله‌مراتبِ نماها
+توسعه موبایل	gesture recognizer	تشخیص‌دهندهٔ ژِست
+توسعه موبایل	native bridge	پلِ نِیتیو
+توسعه موبایل	app signing	امضایِ برنامه
+توسعه موبایل	emulator	اِمیولِیتِر
+توسعه موبایل	touch target	هدفِ لمسی
+بازی‌سازی	game loop	حلقهٔ بازی
+بازی‌سازی	collision detection	تشخیصِ برخورد
+بازی‌سازی	physics engine	موتورِ فیزیک
+بازی‌سازی	sprite atlas	اطلسِ اِسپرایت
+بازی‌سازی	level streaming	بارگذاریِ جریانیِ مرحله
+بازی‌سازی	navigation mesh	شبکهٔ ناوبری
+بازی‌سازی	procedural generation	تولیدِ رویه‌ای
+بازی‌سازی	rigid body	جسمِ صُلب
+بازی‌سازی	frame pacing	زمان‌بندیِ فِریم
+بازی‌سازی	hitbox	هیت‌باکس
+بازی‌سازی	ray casting	رِی کَستینگ
+بازی‌سازی	shader graph	گرافِ شِیدِر
+رایانش ابری	availability zone	ناحیهٔ دسترسی
+رایانش ابری	object storage	ذخیره‌سازیِ شی‌گرا
+رایانش ابری	block storage	ذخیره‌سازیِ بلوکی
+رایانش ابری	elastic scaling	مقیاس‌بندیِ کِشسان
+رایانش ابری	load balancer	لود بَلَنسِر
+رایانش ابری	managed service	سِرویسِ مدیریت‌شده
+رایانش ابری	serverless	سِروِرلِس
+رایانش ابری	virtual private cloud	اَبْرِ خصوصیِ مجازی
+رایانش ابری	multi tenant	چندمُستأجری
+رایانش ابری	cloud region	منطقهٔ اَبری
+رایانش ابری	snapshot	اِسنَپ‌شات
+رایانش ابری	fault domain	دامنهٔ خرابی
+دواپس	deployment pipeline	خطِّ لولهٔ استقرار
+دواپس	continuous integration	یکپارچه‌سازیِ پیوسته
+دواپس	continuous delivery	تحویلِ پیوسته
+دواپس	canary release	انتشارِ آزمایشیِ محدود
+دواپس	blue green deployment	استقرارِ آبی‌سبز
+دواپس	infrastructure as code	زیرساخت به‌صورتِ کد
+دواپس	distributed tracing	ردیابیِ توزیع‌شده
+دواپس	service mesh	شبکهٔ سرویس
+دواپس	error budget	بودجهٔ خطا
+دواپس	runbook	ران‌بوک
+دواپس	service level objective	هدفِ سطحِ خدمت
+دواپس	observability	مشاهده‌پذیری
+دواپس	SLO	هدفِ سطحِ خدمت	دواپس|پایش|سطح خدمت
+بلاک‌چین	distributed ledger	دفترِ کلِ توزیع‌شده
+بلاک‌چین	consensus mechanism	سازوکارِ اِجماع
+بلاک‌چین	proof of stake	اثباتِ سهام
+بلاک‌چین	proof of work	اثباتِ کار
+بلاک‌چین	Merkle tree	درختِ مِرکِل
+بلاک‌چین	smart contract	قراردادِ هوشمند
+بلاک‌چین	block header	سَربرگِ بلوک
+بلاک‌چین	transaction fee	کارمزدِ تراکنش
+بلاک‌چین	wallet address	نشانیِ کیفِ پول
+بلاک‌چین	fork choice	انتخابِ شاخه
+بلاک‌چین	finality	نهاییّت
+بلاک‌چین	mempool	مِم‌پول
+اینترنت اشیا	edge computing	رایانشِ لبه
+اینترنت اشیا	device provisioning	آماده‌سازیِ دستگاه
+اینترنت اشیا	device gateway	دروازهٔ دستگاه
+اینترنت اشیا	sensor fusion	همجوشیِ حسگر
+اینترنت اشیا	telemetry	تِلِمتری
+اینترنت اشیا	digital twin	دوقلویِ دیجیتال
+اینترنت اشیا	low power network	شبکهٔ کم‌مصرف
+اینترنت اشیا	firmware over the air	به‌روزرسانیِ بی‌سیمِ فِرم‌وِر
+اینترنت اشیا	Zigbee	زیگ‌بی
+اینترنت اشیا	LoRaWAN	لورا وَن
+اینترنت اشیا	publish subscribe	انتشار و اشتراک
+اینترنت اشیا	message broker	کارگزارِ پیام
+بینایی ماشین	image segmentation	قطعه‌بندیِ تصویر
+بینایی ماشین	semantic segmentation	قطعه‌بندیِ معنایی
+بینایی ماشین	object detection	تشخیصِ اشیا
+بینایی ماشین	bounding box	جعبهٔ محاطی
+بینایی ماشین	non maximum suppression	سَرکوبِ غیرِ بیشینه
+بینایی ماشین	optical flow	شارِ نوری
+بینایی ماشین	camera calibration	واسَنجیِ دوربین
+بینایی ماشین	depth map	نقشهٔ عمق
+بینایی ماشین	feature matching	تطبیقِ ویژگی
+بینایی ماشین	keypoint	نقطهٔ کلیدی
+بینایی ماشین	stereo vision	دیدِ برجسته
+بینایی ماشین	IoU	اشتراک بر اجتماع	تصویر|تشخیص اشیا|جعبه
+پردازش زبان طبیعی	tokenization	توکن‌سازی
+پردازش زبان طبیعی	lemmatization	بُن‌واژه‌یابی
+پردازش زبان طبیعی	stemming	ریشه‌یابیِ واژه
+پردازش زبان طبیعی	named entity recognition	بازشناسیِ موجودیت‌های نامدار
+پردازش زبان طبیعی	part of speech tagging	برچسب‌گذاریِ نقشِ دستوری
+پردازش زبان طبیعی	word embedding	تعبیهٔ واژه		tæʔbijeje vɒʒe
+پردازش زبان طبیعی	subword	زیرواژه
+پردازش زبان طبیعی	attention mechanism	سازوکارِ توجّه
+پردازش زبان طبیعی	beam search	جست‌وجویِ پرتویی
+پردازش زبان طبیعی	language model	مدلِ زبانی
+پردازش زبان طبیعی	speech recognition	بازشناسیِ گفتار
+پردازش زبان طبیعی	text normalization	هنجار‌سازیِ متن
+پردازش زبان طبیعی	WER	نرخِ خطایِ واژه	گفتار|رونویسی|بازشناسی
+پایگاه داده	query planner	برنامه‌ریزِ کوئری
+پایگاه داده	execution plan	برنامهٔ اجرا
+پایگاه داده	covering index	ایندکسِ پوششی
+پایگاه داده	foreign key	کلیدِ خارجی
+پایگاه داده	primary key	کلیدِ اصلی
+پایگاه داده	normal form	صورتِ نرمال
+پایگاه داده	write ahead log	ثبتِ پیش از نوشتن
+پایگاه داده	isolation level	سطحِ جداسازی
+پایگاه داده	materialized view	نمایِ مادّی‌شده
+پایگاه داده	replication lag	تأخیرِ همتاسازی
+پایگاه داده	database deadlock	بن‌بستِ پایگاهِ داده
+پایگاه داده	CAP	قضیهٔ سی اِی پی	پایگاه داده|سامانه توزیع شده|سازگاری
+تجربه و رابط کاربری	usability testing	آزمونِ کاربردپذیری
+تجربه و رابط کاربری	user journey	سفرِ کاربر
+تجربه و رابط کاربری	wireframe	وایرفِریم
+تجربه و رابط کاربری	design system	سامانهٔ طراحی
+تجربه و رابط کاربری	visual hierarchy	سلسله‌مراتبِ بصری
+تجربه و رابط کاربری	information architecture	معماریِ اطلاعات
+تجربه و رابط کاربری	focus indicator	نشانگرِ تمرکز
+تجربه و رابط کاربری	contrast ratio	نسبتِ کُنتراست
+تجربه و رابط کاربری	microcopy	خُرده‌متن
+تجربه و رابط کاربری	progressive disclosure	آشکارسازیِ تدریجی
+تجربه و رابط کاربری	heuristic evaluation	ارزیابیِ اکتشافی
+تجربه و رابط کاربری	UX/UI	یو اِکس خط مورب یو آی
+تحلیل کسب‌وکار	stakeholder analysis	تحلیلِ ذی‌نفعان
+تحلیل کسب‌وکار	business requirement	نیازمندیِ کسب‌وکار
+تحلیل کسب‌وکار	acceptance criteria	معیارهایِ پذیرش
+تحلیل کسب‌وکار	use case	موردِ کاربرد
+تحلیل کسب‌وکار	user story	داستانِ کاربر
+تحلیل کسب‌وکار	process mapping	ترسیمِ فرایند
+تحلیل کسب‌وکار	gap analysis	تحلیلِ شکاف
+تحلیل کسب‌وکار	traceability matrix	ماتریسِ ردیابی
+تحلیل کسب‌وکار	business case	طرحِ توجیهیِ کسب‌وکار
+تحلیل کسب‌وکار	requirements elicitation	استخراجِ نیازمندی‌ها
+تحلیل کسب‌وکار	scope creep	خَزِشِ دامنه
+تحلیل کسب‌وکار	BPMN	بی پی اِم اِن

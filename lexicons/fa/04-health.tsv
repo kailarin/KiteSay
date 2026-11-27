@@ -1,0 +1,330 @@
+specialty	written	spoken	cues	ipa
+پزشکی عمومی	differential diagnosis	تشخیصِ اِفتراقی
+پزشکی عمومی	chief complaint	شکایتِ اصلی
+پزشکی عمومی	medical history	شرحِ حالِ پزشکی
+پزشکی عمومی	physical examination	معاینهٔ بالینی
+پزشکی عمومی	vital signs	عَلائمِ حیاتی
+پزشکی عمومی	palpation	لَمسِ بالینی		læmse bɒlini
+پزشکی عمومی	auscultation	سَمع		sæmʔ
+پزشکی عمومی	percussion	دَقّ
+پزشکی عمومی	follow up visit	ویزیتِ پیگیری
+پزشکی عمومی	clinical finding	یافتهٔ بالینی
+پزشکی عمومی	تندرنس	تِندِرنِس
+پزشکی عمومی	سوفل	سوفْل
+دندانپزشکی	occlusion	اُکلوژن
+دندانپزشکی	malocclusion	مال‌اُکلوژن
+دندانپزشکی	pulpitis	پولپیت
+دندانپزشکی	periodontitis	پِریودُنتیت
+دندانپزشکی	gingivitis	ژینژیویت
+دندانپزشکی	dental caries	پوسیدگیِ دندان
+دندانپزشکی	root canal	کانالِ ریشه
+دندانپزشکی	dental calculus	جِرمِ دندان
+دندانپزشکی	enamel	مینایِ دندان
+دندانپزشکی	dentin	عاجِ دندان
+دندانپزشکی	periapical	پِری‌آپیکال
+داروسازی	pharmacokinetics	فارماکوکینِتیک		fɒɾmɒkokinetik
+داروسازی	pharmacodynamics	فارماکودینامیک
+داروسازی	bioavailability	فَراهمیِ زیستی
+داروسازی	therapeutic index	شاخصِ درمانی
+داروسازی	excipient	مادّهٔ جانبی
+داروسازی	sustained release	رهایشِ پَیا
+داروسازی	drug interaction	تَداخلِ دارویی
+داروسازی	dosage form	شکلِ دارویی
+داروسازی	contraindication	مَنعِ مَصرف
+داروسازی	generic name	نامِ ژِنِریک
+داروسازی	AUC	مَساحَتِ زیرِ منحنیِ غلظت	داروسازی|فارماکوکینتیک|غلظت دارو
+پرستاری	nursing assessment	ارزیابیِ پرستاری
+پرستاری	nursing handoff	تحویلِ شیفتِ پرستاری
+پرستاری	intake and output	دریافت و دَفع
+پرستاری	pressure injury	آسیبِ فشاری
+پرستاری	wound dressing	پانسمانِ زخم
+پرستاری	fall risk	خطرِ سقوط
+پرستاری	medication reconciliation	تطبیقِ داروها
+پرستاری	fluid balance	تَعادُلِ مایعات
+پرستاری	patient positioning	وضعیّت‌دهیِ بیمار
+پرستاری	IV	داخلِ وَریدی	پرستاری|سرم|ورید|بیمار
+مامایی	gestational age	سِنِّ بارداری
+مامایی	antenatal care	مراقبتِ پیش از زایمان
+مامایی	postpartum	پَس از زایمان
+مامایی	fetal presentation	نَحوهٔ قرارگیریِ جنین
+مامایی	uterine contraction	اِنقباضِ رَحِمی
+مامایی	cervical dilation	بازشدگیِ دهانهٔ رَحِم
+مامایی	effacement	نازک‌شدنِ دهانهٔ رَحِم
+مامایی	placenta previa	جُفتِ سرراهی
+مامایی	Braxton Hicks	بْرَکسْتون هیکس
+مامایی	gravidity	شمارِ بارداری
+فیزیوتراپی	range of motion	دامنهٔ حرکت
+فیزیوتراپی	manual therapy	درمانِ دستی
+فیزیوتراپی	gait training	تمرینِ راه‌رفتن
+فیزیوتراپی	isometric contraction	اِنقباضِ ایزومِتریک
+فیزیوتراپی	isotonic contraction	اِنقباضِ ایزوتونیک
+فیزیوتراپی	joint mobilization	بَسیجِ مَفصل
+فیزیوتراپی	proprioception	حِسِّ عمقی
+فیزیوتراپی	muscle tone	تونِ عضلانی
+فیزیوتراپی	ROM	دامنهٔ حرکت	تمرین|مفصل|فیزیوتراپی
+فیزیوتراپی	PT	فیزیوتراپی	فیزیوتراپی|توانبخشی|تمرین درمانی
+کاردرمانی	occupational performance	عملکردِ شُغلی
+کاردرمانی	sensory integration	یکپارچگیِ حِسّی
+کاردرمانی	fine motor skills	مهارت‌هایِ حرکتیِ ظریف
+کاردرمانی	adaptive equipment	تجهیزاتِ سازگار
+کاردرمانی	splinting	اِسپلینت‌گذاری
+کاردرمانی	activity analysis	تحلیلِ فعّالیّت
+کاردرمانی	hand function	عملکردِ دست
+کاردرمانی	home modification	مناسب‌سازیِ خانه
+کاردرمانی	ADL	فعّالیّت‌هایِ روزمرّه	کاردرمانی|توانبخشی|استقلال
+گفتاردرمانی	articulation disorder	اختلالِ تَلَفُّظ
+گفتاردرمانی	phonological disorder	اختلالِ واجی
+گفتاردرمانی	aphasia	آفازی		ʔɒfɒzi
+گفتاردرمانی	dysarthria	دیزآرتری
+گفتاردرمانی	dysphagia	دیسفاژی		disfɒʒi
+گفتاردرمانی	stuttering	لُکنَتِ گفتار
+گفتاردرمانی	voice therapy	صَدادرمانی
+گفتاردرمانی	fluency	رَوانیِ گفتار
+گفتاردرمانی	augmentative communication	ارتباطِ اَفزوده
+گفتاردرمانی	language delay	تأخیرِ زبانی
+تغذیه	macronutrient	دُرُشت‌مُغَذّی
+تغذیه	micronutrient	ریز‌مُغَذّی
+تغذیه	glycemic index	شاخصِ گلایسِمیک
+تغذیه	energy expenditure	مَصرَفِ انرژی
+تغذیه	resting metabolic rate	نرخِ سوخت‌وسازِ استراحت
+تغذیه	dietary fiber	فیبِرِ غذایی
+تغذیه	food recall	یادآمدِ خوراک
+تغذیه	nutritional screening	غربالگریِ تغذیه
+تغذیه	enteral nutrition	تَغذیهٔ روده‌ای
+تغذیه	parenteral nutrition	تَغذیهٔ وَریدی
+علوم آزمایشگاهی	complete blood count	شمارشِ کاملِ خون
+علوم آزمایشگاهی	hematocrit	هِماتوکریت
+علوم آزمایشگاهی	hemoglobin	هِموگلوبین
+علوم آزمایشگاهی	serum ferritin	فِرّیتینِ سِرُم
+علوم آزمایشگاهی	blood smear	گُسترِهٔ خون
+علوم آزمایشگاهی	urinalysis	آزمایشِ ادرار
+علوم آزمایشگاهی	reference range	بازهٔ مرجع
+علوم آزمایشگاهی	quality control sample	نمونهٔ کنترلِ کیفیت
+علوم آزمایشگاهی	CBC	سی بی سی
+علوم آزمایشگاهی	ESR	ای اِس آر
+علوم آزمایشگاهی	PT	زمانِ پروترومبین	انعقاد|آزمایش خون|پروترومبین
+علوم آزمایشگاهی	INR	آی اِن آر
+رادیولوژی و تصویربرداری	computed tomography	توموگرافیِ کامپیوتری
+رادیولوژی و تصویربرداری	magnetic resonance imaging	تصویربرداریِ تَشدیدِ مغناطیسی
+رادیولوژی و تصویربرداری	ultrasonography	سونوگرافی
+رادیولوژی و تصویربرداری	contrast agent	مادّهٔ حاجِب
+رادیولوژی و تصویربرداری	radiopacity	پرتوکَدَری
+رادیولوژی و تصویربرداری	radiolucency	پرتوگذری
+رادیولوژی و تصویربرداری	Hounsfield unit	واحدِ هاونزفیلد
+رادیولوژی و تصویربرداری	axial plane	صفحهٔ محوری
+رادیولوژی و تصویربرداری	sagittal plane	صفحهٔ ساژیتال
+رادیولوژی و تصویربرداری	coronal plane	صفحهٔ کُرونال
+رادیولوژی و تصویربرداری	CT	سی تی اِسکَن	رادیولوژی|تصویربرداری|برش محوری
+رادیولوژی و تصویربرداری	IR	رادیولوژیِ مداخله‌ای	آنژیوگرافی|رادیولوژی|تصویربرداری
+بیهوشی	general anesthesia	بیهوشیِ عمومی
+بیهوشی	regional anesthesia	بی‌حِسّیِ ناحیه‌ای
+بیهوشی	analgesia	بی‌دَردی
+بیهوشی	sedation	آرام‌بَخشی
+بیهوشی	endotracheal tube	لولهٔ داخلِ نای
+بیهوشی	laryngeal mask	ماسکِ حَنجره‌ای
+بیهوشی	capnography	کاپنوگرافی
+بیهوشی	extubation	خارج‌کردنِ لولهٔ نای
+بیهوشی	oxygen saturation	اِشباعِ اُکسیژن
+بیهوشی	MAC	مراقبتِ پایش‌شدهٔ بیهوشی	پایش بیهوشی|آرام بخشی|اتاق عمل
+اتاق عمل	sterile field	میدانِ اِستِریل
+اتاق عمل	surgical drape	پوششِ جَرّاحی
+اتاق عمل	suture	بَخیه
+اتاق عمل	hemostat	هِموستات
+اتاق عمل	retractor	رِتراکتور
+اتاق عمل	electrocautery	اِلِکتروکوتِری
+اتاق عمل	scrub nurse	پرستارِ اِسکراب
+اتاق عمل	circulating nurse	پرستارِ گَردشی
+اتاق عمل	surgical count	شمارشِ وسایلِ جَرّاحی
+اتاق عمل	instrument tray	سینیِ ابزار
+فوریت‌های پزشکی	triage	تریاژ
+فوریت‌های پزشکی	resuscitation	اِحیا
+فوریت‌های پزشکی	cardiopulmonary resuscitation	اِحیایِ قلبی‌ریَوی
+فوریت‌های پزشکی	defibrillation	دِفیبریلاسیون
+فوریت‌های پزشکی	airway assessment	ارزیابیِ راهِ هوایی
+فوریت‌های پزشکی	Glasgow coma scale	مقیاسِ کُمایِ گلاسگو
+فوریت‌های پزشکی	ambulance handover	تحویلِ بیمار از آمبولانس
+فوریت‌های پزشکی	prehospital care	مراقبتِ پیش‌بیمارستانی
+فوریت‌های پزشکی	CPR	سی پی آر
+فوریت‌های پزشکی	AED	اِی ای دی
+بهداشت عمومی	health promotion	اِرتقایِ سلامت
+بهداشت عمومی	community health	سلامتِ جامعه
+بهداشت عمومی	primary prevention	پیشگیریِ اوّلیه
+بهداشت عمومی	secondary prevention	پیشگیریِ ثانویه
+بهداشت عمومی	health literacy	سوادِ سلامت
+بهداشت عمومی	vaccination coverage	پوششِ واکسیناسیون
+بهداشت عمومی	environmental health	بهداشتِ محیط
+بهداشت عمومی	occupational health	بهداشتِ حرفه‌ای
+بهداشت عمومی	screening program	برنامهٔ غربالگری
+بهداشت عمومی	health equity	عدالت در سلامت
+اپیدمیولوژی	incidence rate	نرخِ بُروز
+اپیدمیولوژی	point prevalence	شیوعِ نقطه‌ای
+اپیدمیولوژی	cohort study	مطالعهٔ کوهورت
+اپیدمیولوژی	case control study	مطالعهٔ موردشاهدی
+اپیدمیولوژی	relative risk	خطرِ نسبی
+اپیدمیولوژی	confounding	مَخدوش‌گری
+اپیدمیولوژی	selection bias	سوگیریِ انتخاب
+اپیدمیولوژی	attributable risk	خطرِ مُنتَسَب
+اپیدمیولوژی	number needed to treat	شمارِ لازم برایِ درمان
+اپیدمیولوژی	person time	نفرزمان
+اپیدمیولوژی	surveillance system	سامانهٔ مراقبت
+دامپزشکی	veterinary epidemiology	اپیدمیولوژیِ دامپزشکی
+دامپزشکی	zoonosis	بیماریِ مُشترکِ انسان و دام
+دامپزشکی	necropsy	کالبدگشاییِ دام
+دامپزشکی	rumen	شِکمبه
+دامپزشکی	lameness	لَنگِش
+دامپزشکی	body condition score	اِمتیازِ وضعیّتِ بدنی
+دامپزشکی	herd health	سلامتِ گَلّه
+دامپزشکی	quarantine period	دورهٔ قَرَنطینه
+دامپزشکی	ruminant	نُشخوارکننده
+دامپزشکی	vaccination record	سابقهٔ واکسیناسیون
+بینایی‌سنجی	visual acuity	حدَّتِ بینایی
+بینایی‌سنجی	refraction	اِنکسارِ نور
+بینایی‌سنجی	myopia	نزدیک‌بینی
+بینایی‌سنجی	hyperopia	دوربینی
+بینایی‌سنجی	astigmatism	آستیگماتیسم
+بینایی‌سنجی	presbyopia	پیرچشمی
+بینایی‌سنجی	retinoscopy	رِتینوسکوپی
+بینایی‌سنجی	pupillary distance	فاصلهٔ بینِ مردمک‌ها
+بینایی‌سنجی	diopter	دیوپتِر
+بینایی‌سنجی	trial lens	عدسیِ آزمایشی
+شنوایی‌شناسی	audiogram	آدیوگرام
+شنوایی‌شناسی	audiometry	شنوایی‌سنجی
+شنوایی‌شناسی	tympanometry	تیمپانومِتری
+شنوایی‌شناسی	air conduction	هدایتِ هوایی
+شنوایی‌شناسی	bone conduction	هدایتِ استخوانی
+شنوایی‌شناسی	tinnitus	وِزوِزِ گوش
+شنوایی‌شناسی	cochlear implant	کاشتِ حَلَزون
+شنوایی‌شناسی	speech discrimination	تمایزِ گفتار
+شنوایی‌شناسی	hearing threshold	آستانهٔ شنوایی
+شنوایی‌شناسی	ABR	اِی بی آر
+طب سنتی	Traditional Persian medicine	پزشکیِ سنّتیِ ایرانی
+طب سنتی	materia medica	مَفرداتِ دارویی
+طب سنتی	temperament theory	نظریّهٔ مِزاج
+طب سنتی	herbal monograph	تک‌نگاشتِ گیاهِ دارویی
+طب سنتی	مزاج‌شناسی	مِزاج‌شناسی
+طب سنتی	اخلاط چهارگانه	اَخلاطِ چهارگانه
+طب سنتی	قوای طبیعی	قُوایِ طبیعی
+طب سنتی	سوء مزاج	سوءِ مِزاج
+طب سنتی	تدبیر غذا	تَدبیرِ غذا
+طب سنتی	گیاه‌دارویی	گیاهِ دارویی
+روان‌پزشکی	mental status examination	معاینهٔ وضعیّتِ روانی
+روان‌پزشکی	affect	حالتِ عاطفی	روان پزشکی|خلق|معاینه روانی
+روان‌پزشکی	mania	مانیا
+روان‌پزشکی	anhedonia	بی‌لذَّتی
+روان‌پزشکی	delusion	هَذَیان
+روان‌پزشکی	hallucination	تَوَهُّم
+روان‌پزشکی	psychomotor retardation	کُندیِ روانی‌حرکتی
+روان‌پزشکی	psychiatric comorbidity	همبودیِ روان‌پزشکی
+روان‌پزشکی	insight	بینش	روان پزشکی|معاینه روانی|هذیان
+روان‌پزشکی	DSM	دی اِس اِم
+تخصص‌ها / قلب	electrocardiogram	الکتروکاردیوگرام
+تخصص‌ها / قلب	echocardiography	اِکوکاردیوگرافی		ʔekokɒɾdijoɡɾɒfi
+تخصص‌ها / قلب	myocardium	میوکارد
+تخصص‌ها / قلب	atrial fibrillation	فیبریلاسیونِ دهلیزی
+تخصص‌ها / قلب	ventricular tachycardia	تاکی‌کاردیِ بَطنی
+تخصص‌ها / قلب	ejection fraction	کَسرِ جهِشی
+تخصص‌ها / قلب	angiogram	آنژیوگرام
+تخصص‌ها / قلب	cardiac output	بُرون‌دهِ قلبی
+تخصص‌ها / قلب	HR	ضربانِ قلب	نبض|قلب|ضربان
+تخصص‌ها / قلب	CAD	بیماریِ عروقِ کُرونَر	قلب|کرونر|آنژیوگرافی
+تخصص‌ها / مغز و اعصاب	cerebellum	مُخچه
+تخصص‌ها / مغز و اعصاب	brainstem	ساقهٔ مغز
+تخصص‌ها / مغز و اعصاب	peripheral neuropathy	نوروپاتیِ محیطی
+تخصص‌ها / مغز و اعصاب	electromyography	اِلِکترومیوگرافی
+تخصص‌ها / مغز و اعصاب	cerebrospinal fluid	مایعِ مغزی‌نخاعی
+تخصص‌ها / مغز و اعصاب	transient ischemic attack	حَملهٔ ایسکِمیکِ گُذرا
+تخصص‌ها / مغز و اعصاب	myelin	میلین
+تخصص‌ها / مغز و اعصاب	dysmetria	دیس‌مِتری
+تخصص‌ها / مغز و اعصاب	paresthesia	پارِستِزی
+تخصص‌ها / مغز و اعصاب	MS	اِم اِس	میلین|مغز و اعصاب|نورولوژی
+تخصص‌ها / مغز و اعصاب	CSF	مایعِ مغزی‌نخاعی	نخاع|مغز|نورولوژی
+تخصص‌ها / ارتوپدی	fracture reduction	جااندازیِ شکستگی
+تخصص‌ها / ارتوپدی	ligament sprain	پیچ‌خوردگیِ رباط
+تخصص‌ها / ارتوپدی	meniscus	مِنیسک
+تخصص‌ها / ارتوپدی	tendon rupture	پارگیِ تاندون
+تخصص‌ها / ارتوپدی	arthroplasty	آرتروپلاستی
+تخصص‌ها / ارتوپدی	arthroscopy	آرتروسکوپی
+تخصص‌ها / ارتوپدی	bone graft	پیوندِ استخوان
+تخصص‌ها / ارتوپدی	osteophyte	اُستِئوفیت
+تخصص‌ها / ارتوپدی	joint dislocation	دَررَفتگیِ مَفصل
+تخصص‌ها / ارتوپدی	acl reconstruction	بازسازیِ رباطِ صلیبیِ قدامی
+تخصص‌ها / پوست	dermoscopy	دِرموسکوپی
+تخصص‌ها / پوست	erythema	اِریتم
+تخصص‌ها / پوست	papule	پاپول
+تخصص‌ها / پوست	plaque	پلاک	پوست|ضایعه پوستی|درماتولوژی
+تخصص‌ها / پوست	vesicle	وِزیکول
+تخصص‌ها / پوست	urticaria	اورتیکاریا
+تخصص‌ها / پوست	melanocyte	مِلانوسیت
+تخصص‌ها / پوست	atopic dermatitis	دِرماتیتِ آتوپیک
+تخصص‌ها / پوست	pruritus	خارش
+تخصص‌ها / پوست	lesion biopsy	نمونه‌برداری از ضایعه
+تخصص‌ها / کودکان	growth chart	نمودارِ رُشد
+تخصص‌ها / کودکان	developmental milestone	نقطهٔ عطفِ رُشدی
+تخصص‌ها / کودکان	neonatal jaundice	زردیِ نوزاد
+تخصص‌ها / کودکان	head circumference	دورِ سَر
+تخصص‌ها / کودکان	fontanelle	مَلاج
+تخصص‌ها / کودکان	pediatric assessment	ارزیابیِ کودکان
+تخصص‌ها / کودکان	febrile seizure	تَشنُّجِ ناشی از تَب
+تخصص‌ها / کودکان	corrected age	سِنِّ تَصحیح‌شده
+تخصص‌ها / کودکان	breastfeeding assessment	ارزیابیِ شیردهی
+تخصص‌ها / کودکان	newborn screening	غربالگریِ نوزادان
+تخصص‌ها / زنان	menarche	مِنارک
+تخصص‌ها / زنان	menopause	یائسگی
+تخصص‌ها / زنان	ovulation	تخمک‌گذاری
+تخصص‌ها / زنان	endometrium	اَندومِتریوم
+تخصص‌ها / زنان	colposcopy	کولپوسکوپی
+تخصص‌ها / زنان	endometriosis	اَندومِتریوز
+تخصص‌ها / زنان	leiomyoma	لِیومیوم
+تخصص‌ها / زنان	pelvic examination	معاینهٔ لَگَنی
+تخصص‌ها / زنان	cervical cytology	یاخته‌شناسیِ دهانهٔ رَحِم
+تخصص‌ها / زنان	PCOS	سَندرومِ تَخمدانِ پُلی‌کیستیک
+تخصص‌ها / چشم	slit lamp	چراغِ شِکاف‌دار
+تخصص‌ها / چشم	retina	شَبَکیّه
+تخصص‌ها / چشم	cataract	آبِ مُروارید
+تخصص‌ها / چشم	glaucoma	آبِ سیاه
+تخصص‌ها / چشم	tonometry	تونومِتری
+تخصص‌ها / چشم	intraocular pressure	فشارِ داخلِ چشم
+تخصص‌ها / چشم	fundus examination	معاینهٔ تَهِ چشم
+تخصص‌ها / چشم	macular degeneration	تخریبِ ماکولا
+تخصص‌ها / چشم	optical coherence tomography	توموگرافیِ همدوسیِ نوری
+تخصص‌ها / چشم	OCT	اُ سی تی
+تخصص‌ها / گوش و حلق و بینی	otoscopy	اُتوسکوپی
+تخصص‌ها / گوش و حلق و بینی	rhinoscopy	رینوسکوپی
+تخصص‌ها / گوش و حلق و بینی	laryngoscopy	لارینگوسکوپی
+تخصص‌ها / گوش و حلق و بینی	otitis media	اوتیتِ میانی
+تخصص‌ها / گوش و حلق و بینی	vertigo	سَرگیجهٔ چَرخشی
+تخصص‌ها / گوش و حلق و بینی	sinusitis	سینوزیت
+تخصص‌ها / گوش و حلق و بینی	epistaxis	خون‌دِماغ
+تخصص‌ها / گوش و حلق و بینی	tonsillectomy	برداشتنِ لوزه
+تخصص‌ها / گوش و حلق و بینی	vocal fold	چینِ صوتی
+تخصص‌ها / گوش و حلق و بینی	ENT	گوش و حَلق و بینی	تخصص|گوش|حنجره
+تخصص‌ها / جراحی	laparoscopy	لاپاروسکوپی
+تخصص‌ها / جراحی	laparotomy	لاپاراتومی
+تخصص‌ها / جراحی	anastomosis	آناستوموز
+تخصص‌ها / جراحی	excision	برداشتِ جَرّاحی
+تخصص‌ها / جراحی	debridement	دِبریدمان
+تخصص‌ها / جراحی	incision	بُرشِ جَرّاحی
+تخصص‌ها / جراحی	drainage	دِرِناژ
+تخصص‌ها / جراحی	surgical margin	حاشیهٔ جَرّاحی
+تخصص‌ها / جراحی	postoperative care	مراقبتِ پس از عمل
+تخصص‌ها / جراحی	hemostasis	هَموستاز
+تخصص‌ها / اورولوژی	cystoscopy	سیستوسکوپی
+تخصص‌ها / اورولوژی	urinary retention	اِحتباسِ ادرار
+تخصص‌ها / اورولوژی	hydronephrosis	هیدرونِفروز
+تخصص‌ها / اورولوژی	nephrolithiasis	سنگِ کلیه		sænɡe kolije
+تخصص‌ها / اورولوژی	urodynamic study	مطالعهٔ اورودینامیک
+تخصص‌ها / اورولوژی	ureter	حالِب
+تخصص‌ها / اورولوژی	urethra	پیشاب‌راه
+تخصص‌ها / اورولوژی	bladder outlet	خروجیِ مَثانه
+تخصص‌ها / اورولوژی	prostate specific antigen	آنتی‌ژِنِ اختصاصیِ پروستات
+تخصص‌ها / اورولوژی	PSA	پی اِس اِی
+تخصص‌ها / رادیوتراپی	fractionation	جُزءبَندیِ دُز
+تخصص‌ها / رادیوتراپی	target volume	حجمِ هدف
+تخصص‌ها / رادیوتراپی	organs at risk	اَندام‌هایِ در مَعرَضِ خطر
+تخصص‌ها / رادیوتراپی	dose volume histogram	هیستوگرامِ دُز و حجم
+تخصص‌ها / رادیوتراپی	external beam radiotherapy	پرتودرمانیِ خارجی
+تخصص‌ها / رادیوتراپی	brachytherapy	بِراکی‌تِراپی
+تخصص‌ها / رادیوتراپی	image guided radiotherapy	پرتودرمانیِ هدایت‌شده با تصویر
+تخصص‌ها / رادیوتراپی	immobilization device	ثابت‌سازِ بیمار
+تخصص‌ها / رادیوتراپی	treatment planning	برنامه‌ریزیِ درمان
+تخصص‌ها / رادیوتراپی	IMRT	پرتودرمانی با شِدَّتِ تَنظیم‌شده

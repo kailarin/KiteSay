@@ -38,6 +38,8 @@ before committing to a full run. Fall back to a VITS-family model if the pilot s
   data `multilingual-phonemes-10k-alpha` is CC-BY-SA-3.0, so check what that implies for a derived model.
   `SadeghK/FaPLBERT` is a Persian-only alternative with no license stated.
 
+The pronunciation frontend also supports [domain-specific Persian readings](SPECIALTY-LEXICON.md).
+
 ## Open decisions
 
 1. Commercial license of the ManaTTS audio (magazine source); contact the authors/publisher before release.

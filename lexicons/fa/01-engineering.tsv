@@ -1,0 +1,349 @@
+specialty	written	spoken	cues	ipa
+برق / قدرت	transformer	ترانسفورماتور		tɾɒnsfoɾmɒtoɾ
+برق / قدرت	busbar	شینه		ʃine
+برق / قدرت	switchgear	تابلوِ کلیدزنی
+برق / قدرت	load flow	پخشِ بار
+برق / قدرت	power factor	ضریبِ توان
+برق / قدرت	reactive power	توانِ راکتیو
+برق / قدرت	current transformer	ترانسفورماتورِ جریان
+برق / قدرت	circuit breaker	بریکر
+برق / قدرت	differential relay	رِلهٔ دیفرانسیل
+برق / قدرت	harmonic distortion	اِعوِجاجِ هارمونیک
+برق / قدرت	HVDC	اِچ وی دی سی
+برق / قدرت	substation	پُستِ برق
+برق / قدرت	neutral grounding	زمین‌کردنِ نول
+برق / قدرت	CT	ترانسِ جریان	برق|شینه|رله|پست برق
+برق / قدرت	PT	ترانسِ ولتاژ	برق|پست برق|رله|شینه
+برق / قدرت	DC	جریانِ مستقیم	جریان|ولتاژ|منبع تغذیه
+برق / الکترونیک	diode	دیود
+برق / الکترونیک	transistor	ترانزیستور
+برق / الکترونیک	rectifier	یکسوساز
+برق / الکترونیک	MOSFET	ماسفِت
+برق / الکترونیک	JFET	جِی فِت
+برق / الکترونیک	IGBT	آی جی بی تی
+برق / الکترونیک	op amp	آپ‌اَمپ
+برق / الکترونیک	Schmitt trigger	تریگِرِ اِشمیت
+برق / الکترونیک	voltage regulator	رگولاتورِ ولتاژ
+برق / الکترونیک	bias current	جریانِ بایاس
+برق / الکترونیک	photodiode	فوتودیود
+برق / الکترونیک	phototransistor	فوتوترانزیستور
+برق / الکترونیک	breadboard	بِرِدبورد
+برق / الکترونیک	bandgap reference	مرجعِ بَندگَپ
+برق / الکترونیک	PCB	فیبرِ مدارِ چاپی	لحیم|الکترونیک|مونتاژ|مدار
+برق / مخابرات	modulation	مُدولاسیون
+برق / مخابرات	demodulation	دِمُدولاسیون
+برق / مخابرات	carrier frequency	فرکانسِ حامل
+برق / مخابرات	bandwidth	پهنایِ باند
+برق / مخابرات	quadrature modulation	مُدولاسیونِ تربیعی
+برق / مخابرات	QAM	کیو اِی اِم
+برق / مخابرات	OFDM	اُ اِف دی اِم
+برق / مخابرات	antenna array	آرایهٔ آنتن		ʔɒɾɒjeje ʔɒnten
+برق / مخابرات	beamforming	شکل‌دهیِ پرتو
+برق / مخابرات	multipath fading	محوِ چندمسیری
+برق / مخابرات	duplexer	دوبلِکسِر
+برق / مخابرات	SNR	نسبتِ سیگنال به نویز	گیرنده|کانال|مخابرات|نویز
+برق / مخابرات	FM	مُدولاسیونِ فرکانس	مخابرات|فرستنده|گیرنده
+برق / مخابرات	standing wave ratio	نسبتِ موجِ ایستاده
+برق / کنترل	feedback loop	حلقهٔ فیدبَک
+برق / کنترل	transfer function	تابعِ تبدیل
+برق / کنترل	step response	پاسخِ پله
+برق / کنترل	root locus	مکانِ هندسیِ ریشه‌ها
+برق / کنترل	Bode plot	نمودارِ بودِه
+برق / کنترل	Nyquist plot	نمودارِ نایکوئیست
+برق / کنترل	state space	فضایِ حالت
+برق / کنترل	state observer	ناظرِ حالت
+برق / کنترل	Kalman filter	فیلترِ کالمن
+برق / کنترل	setpoint	نقطهٔ تنظیم
+برق / کنترل	overshoot	فراجهش
+برق / کنترل	PID	پی آی دی	کنترل|کنترلر|ترموستات|حلقه
+برق / کنترل	MPC	کنترلِ پیش‌بینِ مدل	کنترل|کنترلر|پیش‌بین
+برق / کنترل	actuator saturation	اِشباعِ عملگر
+کامپیوتر / نرم‌افزار	software architecture	معماریِ نرم‌افزار
+کامپیوتر / نرم‌افزار	dependency inversion	وارونگیِ وابستگی
+کامپیوتر / نرم‌افزار	event sourcing	اِوِنت سورسینگ
+کامپیوتر / نرم‌افزار	service boundary	مرزِ سرویس
+کامپیوتر / نرم‌افزار	idempotency	آیدِمپوتِنسی
+کامپیوتر / نرم‌افزار	deadlock	دِدلاک		dedlɒk
+کامپیوتر / نرم‌افزار	race condition	رِیس کاندیشن
+کامپیوتر / نرم‌افزار	backpressure	بَک‌پرِشِر		bækpɾeʃeɾ
+کامپیوتر / نرم‌افزار	bounded context	بافتِ محدود
+کامپیوتر / نرم‌افزار	eventual consistency	سازگاریِ نهایی
+کامپیوتر / نرم‌افزار	release candidate	نامزدِ انتشار
+کامپیوتر / نرم‌افزار	garbage collector	گاربِج کالِکتِر
+کامپیوتر / سخت‌افزار	microarchitecture	ریزمِعماری
+کامپیوتر / سخت‌افزار	instruction pipeline	خطِّ لولهٔ دستور
+کامپیوتر / سخت‌افزار	branch prediction	پیش‌بینیِ انشعاب
+کامپیوتر / سخت‌افزار	memory bus	گذرگاهِ حافظه
+کامپیوتر / سخت‌افزار	cache coherence	همدوسیِ کَش
+کامپیوتر / سخت‌افزار	direct memory access	دسترسیِ مستقیم به حافظه
+کامپیوتر / سخت‌افزار	FPGA	اِف پی جی اِی
+کامپیوتر / سخت‌افزار	ASIC	اِیسیک
+کامپیوتر / سخت‌افزار	firmware update	به‌روزرسانیِ فِرم‌وِر
+کامپیوتر / سخت‌افزار	interrupt handler	رسیدگی‌کنندهٔ وقفه
+کامپیوتر / سخت‌افزار	clock jitter	جیترِ کلاک
+کامپیوتر / سخت‌افزار	ECC memory	حافظهٔ اِی سی سی
+کامپیوتر / شبکه	routing table	جدولِ مسیریابی
+کامپیوتر / شبکه	subnet mask	ماسکِ زیرشبکه
+کامپیوتر / شبکه	default gateway	دروازهٔ پیش‌فرض
+کامپیوتر / شبکه	packet loss	اتلافِ بسته
+کامپیوتر / شبکه	spanning tree	درختِ پوشا
+کامپیوتر / شبکه	link aggregation	تجمیعِ پیوندها
+کامپیوتر / شبکه	Ethernet frame	فِریمِ اِتِرنِت
+کامپیوتر / شبکه	BGP	بی جی پی
+کامپیوتر / شبکه	OSPF	اُ اِس پی اِف
+کامپیوتر / شبکه	QoS	کیفیتِ خدمت	شبکه|مسیریاب|روتر|ترافیک
+کامپیوتر / شبکه	ingress traffic	ترافیکِ ورودی
+کامپیوتر / شبکه	egress traffic	ترافیکِ خروجی
+مکانیک	stress strain curve	منحنیِ تنش و کُرْنِش
+مکانیک	yield strength	استحکامِ تَسلیم
+مکانیک	fatigue limit	حدِّ خستگی
+مکانیک	torsion	پیچش
+مکانیک	moment of inertia	گشتاورِ لَختی
+مکانیک	finite element analysis	تحلیلِ اِلِمانِ محدود		tæhlile ʔelemɒne mæhdud
+مکانیک	heat exchanger	مُبَدِّلِ حرارتی
+مکانیک	turbulent flow	جریانِ آشفته
+مکانیک	cavitation	کاویتاسیون		kɒvitɒsijon
+مکانیک	centrifugal pump	پمپِ گریز از مرکز
+مکانیک	Reynolds number	عددِ رینولدز
+مکانیک	damping ratio	نسبتِ میرایی
+مکانیک	tribology	تریبولوژی
+مکانیک	shaft alignment	هم‌محوریِ شَفت
+مکانیک	modal analysis	تحلیلِ مُدال
+مکانیک	CAD	طراحیِ به کمکِ رایانه	مکانیک|طراحی صنعتی|نقشه کشی|قطعه
+عمران / سازه	shear wall	دیوارِ بُرشی
+عمران / سازه	bending moment	لنگرِ خمشی
+عمران / سازه	buckling	کمانش
+عمران / سازه	moment frame	قابِ خمشی
+عمران / سازه	reinforced concrete	بِتُنِ مُسلَّح
+عمران / سازه	prestressed concrete	بِتُنِ پیش‌تنیده
+عمران / سازه	retaining wall	دیوارِ حائل
+عمران / سازه	plastic hinge	مَفصلِ پلاستیک
+عمران / سازه	seismic isolation	جداسازیِ لرزه‌ای
+عمران / سازه	drift ratio	نسبتِ تغییرمکانِ طبقه
+عمران / سازه	lap splice	وصلهٔ پوششی
+عمران / سازه	steel bracing	مِهاربندِ فولادی
+عمران / ژئوتکنیک	effective stress	تنشِ مُؤثّر
+عمران / ژئوتکنیک	soil consolidation	تحکیمِ خاک
+عمران / ژئوتکنیک	bearing capacity	ظرفیتِ باربری
+عمران / ژئوتکنیک	pore pressure	فشارِ آبِ حُفره‌ای
+عمران / ژئوتکنیک	Atterberg limits	حدودِ اَتِربرگ
+عمران / ژئوتکنیک	pile foundation	پیِ شمعی
+عمران / ژئوتکنیک	liquefaction	رَوان‌گرایی
+عمران / ژئوتکنیک	slope stability	پایداریِ شیب
+عمران / ژئوتکنیک	CPT	آزمونِ نفوذِ مخروط	خاک|ژئوتکنیک|گمانه
+عمران / ژئوتکنیک	SPT	آزمونِ نفوذِ استاندارد	خاک|ژئوتکنیک|گمانه
+عمران / ژئوتکنیک	triaxial test	آزمایشِ سه‌محوری
+عمران / ژئوتکنیک	compaction curve	منحنیِ تراکم
+عمران / راه و ترابری	pavement design	طرحِ روسازی
+عمران / راه و ترابری	asphalt binder	قیرِ آسفالتی
+عمران / راه و ترابری	subgrade	بسترِ روسازی
+عمران / راه و ترابری	superelevation	دورِ راه
+عمران / راه و ترابری	stopping sight distance	فاصلهٔ دیدِ توقف
+عمران / راه و ترابری	traffic volume	حجمِ ترافیک
+عمران / راه و ترابری	level of service	سطحِ خدمت
+عمران / راه و ترابری	turning radius	شعاعِ گردش
+عمران / راه و ترابری	roundabout	میدانِ ترافیکی
+عمران / راه و ترابری	CBR	نسبتِ باربریِ کالیفرنیا	روسازی|بستر|راه سازی
+عمران / راه و ترابری	rutting	شیارشدگی
+عمران / راه و ترابری	lane capacity	ظرفیتِ خط
+عمران / آب	open channel flow	جریانِ کانالِ باز
+عمران / آب	hydraulic jump	پرشِ هیدرولیکی
+عمران / آب	culvert	آبرو
+عمران / آب	weir	سرریز
+عمران / آب	spillway	سَرریزِ سد
+عمران / آب	watershed	حوضهٔ آبریز
+عمران / آب	hydrograph	هیدروگراف
+عمران / آب	return period	دورهٔ بازگشت
+عمران / آب	piezometric head	هدِ پیزومتری
+عمران / آب	water hammer	ضربهٔ قوچ
+عمران / آب	Manning coefficient	ضریبِ مانینگ
+عمران / آب	hydraulic gradient	شیبِ هیدرولیکی
+شیمی	unit operation	عملیاتِ واحد
+شیمی	mass transfer	انتقالِ جِرم
+شیمی	heat transfer	انتقالِ حرارت
+شیمی	distillation column	برجِ تقطیر
+شیمی	reflux ratio	نسبتِ برگشت
+شیمی	packed bed	بسترِ پُرشده
+شیمی	fluidized bed	بسترِ سیّال
+شیمی	membrane separation	جداسازیِ غشایی
+شیمی	residence time	زمانِ ماند
+شیمی	phase equilibrium	تَعادُلِ فازی
+شیمی	process flow diagram	نمودارِ جریانِ فرایند
+شیمی	P&ID	پی اَند آی دی		pi ænd ʔɒj di
+شیمی	stoichiometry	اِستوکیومتری
+شیمی	dimensionless group	گروهِ بی‌بُعد
+نفت	reservoir pressure	فشارِ مخزن
+نفت	porosity	تَخَلخُل
+نفت	permeability	تَراوایی
+نفت	capillary pressure	فشارِ موئینگی
+نفت	oil saturation	اِشباعِ نفت
+نفت	well logging	چاه‌پیمایی
+نفت	wellhead	سرِ چاه
+نفت	drilling mud	گِلِ حفاری
+نفت	core sample	مغزهٔ سنگ
+نفت	water cut	بُرشِ آب
+نفت	seismic survey	برداشتِ لرزه‌ای
+نفت	formation damage	آسیبِ سازند
+نفت	EOR	ازدیادِ برداشت	نفت|مخزن|چاه
+نفت	PVT	پی وی تی	مخزن|نفت|فشار
+مواد و متالورژی	crystal lattice	شبکهٔ بِلوری
+مواد و متالورژی	grain boundary	مرزِ دانه
+مواد و متالورژی	dislocation	نابه‌جایی
+مواد و متالورژی	annealing	بازپُخت
+مواد و متالورژی	quenching	سردکردنِ سریع
+مواد و متالورژی	tempering	برگشت‌دهی
+مواد و متالورژی	eutectic	یوتِکتیک
+مواد و متالورژی	martensite	مارتِنزیت
+مواد و متالورژی	alloy	آلیاژ
+مواد و متالورژی	fracture toughness	چقرمگیِ شکست
+مواد و متالورژی	creep	خَزِش
+مواد و متالورژی	passivation	غیرفعال‌سازیِ سطح
+مواد و متالورژی	XRD	پراشِ پرتوِ اِکس	بلور|فاز|مواد|متالورژی
+مواد و متالورژی	SEM	میکروسکوپِ الکترونیِ روبشی	ریزساختار|متالورژی|میکروسکوپ|تصویر سطح
+صنایع	operations research	تحقیق در عملیات
+صنایع	linear programming	برنامه‌ریزیِ خطّی
+صنایع	bottleneck	گلوگاه
+صنایع	cycle time	زمانِ چرخه
+صنایع	takt time	زمانِ تَکت
+صنایع	line balancing	متعادل‌سازیِ خط
+صنایع	control chart	نمودارِ کنترل
+صنایع	process capability	توانمندیِ فرایند
+صنایع	work study	کارسنجی
+صنایع	discrete event simulation	شبیه‌سازیِ رویدادگُسسته
+صنایع	OEE	اثربخشیِ کلیِ تجهیزات	تولید|کارخانه|خط تولید
+صنایع	FMEA	تحلیلِ حالاتِ خرابی و آثارِ آن
+هوافضا	airfoil	ایرفویل
+هوافضا	angle of attack	زاویهٔ حمله
+هوافضا	lift coefficient	ضریبِ بَرا
+هوافضا	drag coefficient	ضریبِ پَسا
+هوافضا	boundary layer	لایهٔ مرزی
+هوافضا	compressible flow	جریانِ تراکم‌پذیر
+هوافضا	Mach number	عددِ ماخ
+هوافضا	orbital period	دورهٔ مداری
+هوافضا	geostationary orbit	مدارِ زمین‌ایستا
+هوافضا	delta wing	بالِ دِلتا
+هوافضا	flutter	فلاتِر
+هوافضا	avionics	اَویونیک
+هوافضا	computational fluid dynamics	دینامیکِ سیّالاتِ محاسباتی
+پزشکی	biosignal	سیگنالِ زیستی
+پزشکی	biopotential	پتانسیلِ زیستی
+پزشکی	biomechanics	بیومکانیک
+پزشکی	biocompatibility	زیست‌سازگاری
+پزشکی	prosthesis	پروتِز
+پزشکی	orthosis	اُرتِز
+پزشکی	instrumentation amplifier	تقویت‌کنندهٔ ابزارِ دقیق
+پزشکی	pulse oximeter	پالس اُکسیمِتِر
+پزشکی	pressure transducer	مُبَدِّلِ فشار
+پزشکی	biomaterial	زیست‌ماده
+پزشکی	tissue engineering	مهندسیِ بافت
+پزشکی	electrode impedance	اِمپدانسِ الکترود
+معدن	ore grade	عَیارِ کانسنگ
+معدن	open pit mine	معدنِ روباز
+معدن	underground mine	معدنِ زیرزمینی
+معدن	drill core	مغزهٔ حفاری
+معدن	overburden	باطلهٔ پوششی
+معدن	flotation	شناورسازی
+معدن	beneficiation	کانه‌آرایی
+معدن	tailings	باطلهٔ فرآوری
+معدن	jaw crusher	سنگ‌شکنِ فَکّی
+معدن	ball mill	آسیابِ گلوله‌ای
+معدن	mine ventilation	تهویهٔ معدن
+معدن	mineral recovery	بازیابیِ کانی
+کشاورزی	precision agriculture	کشاورزیِ دقیق
+کشاورزی	variable rate application	کاربرد با نرخِ متغیّر
+کشاورزی	combine harvester	کمباین
+کشاورزی	tractor PTO	محورِ توان‌دهیِ تراکتور
+کشاورزی	soil tillage	خاک‌وَرزی
+کشاورزی	seed drill	بذرکار
+کشاورزی	sprinkler nozzle	نازلِ آبپاش
+کشاورزی	greenhouse automation	خودکارسازیِ گلخانه
+کشاورزی	crop sensor	حسگرِ محصول
+کشاورزی	field capacity	ظرفیتِ زراعی
+کشاورزی	soil moisture probe	پروبِ رطوبتِ خاک
+کشاورزی	postharvest handling	مدیریتِ پس‌ازبرداشت
+محیط زیست	life cycle assessment	ارزیابیِ چرخهٔ عمر
+محیط زیست	carbon footprint	ردپایِ کربن
+محیط زیست	activated sludge	لَجَنِ فعّال
+محیط زیست	effluent	پسابِ خروجی
+محیط زیست	aeration tank	حوضِ هوادهی
+محیط زیست	leachate	شیرابه
+محیط زیست	particulate matter	ذَرّاتِ معلّق
+محیط زیست	biochemical oxygen demand	اکسیژن‌خواهیِ زیست‌شیمیایی
+محیط زیست	COD	اکسیژن‌خواهیِ شیمیایی	پساب|فاضلاب|تصفیه
+محیط زیست	EIA	اَرزیابیِ اَثَراتِ زیست‌مُحیطی	محیط زیست|پایش|آلودگی
+محیط زیست	anaerobic digestion	هضمِ بی‌هوازی
+محیط زیست	emission factor	ضریبِ انتشار
+نساجی	warp yarn	نخِ تار
+نساجی	weft yarn	نخِ پود
+نساجی	plain weave	بافتِ ساده
+نساجی	twill weave	بافتِ کَج‌راه
+نساجی	satin weave	بافتِ ساتَن
+نساجی	yarn count	نمرهٔ نخ
+نساجی	denier	دِنیِر
+نساجی	carding	کاردینگ
+نساجی	combing	شانه‌زنی
+نساجی	ring spinning	ریسندگیِ رینگ
+نساجی	color fastness	ثباتِ رنگ
+نساجی	pilling	پُرزدهی
+دریا و کشتی‌سازی	buoyancy	شناوری
+دریا و کشتی‌سازی	displacement tonnage	تناژِ جابه‌جایی
+دریا و کشتی‌سازی	draft mark	علامتِ آبخور
+دریا و کشتی‌سازی	metacentric height	ارتفاعِ متاسِنتری
+دریا و کشتی‌سازی	trim	تریم	شناور|کشتی|آبخور
+دریا و کشتی‌سازی	bilge	بیلج
+دریا و کشتی‌سازی	bulkhead	دیوارهٔ آب‌بَند
+دریا و کشتی‌سازی	ballast tank	مخزنِ بالاست
+دریا و کشتی‌سازی	propeller pitch	گامِ پروانه
+دریا و کشتی‌سازی	dry dock	حوضِ خشک
+دریا و کشتی‌سازی	mooring line	طنابِ مِهار
+دریا و کشتی‌سازی	stern tube	لولهٔ محورِ پاشنه
+هسته‌ای	radiation dosimetry	دوزیمتریِ پرتو
+هسته‌ای	background radiation	پرتوزاییِ زمینه
+هسته‌ای	half life	نیمه‌عمر
+هسته‌ای	radioactive decay	واپاشیِ پرتوزا
+هسته‌ای	gamma spectrum	طیفِ گاما
+هسته‌ای	scintillation detector	آشکارسازِ سوسوزَن
+هسته‌ای	Geiger counter	شمارشگرِ گایگِر
+هسته‌ای	radiation shielding	حفاظِ پرتویی
+هسته‌ای	absorbed dose	دُزِ جذبی
+هسته‌ای	effective dose	دُزِ مؤثّر
+هسته‌ای	medical isotope	ایزوتوپِ پزشکی
+هسته‌ای	radiation monitoring	پایشِ پرتویی
+پلیمر	polymerization	بَسپارش
+پلیمر	copolymer	کوپُلیمِر
+پلیمر	crosslinking	اتصالِ عرضی
+پلیمر	glass transition	گذارِ شیشه‌ای
+پلیمر	thermoplastic	تِرموپلاستیک
+پلیمر	thermoset	تِرموسِت
+پلیمر	elastomer	اِلاستومِر
+پلیمر	extrusion	اِکستروژن
+پلیمر	injection molding	قالب‌گیریِ تزریقی
+پلیمر	melt flow index	شاخصِ جریانِ مذاب
+پلیمر	rheology	رِئولوژی
+پلیمر	polycarbonate	پُلی‌کربُنات
+پلیمر	PVC	پی وی سی
+مکاترونیک	servo motor	سِرْووموتور
+مکاترونیک	stepper motor	موتورِ پله‌ای
+مکاترونیک	incremental encoder	اِنکودرِ افزایشی
+مکاترونیک	limit switch	لیمیت‌سوییچ
+مکاترونیک	solenoid valve	شیرِ سُلِنوئیدی
+مکاترونیک	pneumatic actuator	عملگرِ پنوماتیک
+مکاترونیک	ball screw	بال‌اِسکرو
+مکاترونیک	PLC	پی اِل سی
+مکاترونیک	HMI	اِچ اِم آی
+مکاترونیک	hall effect sensor	حسگرِ اثرِ هال
+مکاترونیک	linear guide	ریلِ خطّی
+مکاترونیک	quadrature encoder	اِنکودرِ تربیعی
+رباتیک	forward kinematics	سینماتیکِ مستقیم
+رباتیک	inverse kinematics	سینماتیکِ معکوس
+رباتیک	end effector	مُجریِ نهایی
+رباتیک	joint space	فضایِ مَفصل
+رباتیک	trajectory planning	برنامه‌ریزیِ مسیر
+رباتیک	occupancy grid	شبکهٔ اِشغال
+رباتیک	lidar	لیدار
+رباتیک	SLAM	اِسلم	رباتیک|ربات|مکان یابی
+رباتیک	robot operating system	سامانهٔ عاملِ ربات
+رباتیک	ROS	راس	رباتیک|ربات|ناوبری
+رباتیک	gripper	گریپِر
+رباتیک	degree of freedom	درجهٔ آزادی
+رباتیک	odometry	اُدومتری

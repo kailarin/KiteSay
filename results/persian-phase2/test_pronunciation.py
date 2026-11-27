@@ -269,6 +269,21 @@ class PersianPronunciationIntegration(unittest.TestCase):
         self.assertEqual(row["normalized"], "خب!")
         self.assertEqual(row["ipa"], "xob!")
 
+    def test_specialty_readings_reach_the_speech_model(self):
+        examples = [
+            ("در مخابرات، antenna-array ثبت شد.", "ʔɒɾɒjeje ʔɒnten"),
+            ("دایرةالبروج را در درس نجوم خواند.", "dɒjeɾætolboɾuʤ"),
+            ("در گزارش پزشکی، palpation ذکر شد.", "læmse bɒlini"),
+            ("حق شفعه را در قرارداد شرح بده.", "hæɣɣe ʃofʔe"),
+            ("در موسیقی legato را دوباره بخوان.", "leɡɒto"),
+            ("برای نانوایی، ganache را خواند.", "ɡɒnɒʃ"),
+        ]
+        for text, ipa in examples:
+            with self.subTest(text=text):
+                row = phonemize_for_delivery(self.frontend, text, preserve_pauses=True, register="colloquial")
+                self.assertIn(ipa, row["ipa"])
+                self.assertGreater(row["structured_spans"], 0)
+
 
 if __name__ == "__main__":
     unittest.main()
