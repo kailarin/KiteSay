@@ -32,14 +32,16 @@ def phonemize(frontend, text, *, preserve_pauses=False):
             marks = terminal_marks(original["normalized"])
             sentence = retry_text.rstrip(CLOSERS)
             trial_marks = terminal_marks(sentence)
-            if not marks or not trial_marks or trial_marks == ".":
-                raise ValueError("phoneme sequence is unusually long; provide a shorter text segment")
-            row = frontend.batch([sentence[:-len(trial_marks)] + "."], preserve_pauses=preserve_pauses,
-                                 no_repeat_ngram_size=12)[0]
+            if marks and trial_marks and trial_marks != ".":
+                trial = frontend.batch([sentence[:-len(trial_marks)] + "."], preserve_pauses=preserve_pauses,
+                                       no_repeat_ngram_size=12)[0]
+                if len(trial["ipa"]) <= 2 * len(trial["normalized"]):
+                    row = {**trial, "normalized": original["normalized"],
+                           "ipa": trial["ipa"].rstrip(".?!…") + marks.translate(TERMINALS)}
+            if len(row["ipa"]) > 2 * len(row["normalized"]):
+                row = frontend.batch([text], preserve_pauses=preserve_pauses, split_clauses=True)[0]
             if len(row["ipa"]) > 2 * len(row["normalized"]):
                 raise ValueError("phoneme sequence is unusually long; provide a shorter text segment")
-            row = {**row, "normalized": original["normalized"],
-                   "ipa": row["ipa"].rstrip(".?!…") + marks.translate(TERMINALS)}
     if "frontend_error" in row:
         raise ValueError(row["frontend_error"])
     return row
@@ -50,10 +52,18 @@ def phonemize_with_pauses(frontend, text):
     parts = re.split(r"([،؛,;])", row["normalized"])
     marks = {"،": ", ", "؛": "; ", ",": ", ", ";": "; "}
     expected = [marks[mark].strip() for mark in parts[1::2]]
-    if re.findall(r"[,;]", row["ipa"]) == expected:
+    actual = re.findall(r"[,;]", row["ipa"])
+    if actual == expected:
         return row
     segments = [piece.strip() for piece in parts[::2]]
-    if not expected or not all(segments) or row.get("structured_spans"):
+    if not expected or not all(segments):
+        return row
+    if row.get("structured_spans"):
+        if len(actual) < len(expected):
+            separated = frontend.batch([text], preserve_pauses=True, split_clauses=True)[0]
+            if (not separated.get("frontend_error") and len(separated["ipa"]) <= 2 * len(separated["normalized"])
+                    and re.findall(r"[,;]", separated["ipa"]) == expected):
+                return separated
         return row
     try:
         clauses = [phonemize(frontend, piece)["ipa"].strip() for piece in segments]

@@ -13,6 +13,15 @@ from synthesize import phonemize_for_delivery, synthesis_pieces
 
 
 class PronunciationChecks(unittest.TestCase):
+    def test_zhe_survives_joined_phoneme_words(self):
+        self.assertEqual(restore_spelling("مثالِ اکسیژن‌خواهی", "mesale1@oksi;en xahi"), "mesale1@oksiZen xahi")
+        self.assertEqual(restore_spelling("ژاله؛", "Zale;"), "Zale;")
+
+    def test_z_survives_joined_phoneme_words(self):
+        self.assertEqual(restore_spelling("در زمینهٔ بازرسی هواپیما", "d/r z/mineye1ba;r/siye1h/vapeyma"),
+                         "d/r z/mineye1bazr/siye1h/vapeyma")
+        self.assertEqual(restore_spelling("بازرسی؛ آغاز شد", "ba;r/si; @aqaz $od"), "ba;r/si; @aqaz $od")
+
     def test_apply_explicit_vowels_per_occurrence(self):
         self.assertEqual(restore_spelling("او مَرد است و او مُرد.", "@u mord @/st o @u m/rd"),
                          "@u m/rd @/st o @u mord.")
@@ -269,6 +278,22 @@ class PersianPronunciationIntegration(unittest.TestCase):
         row = phonemize_for_delivery(self.frontend, "خب!", preserve_pauses=True, register="colloquial")
         self.assertEqual(row["normalized"], "خب!")
         self.assertEqual(row["ipa"], "xob!")
+
+    def test_repeated_prose_recovers_around_specialty_words_and_numbers(self):
+        for text, snippets in (
+            ("این نام — busbar — در حاشیهٔ یادداشت بازبینی شد.", ("ʔin nɒm —", "ʃine —", "bɒzbini")),
+            ("در زمینهٔ نفت، این نام — PVT — در حاشیهٔ یادداشت بازبینی شد.", ("ʔin nɒm —", "pi vi ti —")),
+            ("این نام — tide table — در حاشیهٔ یادداشت بازبینی شد.", ("ʤædvæle ʤæzɾ o mæd —",)),
+            ("گوینده «expansion joint» را در آخرین بخش، هنگام مرورِ ۷۶ مثال، به کار برد.",
+             ("dæɾze ʔenbesɒt", "hæftɒd o ʃeʃ", "be kɒɾ boɾd")),
+            ("در جلسهٔ مرور پرونده، متخصص دربارهٔ «attributable risk» توضیح داد.",
+             ("motexæsses", "xætæɾe montæsæb", "tozih dɒd")),
+        ):
+            with self.subTest(text=text):
+                row = phonemize_for_delivery(self.frontend, text, preserve_pauses=True, register="colloquial")
+                self.assertLessEqual(len(row["ipa"]), 2 * len(row["normalized"]))
+                for snippet in snippets:
+                    self.assertEqual(row["ipa"].count(snippet), 1, row["ipa"])
 
     def test_specialty_readings_reach_the_speech_model(self):
         examples = [

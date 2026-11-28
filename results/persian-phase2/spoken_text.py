@@ -59,8 +59,14 @@ RATIO_CUE = re.compile(r"نسبت\s*$")
 VERSION_CUE = re.compile(r"نسخهٔ?(?:\s+[A-Za-z][A-Za-z0-9._-]*)?\s*$")
 SPLIT_LATIN = re.compile(r"[A-Za-z]+|[0-9]+|[^A-Za-z0-9]")
 QUOTE_MARKS = str.maketrans({mark: " " for mark in '«»“”"'})
-ATOMIC_KINDS = frozenset({"url", "date", "clock", "phone", "version", "measurement",
+ATOMIC_KINDS = frozenset({"date", "clock", "phone", "version", "measurement",
                           "scientific", "standalone_unit"})
+URL_TRAILING_MARKS = ".,!?;،؛؟)»"
+
+
+def url_spans(tokens):
+    return [(match.start(), match.start() + len(match[0].rstrip(URL_TRAILING_MARKS)))
+            for match in tokens if match.lastgroup == "url"]
 
 
 def digit_words(value):
@@ -117,17 +123,19 @@ def notation_tokens(text, tokens, cardinal):
     def numeric(value):
         return numeric_notation(value, cardinal)
 
-    protected = [match.span() for match in tokens if match.lastgroup in ATOMIC_KINDS]
-    urls = [match.span() for match in tokens if match.lastgroup == "url"]
+    urls = url_spans(tokens)
+    protected = [match.span() for match in tokens if match.lastgroup in ATOMIC_KINDS] + urls
     programming = list(programming_spans(text, urls, numeric, spell_latin))
     occupied = [(start, end) for start, end, _ in programming]
     delimited = [match.span() for match in DELIMITED_MATH.finditer(text)]
-    specialty_candidates = list(specialty_spans(text, protected + occupied + delimited))
+    ratios = tuple(QUANTIFIED_RATIO.finditer(text))
+    ratio_bounds = [match.span() for match in ratios]
+    specialty_candidates = list(specialty_spans(text, protected + occupied + delimited + ratio_bounds))
     specialty_prefixes = {(start, end) for start, end, _ in specialty_candidates}
     finance = list(financial_spans(text, urls + occupied + delimited, numeric, digit_words, specialty_prefixes))
     occupied.extend((start, end) for start, end, _ in finance)
     rates = []
-    for match in QUANTIFIED_RATIO.finditer(text):
+    for match in ratios:
         if not any(a < match.end() and match.start() < b for a, b in urls + occupied + delimited):
             first = f"{numeric(match[1])} {unit_words(match[2], numeric)}"
             second = f"{numeric(match[3])} {unit_words(match[4], numeric)}"
@@ -182,7 +190,7 @@ def verbalize(text, cardinal, ordinal, *, spoken=True, spans=None):
         if kind == "notation":
             pass
         elif kind == "url":
-            body = value.rstrip(".,!?;،؛؟)»")
+            body = value.rstrip(URL_TRAILING_MARKS)
             replacement = spell_latin(body, exact=True) + value[len(body):]
         elif kind == "date":
             year, month, day = (int(field) for field in re.split(r"[/\-]", value))

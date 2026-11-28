@@ -13,7 +13,7 @@ from learned_delivery import apply_accent
 from learned_timing import apply_timing
 from prepare import SR
 from math_reading import DELIMITED_MATH
-from spoken_text import TOKEN
+from spoken_text import TOKEN, url_spans
 from programming_reading import code_expression_spans, code_regions
 from train import features, render
 
@@ -83,7 +83,7 @@ QUOTE_CLOSE = '»”"'
 END_CLOSERS = QUOTE_CLOSE + ")]}"
 QUOTE_PAIRS = dict(zip(QUOTE_OPEN, QUOTE_CLOSE, strict=True))
 SENTENCE_BOUNDARY = re.compile(r'[؟?!！…]+[»”"\)\]}]*|\.+[»”"\)\]}]*(?=\s|$)|\n+')
-PAUSE_FRAMES = {",": 3, ";": 5, ":": 3, "…": 6}
+PAUSE_FRAMES = {",": 3, ";": 5, ":": 3, "—": 3, "…": 6}
 
 
 def infer_style(text):
@@ -107,7 +107,7 @@ def token_scales(phones, profile, intensity, device):
     for i in lexical[-4:]:
         scale[i] = 1 + (profile.phrase_end - 1) * intensity
     for i, phone in enumerate(phones, 1):
-        if phone in ",;:…":
+        if phone in PAUSE_FRAMES:
             scale[i] = 1 + (profile.pause - 1) * intensity
     return scale
 
@@ -192,7 +192,7 @@ def render_expressive(model, voice, row, *, style, speed, intensity, delivery="c
 
 
 def split_sentences(text):
-    protected = [match.span() for match in TOKEN.finditer(text) if match.lastgroup == "url"]
+    protected = url_spans(TOKEN.finditer(text))
     protected.extend((region.start, region.end) for region in code_regions(text))
     protected.extend(code_expression_spans(text))
     protected.extend(match.span() for match in DELIMITED_MATH.finditer(text))

@@ -22,11 +22,13 @@ PHASE1 = OUT.parent / "persian-phase1"
 SR = 24000
 FRAME = 600
 MARKS = frozenset(' ;:,.!?—…“”"()ˈˌː')
-FRONTEND_VERSION = 12
+FRONTEND_VERSION = 16
 EZAFE_CONTEXT = " واژه."
 EZAFE_CONTEXT_IPA = re.compile(r" ?vɒ[ʒ;]e(?:je)?\.?$")
 EZAFE_RETRY_IPA = re.compile(r" ?mætn(?:e)?\.?$")
 LEADING_PAUSE = re.compile(r"^[،؛,;:]+")
+CLAUSE_PAUSES = re.compile(r"([،؛,;—]+)")
+DASH_PAUSES = re.compile(r"(—+)")
 STRUCTURED_CONNECTIVES = {"تا", "یا", "و"}
 ALIASES = {"ʧ": ("tʃ", "t", "ʃ"), "ʤ": ("dʒ", "d", "ʒ"), "ɒ": ("ɑ",),
            "ɣ": ("ɣ", "ʁ"), "ɡ": ("g",), "ɾ": ("r",), "æ": ("a",)}
@@ -119,7 +121,7 @@ class PersianFrontend:
                 or self.predict([chunk], preserve_pauses, generation_options)[0])
 
     @torch.inference_mode()
-    def batch(self, texts, *, preserve_pauses=False, **generation_options):
+    def batch(self, texts, *, preserve_pauses=False, split_clauses=False, **generation_options):
         requests, unprotected = [], []
         for text in texts:
             spans = []
@@ -148,6 +150,15 @@ class PersianFrontend:
                 plan.append((normalized, None))
             elif pending.strip():
                 plan.append((self.clean_written(pending), None))
+            if split_clauses or "—" in normalized:
+                separator = CLAUSE_PAUSES if split_clauses else DASH_PAUSES
+                separated = []
+                for chunk, phones in plan:
+                    if phones is None:
+                        separated.extend((part.strip(), None) for part in separator.split(chunk) if part.strip())
+                    else:
+                        separated.append((chunk, phones))
+                plan = separated
             if any(phones is not None for _, phones in plan):
                 with_pauses = []
                 for chunk, phones in plan:

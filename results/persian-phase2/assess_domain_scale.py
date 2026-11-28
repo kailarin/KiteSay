@@ -1,7 +1,7 @@
 """Repeatable text, phone, waveform and recognition checks for domain inputs."""
 
 import argparse
-from collections import Counter, defaultdict, deque
+from collections import Counter, OrderedDict, defaultdict, deque
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -24,6 +24,7 @@ from prosody import join_utterances, render_expressive, utterance_gaps
 from specialty_lexicon import ARABIC_VARIANTS, VOWELS
 from spoken_text import QUOTE_MARKS, anchor_ipa, verbalize
 from synthesize import colloquial_pronunciation, colloquial_text, phonemize_for_delivery, utterances
+from term_context_cases import term_context_cases
 
 
 def read_rows(path):
@@ -78,6 +79,27 @@ def plans_for(corpus):
     return plans, rejected
 
 
+class EvaluationFrontend(PersianFrontend):
+    """Reuse identical neural predictions when a phrase occurs in many sentences."""
+
+    def __init__(self, assets, device):
+        super().__init__(assets, device)
+        self.predictions = OrderedDict()
+
+    def predict(self, normalized, preserve_pauses, generation_options):
+        settings = (preserve_pauses, tuple(sorted(generation_options.items())))
+        keys = [(text, settings) for text in normalized]
+        pending = list(dict.fromkeys(key for key in keys if key not in self.predictions))
+        decoded = super().predict([text for text, _ in pending], preserve_pauses, generation_options)
+        self.predictions.update(zip(pending, decoded, strict=True))
+        results = [self.predictions[key] for key in keys]
+        for key in keys:
+            self.predictions.move_to_end(key)
+        while len(self.predictions) > 50000:
+            self.predictions.popitem(last=False)
+        return results
+
+
 def front_end(args, corpus, plans, rejected, numbers):
     normalize_persian, cardinal, ordinal = numbers
     work = {piece: colloquial_text(piece) for plan in plans.values() for piece, _, _ in plan}
@@ -85,7 +107,7 @@ def front_end(args, corpus, plans, rejected, numbers):
     results = {}
     started = time.perf_counter()
     if args.stage == "phones":
-        frontend = PersianFrontend(args.assets, args.device)
+        frontend = EvaluationFrontend(args.assets, args.device)
         for start in range(0, len(items), args.batch_size):
             texts = items[start:start + args.batch_size]
             rows = frontend.batch([work[p] for p in texts], preserve_pauses=True)
@@ -159,6 +181,18 @@ def ordered_audio(rows, limit, finance_limit, seed):
                     queue.append(family.popleft())
         cap = finance_limit if domain == FINANCE and finance_limit is not None else limit
         if cap:
+            # Give every annotated term a waveform before filling the remaining quota.
+            covered = set()
+            preferred, remaining = deque(), deque()
+            for row in queue:
+                keys = {(term["specialty"], term["written"], term["spoken"]) for term in row.get("terms", ())}
+                if row["family"] == "finance-golden" or keys - covered:
+                    preferred.append(row)
+                    covered.update(keys)
+                else:
+                    remaining.append(row)
+            preferred.extend(remaining)
+            queue = preferred
             while len(queue) > cap:
                 queue.pop()
         interleaved[domain] = queue
@@ -287,6 +321,8 @@ def main():
     parser.add_argument("--accent-model", type=Path)
     parser.add_argument("--device", choices=("cpu", "cuda"), default="cpu")
     parser.add_argument("--per-domain", type=int, default=1000)
+    parser.add_argument("--term-context-total", type=int,
+                        help="generate this many sentences, each with a term from its domain")
     parser.add_argument("--audio-per-domain", type=int, default=0)
     parser.add_argument("--finance-audio", type=int)
     parser.add_argument("--keep-per-domain", type=int, default=12)
@@ -294,6 +330,7 @@ def main():
     parser.add_argument("--seed", type=int, default=32951)
     args = parser.parse_args()
     if (args.per_domain < 1 or args.batch_size < 1 or args.audio_per_domain < 0 or args.keep_per_domain < 0
+            or args.term_context_total is not None and args.term_context_total < 1
             or args.finance_audio is not None and args.finance_audio < 0):
         parser.error("corpus and batch sizes must be positive and waveform limits cannot be negative")
     torch.set_num_threads(4)
@@ -312,8 +349,11 @@ def main():
 
     corpus_file = args.corpus or args.out / "corpus.jsonl"
     if args.stage == "corpus":
+        rows = (term_context_cases(number_to_words, total=args.term_context_total, seed=args.seed)
+                if args.term_context_total is not None else
+                cases(number_to_words, number_to_ordinal, per_domain=args.per_domain, seed=args.seed))
         with corpus_file.open("w", encoding="utf-8") as stream:
-            for row in cases(number_to_words, number_to_ordinal, per_domain=args.per_domain, seed=args.seed):
+            for row in rows:
                 write_row(stream, row)
         return
     corpus = read_rows(corpus_file)

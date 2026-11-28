@@ -209,7 +209,31 @@ def align_written_words(written, tokens):
     return align(0, 0)[1] or ()
 
 
+def repair_semicolon(text, ge2pe):
+    # The phoneme model also uses semicolon for ژ, including inside joined words.
+    ambiguous = ge2pe.count(";")
+    if not ambiguous or ";" in text or "؛" in text:
+        return ge2pe
+    written_zhe = text.count("ژ")
+    if written_zhe == ambiguous + ge2pe.count("Z") + ge2pe.count("zh"):
+        return ge2pe.replace(";", "Z")
+    if written_zhe or ambiguous != 1:
+        return ge2pe
+    offset = ge2pe.index(";")
+    candidate = ge2pe.replace(";", "z")
+    for word in WORD.finditer(text):
+        groups = tuple(spellings(word[0].replace("‌", "")))
+        slots = [2 * i + 1 for i, group in enumerate(groups) if group[0] in "زذضظ"]
+        if len(groups) < 4 or not slots:
+            continue
+        pattern = stem_pattern(groups)
+        if pattern and any(match.start(slot) == offset for match in pattern.finditer(candidate) for slot in slots):
+            return candidate
+    return ge2pe
+
+
 def restore_spelling(text, ge2pe, *, preserve_pauses=False):
+    ge2pe = repair_semicolon(text, ge2pe)
     written = text.split()
     tokens = ge2pe.split()
     if not written or not tokens:

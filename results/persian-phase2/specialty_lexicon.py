@@ -56,6 +56,28 @@ def text_atoms(text):
             yield key, a, b
 
 
+def context_atoms(text, excluded):
+    """Count each protected span as one word without using its contents as cues."""
+    bounds = []
+    for start, end in sorted(excluded):
+        if bounds and start <= bounds[-1][1]:
+            bounds[-1] = (bounds[-1][0], max(end, bounds[-1][1]))
+        else:
+            bounds.append((start, end))
+    atoms = iter(text_atoms(text))
+    atom = next(atoms, None)
+    for start, end in bounds:
+        while atom is not None and atom[2] <= start:
+            yield atom
+            atom = next(atoms, None)
+        yield "", start, end
+        while atom is not None and atom[1] < end:
+            atom = next(atoms, None)
+    if atom is not None:
+        yield atom
+    yield from atoms
+
+
 @lru_cache(maxsize=1)
 def terms():
     entries = []
@@ -149,7 +171,7 @@ def _choose(alternatives, raw, nearby):
 
 def specialty_spans(text, excluded):
     index = term_index()
-    tokens = list(text_atoms(text))
+    tokens = list(context_atoms(text, excluded))
     keys = tuple(token[0] for token in tokens)
     cursor = 0
     for i, (first, start, _) in enumerate(tokens):
@@ -161,7 +183,7 @@ def specialty_spans(text, excluded):
                 continue
             end = tokens[stop - 1][2]
             raw = text[start:end]
-            if "\n" in raw or any(a < end and start < b for a, b in excluded):
+            if "\n" in raw:
                 continue
             spoken = _choose(alternatives, raw, _context(keys, i, stop))
             if spoken:

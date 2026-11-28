@@ -161,7 +161,7 @@ specialty	written	spoken	cues	ipa
 پردازش زبان طبیعی	tokenization	توکن‌سازی
 پردازش زبان طبیعی	lemmatization	بُن‌واژه‌یابی
 پردازش زبان طبیعی	stemming	ریشه‌یابیِ واژه
-پردازش زبان طبیعی	named entity recognition	بازشناسیِ موجودیت‌های نامدار
+پردازش زبان طبیعی	named entity recognition	بازشناسیِ موجودیت‌های نامدار		bɒzʃenɒsije moʤudijjæthɒje nɒmdɒɾ
 پردازش زبان طبیعی	part of speech tagging	برچسب‌گذاریِ نقشِ دستوری
 پردازش زبان طبیعی	word embedding	تعبیهٔ واژه		tæʔbijeje vɒʒe
 پردازش زبان طبیعی	subword	زیرواژه
@@ -178,9 +178,9 @@ specialty	written	spoken	cues	ipa
 پایگاه داده	primary key	کلیدِ اصلی
 پایگاه داده	normal form	صورتِ نرمال
 پایگاه داده	write ahead log	ثبتِ پیش از نوشتن
-پایگاه داده	isolation level	سطحِ جداسازی
+پایگاه داده	isolation level	سطحِ جداسازی		sæthe ʤodɒsɒzi
 پایگاه داده	materialized view	نمایِ مادّی‌شده
-پایگاه داده	replication lag	تأخیرِ همتاسازی
+پایگاه داده	replication lag	تأخیرِ همتاسازی		tæʔxiɾe hæmtɒsɒzi
 پایگاه داده	database deadlock	بن‌بستِ پایگاهِ داده
 پایگاه داده	CAP	قضیهٔ سی اِی پی	پایگاه داده|سامانه توزیع شده|سازگاری
 تجربه و رابط کاربری	usability testing	آزمونِ کاربردپذیری
