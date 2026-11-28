@@ -1,4 +1,6 @@
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 
 import numpy as np
@@ -8,10 +10,39 @@ from learned_delivery import apply_accent, natural_targets
 from learned_timing import redistribute
 from prepare import SR
 from prosody import PROFILES, change_pitch, delivery_profile, infer_style, join_utterances, minimum_pauses, split_sentences, utterance_gaps
-from synthesize import colloquial_pronunciation, colloquial_text, utterances
+from synthesize import colloquial_pronunciation, colloquial_text, split_long_piece, utterances
 
 
 class ProsodyChecks(unittest.TestCase):
+    def test_document_preserves_structured_spans_at_split_boundaries(self):
+        phrases = ("€1 250.05", r"$x = \sqrt{25}$", "`x != 4`", "https://example.org/a?q=12",
+                   "12 kg·m/s²", "IR12 0000 0000 0000 0000 0012 34")
+        for phrase in phrases:
+            text = f"مقدار {phrase} را در گزارش بخوان و سپس آن را با نسخهٔ دیگری مقایسه کن"
+            with self.subTest(phrase=phrase):
+                parts = list(split_long_piece(text, 37))
+                self.assertEqual(" ".join(parts), text)
+                self.assertEqual(sum(phrase in part for part in parts), 1)
+                self.assertTrue(all(len(part) <= 37 for part in parts))
+
+    def test_document_accepts_more_than_the_short_text_limit(self):
+        sentence = "توضیح این گزارش از بخش قبلی به این قسمت منتقل شده است. "
+        with TemporaryDirectory() as folder:
+            source = Path(folder) / "document.txt"
+            source.write_text(sentence * 90, encoding="utf-8-sig")
+            pieces = utterances(SimpleNamespace(dialogue=None, text_file=source, text=None,
+                                                style="neutral", intensity=.8))
+        self.assertEqual(len(pieces), 90)
+        self.assertEqual([text for text, _, _ in pieces], [sentence.strip()] * 90)
+
+    def test_document_layout_rules_do_not_become_utterances(self):
+        with TemporaryDirectory() as folder:
+            source = Path(folder) / "memo.txt"
+            source.write_text("مبلغ ثبت شد.\n---\n* * *\nآیا گزارش آماده است؟", encoding="utf-8")
+            pieces = utterances(SimpleNamespace(dialogue=None, text_file=source, text=None,
+                                                style="auto", intensity=.8))
+        self.assertEqual([piece for piece, _, _ in pieces], ["مبلغ ثبت شد.", "آیا گزارش آماده است؟"])
+
     def test_route_question_types_and_interjections(self):
         self.assertEqual(infer_style("بسته رسید؟"), "question")
         self.assertEqual(infer_style("آیا می‌دانی چرا بسته نرسید؟"), "question")

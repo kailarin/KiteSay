@@ -29,6 +29,8 @@ from term_context_cases import term_context_cases
 
 def read_rows(path):
     with path.open(encoding="utf-8") as stream:
+        if path.suffix == ".json":
+            return json.load(stream)
         return [json.loads(line) for line in stream]
 
 
@@ -144,6 +146,8 @@ def front_end(args, corpus, plans, rejected, numbers):
             missing = missing_sequence(item["expected"], normalized, normalized_words)
             anchors = [phones for expected in item["expected"] if (phones := anchor_ipa(expected))]
             missing_phones = missing_sequence(anchors, ipa, normalized_phones) if args.stage == "phones" else []
+            reference = item.get("expected_ipa", ())
+            missing_reference = missing_sequence(reference, ipa, normalized_phones) if args.stage == "phones" else []
             for count in (totals, by_domain[item["domain"]], by_family[item["family"]]):
                 count["inputs"] += 1
                 count["rejected"] += bool(error)
@@ -151,8 +155,12 @@ def front_end(args, corpus, plans, rejected, numbers):
                 if args.stage == "phones":
                     count["with_expected_phones"] += bool(anchors)
                     count["phone_matches"] += bool(anchors) and not (error or missing_phones)
+                    if reference:
+                        count["independent_phone_cases"] += 1
+                        count["independent_phone_matches"] += not (error or missing_reference)
             write_row(stream, dict(**item, normalized=normalized, ipa=ipa, error=error, missing=missing,
-                                   missing_phones=missing_phones, segments=[dict(normalized=row["normalized"],
+                                   missing_phones=missing_phones, missing_reference_phones=missing_reference,
+                                   segments=[dict(normalized=row["normalized"],
                                    ipa=row.get("ipa", ""), text=piece, style=style, intensity=intensity)
                                    for row, (piece, style, intensity) in zip(rows, plan, strict=True)]))
     json_report(args.out / f"{args.stage}-summary.json",

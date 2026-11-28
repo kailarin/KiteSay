@@ -1,4 +1,5 @@
 import argparse
+from bisect import bisect_right
 import json
 import re
 import time
@@ -15,6 +16,11 @@ from prepare import PersianFrontend, SR
 from programming_reading import code_line_markup, code_regions
 from pronunciation import CLOSERS, TERMINALS, normalize_verbal_spaces, terminal_marks
 from prosody import PROFILES, delivery_profile, infer_style, join_utterances, render_expressive, split_sentences, utterance_gaps
+from spoken_text import DIGITS, TOKEN, notation_tokens, url_spans
+
+
+UTTERANCE_LIMIT = 350
+DOCUMENT_DIVIDER = re.compile(r"([-*_])(?:[ \t]*\1){2,}")
 
 
 def phonemize(frontend, text, *, preserve_pauses=False):
@@ -138,11 +144,55 @@ def synthesis_pieces(text, *, split_prose):
     yield from prose(text[start:])
 
 
+def split_long_piece(text, limit=UTTERANCE_LIMIT):
+    """Split prose without cutting a number, term, URL, formula or code span."""
+    if len(text) <= limit:
+        yield text
+        return
+    digits = text.translate(DIGITS)
+    tokens = tuple(TOKEN.finditer(digits))
+    protected = [match.span() for match in tokens if match.lastgroup != "url"]
+    protected.extend(url_spans(tokens))
+    protected.extend((start, end) for start, end, _, _ in notation_tokens(digits, tokens, str))
+    protected.extend((region.start, region.end) for region in code_regions(digits))
+    protected.extend(match.span() for match in DELIMITED_MATH.finditer(digits))
+    bounds = sorted(protected)
+    cuts = []
+    right = 0
+    spans = iter(bounds)
+    active = next(spans, None)
+    for match in re.finditer(r"\s+", text):
+        cut = match.start()
+        while active is not None and active[0] < cut:
+            right = max(right, active[1])
+            active = next(spans, None)
+        if cut and cut >= right:
+            cuts.append((cut, match.end(), text[cut - 1] in "،؛,;:—"))
+
+    positions = [cut[0] for cut in cuts]
+    start = 0
+    while len(text) - start > limit:
+        first = bisect_right(positions, start)
+        last = bisect_right(positions, start + limit, lo=first)
+        candidates = cuts[first:last]
+        if not candidates:
+            raise ValueError("a document segment is too long to split without cutting protected text")
+        preferred = [cut for cut in candidates if cut[2] and cut[0] - start >= limit // 2]
+        left, end, _ = (preferred or candidates)[-1]
+        yield text[start:left]
+        start = end
+    if start < len(text):
+        yield text[start:]
+
+
 def utterances(args):
+    document = getattr(args, "text_file", None)
     if args.dialogue:
         turns = json.loads(args.dialogue.read_text(encoding="utf-8"))
         if not isinstance(turns, list) or not 1 <= len(turns) <= 32:
             raise ValueError("dialogue must be a list of 1 to 32 turns")
+    elif document is not None:
+        turns = [{"text": document.read_text(encoding="utf-8-sig")}]
     else:
         turns = [{"text": args.text}]
     planned = []
@@ -158,13 +208,36 @@ def utterances(args):
             delivery_profile(style)
         if isinstance(intensity, bool) or not isinstance(intensity, (int, float)) or not 0 <= intensity <= 1.5:
             raise ValueError("intensity must be between zero and 1.5")
-        for piece in synthesis_pieces(text, split_prose=style != "neutral" or args.dialogue):
-            if len(piece) > 350:
-                raise ValueError("each utterance must contain at most 350 characters")
-            planned.append((piece, infer_style(piece) if style == "auto" else style, intensity))
-    if not planned or len(planned) > 32 or sum(len(piece) for piece, _, _ in planned) > 4200:
+        for piece in synthesis_pieces(text, split_prose=style != "neutral" or args.dialogue or document):
+            if document is not None and DOCUMENT_DIVIDER.fullmatch(piece):
+                continue
+            if document is None and len(piece) > UTTERANCE_LIMIT:
+                raise ValueError(f"each utterance must contain at most {UTTERANCE_LIMIT} characters")
+            for chunk in split_long_piece(piece) if document is not None else (piece,):
+                planned.append((chunk, infer_style(chunk) if style == "auto" else style, intensity))
+    if not planned:
+        raise ValueError("no readable utterances were found")
+    if document is None and (len(planned) > 32 or sum(len(piece) for piece, _, _ in planned) > 4200):
         raise ValueError("provide at most 32 utterances and 4,200 characters")
     return planned
+
+
+def phonemize_plan(frontend, planned, *, preserve_pauses, register, split_document=False):
+    for text, style, intensity in planned:
+        try:
+            row = phonemize_for_delivery(frontend, text, preserve_pauses=preserve_pauses, register=register)
+        except ValueError as error:
+            if not split_document or not str(error).startswith("phoneme sequence"):
+                raise
+            try:
+                pieces = list(split_long_piece(text, max(1, len(text) // 2)))
+            except ValueError:
+                raise error from None
+            retry = [(piece, style, intensity) for piece in pieces]
+            yield from phonemize_plan(frontend, retry, preserve_pauses=preserve_pauses,
+                                      register=register, split_document=True)
+        else:
+            yield (text, style, intensity), row
 
 
 def main():
@@ -177,6 +250,7 @@ def main():
     parser.add_argument("--preserve-pauses", action="store_true", help="preserve commas and semicolons between clauses")
     text_source = parser.add_mutually_exclusive_group(required=True)
     text_source.add_argument("--text")
+    text_source.add_argument("--text-file", type=Path, help="UTF-8 prose or code document, split at safe boundaries")
     text_source.add_argument("--dialogue", type=Path, help="JSON turns containing text and optional style and intensity")
     parser.add_argument("--style", default="neutral", help="auto, " + ", ".join(PROFILES) + ", or two styles joined by +")
     parser.add_argument("--delivery", choices=("classic", "dialogue"), default="classic")
@@ -191,6 +265,8 @@ def main():
     parser.add_argument("--speed", type=float, default=1.0,
                         help="speech rate from 0.5 to 2.0; 1.0 uses the model's default timing")
     args = parser.parse_args()
+    if args.text_file is not None and args.text_file.resolve() == args.out.resolve():
+        parser.error("the document and WAV output must use different paths")
     try:
         planned = utterances(args)
     except (ValueError, OSError) as error:
@@ -220,18 +296,19 @@ def main():
     for repeat in range(repeats):
         start = time.perf_counter()
         try:
-            rows = [phonemize_for_delivery(frontend, text, preserve_pauses=args.preserve_pauses, register=args.register)
-                    for text, _, _ in planned]
+            delivered = list(phonemize_plan(frontend, planned, preserve_pauses=args.preserve_pauses,
+                                            register=args.register, split_document=args.text_file is not None))
         except ValueError as error:
             parser.error(str(error))
         phonemized = time.perf_counter()
+        actual, rows = zip(*delivered, strict=True)
         rendered = [render_expressive(model, voice, {**row, "id": f"input-{i}"}, style=style,
                                       speed=args.speed, intensity=intensity, delivery=args.delivery,
                                       accent=accent, accent_strength=args.accent_strength,
                                       timing=timing, timing_strength=args.timing_strength)
-                    for i, (row, (_, style, intensity)) in enumerate(zip(rows, planned))]
-        audio = join_utterances([(item[0], turn[1]) for item, turn in zip(rendered, planned)], delivery=args.delivery,
-                                gaps=utterance_gaps([turn[0] for turn in planned]))
+                    for i, (row, (_, style, intensity)) in enumerate(zip(rows, actual, strict=True))]
+        audio = join_utterances([(item[0], turn[1]) for item, turn in zip(rendered, actual, strict=True)],
+                                delivery=args.delivery, gaps=utterance_gaps([turn[0] for turn in actual]))
         if repeat or repeats == 1:
             timings.append(dict(phonemization_s=phonemized-start,
                                 acoustic_s=sum(stats["load_free_s"] for _, stats in rendered),
@@ -240,7 +317,7 @@ def main():
     write_wav(args.out, audio * gain, SR)
     print(json.dumps(dict(normalized=" ".join(row["normalized"] for row in rows),
                           ipa=" ".join(row["ipa"] for row in rows), speed=args.speed,
-                          styles=[turn[1] for turn in planned], delivery=args.delivery, register=args.register,
+                          styles=[turn[1] for turn in actual], delivery=args.delivery, register=args.register,
                           audio_seconds=len(audio)/SR,
                           peak=max(stats["peak"] for _, stats in rendered),
                           clipped_samples=sum(stats["clipped_samples"] for _, stats in rendered), output_gain=gain,

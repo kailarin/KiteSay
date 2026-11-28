@@ -19,6 +19,8 @@ TERMINALS = str.maketrans({"؟": "?", "！": "!"})
 CLOSERS = '»”"\')]}'
 TERMINAL_MARKS = re.compile(r"[.؟?!！…]+$")
 PHONE_MARKS = re.compile(r"[.,;:!،؛؟…]+$")
+CONSONANT_DIGRAPHS = frozenset({"sh", "zh", "kh", "gh", "ch"})
+DIGRAPH_BOUNDARY = "\u200c"
 NOUN_MODIFIERS = {
     "جوان", "پیر", "سالخورده", "میانسال", "بزرگ", "بزرگواری", "دانا", "دانایی",
     "مهربان", "مهربانی", "غریبه", "خوب", "خوبی", "مسن",
@@ -71,7 +73,23 @@ def apply_written_vowels(word, phones, joins):
     """Edit vowel slots only if the generated stem fits the written letters."""
     groups = tuple(spellings(word.replace("‌", "")))
     pattern = stem_pattern(groups)
-    match = re.fullmatch(pattern.pattern + r"(ye1?|1)?", phones) if pattern else None
+    if pattern is None:
+        return phones
+    inflected = re.compile(pattern.pattern + r"(ye1?|1)?")
+    match = inflected.fullmatch(phones)
+    if not match and "ْ" in word:
+        # A written sukun supplies the boundary of an adjacent consonant pair.
+        clusters = [2 * i + 1 for i, group in enumerate(groups[:-1]) if "ْ" in group]
+        candidates = {}
+        for offset, phone in enumerate(phones):
+            if phone not in "bptdszjhqxgkfvmnlr$SZcC@":
+                continue
+            shorter = phones[:offset] + phones[offset + 1:]
+            candidate = inflected.fullmatch(shorter)
+            if candidate and any(candidate.end(slot) == candidate.start(slot + 2) == offset for slot in clusters):
+                candidates[shorter] = candidate
+        if len(candidates) == 1:
+            match = next(iter(candidates.values()))
     if not match:
         return phones
 
@@ -232,6 +250,56 @@ def repair_semicolon(text, ge2pe):
     return ge2pe
 
 
+@lru_cache(maxsize=4096)
+def digraph_stem(word):
+    groups = tuple(spellings(word.replace(DIGRAPH_BOUNDARY, "")))
+    slots = []
+    for i, (left, right) in enumerate(zip(groups, groups[1:])):
+        # These spellings can encode a single consonant or two adjacent ones.
+        if right[0] not in "حه":
+            continue
+        first = LETTERS.get(left[0])
+        if first and first + "h" in CONSONANT_DIGRAPHS:
+            slots.append(2 * i + 1)
+    return (stem_pattern(groups), slots) if slots else (None, ())
+
+
+def separate_written_consonants(written, ge2pe):
+    if not any(pair in ge2pe for pair in CONSONANT_DIGRAPHS):
+        return ge2pe
+    words = [match[0] for match in WORD.finditer(written)]
+    tokens = ge2pe.split()
+    offsets = set()
+
+    def collect(match, slots, start=0):
+        for left in slots:
+            right = left + 2
+            if (match.end(left) == match.start(right)
+                    and match[left] + match[right] in CONSONANT_DIGRAPHS):
+                offsets.add(start + match.end(left))
+
+    if len(words) == len(tokens):
+        start = 0
+        for word, token in zip(words, tokens, strict=True):
+            pattern, slots = digraph_stem(word)
+            match = pattern.fullmatch(PHONE_MARKS.sub("", token).removesuffix("1")) if pattern else None
+            if match:
+                collect(match, slots, start)
+            start += len(token) + 1
+    else:
+        # A complete written stem can still match inside a merged phone token.
+        for word in set(words):
+            if len(plain(word)) < 4:
+                continue
+            pattern, slots = digraph_stem(word)
+            if pattern:
+                for match in pattern.finditer(ge2pe):
+                    collect(match, slots)
+    for offset in sorted(offsets, reverse=True):
+        ge2pe = ge2pe[:offset] + DIGRAPH_BOUNDARY + ge2pe[offset:]
+    return ge2pe
+
+
 def restore_spelling(text, ge2pe, *, preserve_pauses=False):
     ge2pe = repair_semicolon(text, ge2pe)
     written = text.split()
@@ -287,4 +355,4 @@ def restore_spelling(text, ge2pe, *, preserve_pauses=False):
         marks = terminal.translate(TERMINALS)
         # A literal '?' in GE2PE is a glottal stop, so use its Persian counterpart.
         tokens[-1] = tokens[-1].rstrip(".؟!…") + marks.replace("?", "؟")
-    return " ".join(tokens)
+    return separate_written_consonants(text, " ".join(tokens))

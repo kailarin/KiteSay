@@ -18,6 +18,8 @@ ARABIC_VARIANTS = str.maketrans({"ي": "ی", "ى": "ی", "ك": "ک", "ۀ": "ه",
                                 "–": "-", "‑": "-", "−": "-"})
 CLAUSE_END = frozenset(".!؟?؛;")
 CONTEXT_RADIUS = 14
+BARE_ALIAS_FOLLOWERS = frozenset("را رو و یا که به در با برای از تا بود است شد هست آمده آمد رسید رفت می‌رسد"
+                                 .split())
 
 
 @dataclass(frozen=True)
@@ -28,6 +30,7 @@ class Term:
     spoken: str
     cues: tuple[str, ...]
     ipa: str = ""
+    alias: bool = False
 
     @property
     def acronym(self):
@@ -104,10 +107,11 @@ def term_index():
     for term in terms():
         key = phrase_key(term.written)
         phrases[key].append(term)
-        if LATIN.match(term.written) and VOWELS.search(term.spoken):
+        if LATIN.match(term.written) and (term.ipa or VOWELS.search(term.spoken)):
             alias = phrase_key(term.spoken)
-            if len(alias) > 1 and alias != key:
-                aliases[alias].append(replace(term, written=VOWELS.sub("", term.spoken), cues=()))
+            bare = len(alias) == 1 and term.ipa and not term.cues and len(alias[0]) >= 4
+            if (len(alias) > 1 or bare) and alias != key:
+                aliases[alias].append(replace(term, written=VOWELS.sub("", term.spoken), cues=(), alias=True))
     for alias, readings in aliases.items():
         phrases.setdefault(alias, readings)
     by_first = defaultdict(list)
@@ -141,13 +145,29 @@ def _context(keys, start, end):
     return tuple(reversed(left)), tuple(right)
 
 
+def compatible_vowels(raw, spoken):
+    def letters(text):
+        return re.findall(r"[^\s\u200c\u064b-\u0652\u0670][\u064b-\u0652\u0670]*",
+                          unicodedata.normalize("NFC", text).translate(ARABIC_VARIANTS))
+
+    source, reference = letters(raw), letters(spoken)
+    return len(source) == len(reference) and all(
+        a[0] == b[0] and set(a[1:]) <= set(b[1:]) for a, b in zip(source, reference, strict=True)
+    )
+
+
 def _choose(alternatives, raw, nearby):
     scored = []
     for term in alternatives:
         if term.acronym and "".join(raw.translate(ARABIC_VARIANTS).split()) != "".join(term.written.split()):
             continue
-        if not term.written.isascii() and VOWELS.search(raw):
+        if (not term.written.isascii() and VOWELS.search(raw)
+                and not (term.ipa and term.alias and compatible_vowels(raw, term.spoken))):
             continue
+        if term.alias and len(phrase_key(term.written)) == 1 and nearby[1]:
+            following = nearby[1][0]
+            if following.isalnum() and following not in BARE_ALIAS_FOLLOWERS:
+                continue
         if term.cues:
             evidence = []
             for cue in cue_keys(term.cues):

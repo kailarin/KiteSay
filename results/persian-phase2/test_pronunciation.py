@@ -2,17 +2,32 @@ import json
 import os
 from pathlib import Path
 import re
+from types import SimpleNamespace
 import unittest
 
 from prepare import PersianFrontend
+from assess_domain_scale import missing_sequence, normalized_phones, normalized_words
 from assess_pronunciation import assess_case
 from domain_benchmark_cases import fixed_finance_cases
 from pronunciation import align_written_words, pronunciation_prompt, restore_spelling
 from spoken_text import anchor_ipa
-from synthesize import phonemize_for_delivery, synthesis_pieces
+from synthesize import phonemize_for_delivery, synthesis_pieces, utterances
 
 
 class PronunciationChecks(unittest.TestCase):
+    def test_adjacent_consonants_do_not_become_a_digraph(self):
+        examples = (
+            ("تسهیلاتشان رسید.", "t/shilate$an resid.", "t/s‌hilate$an resid."),
+            ("تَسْهیلات رسید.", "t/sfhilat resid.", "t/s‌hilat resid."),
+            ("بهرهٔ تسهیلات ثبت شد.", "b/hreye1t/shilat s/bt $od.", "b/hreye1t/s‌hilat s/bt $od."),
+            ("آبگیر و گلخانه", "@abgir o golxane", "@abgir o golxane"),
+            ("او شاید رفت.", "@u shay/d r/ft.", "@u shay/d r/ft."),
+            ("رو به پیش‌خوان رفت.", "ru be pi$ khan r/ft.", "ru be pi$ khan r/ft."),
+        )
+        for text, decoded, expected in examples:
+            with self.subTest(text=text):
+                self.assertEqual(restore_spelling(text, decoded), expected)
+
     def test_zhe_survives_joined_phoneme_words(self):
         self.assertEqual(restore_spelling("مثالِ اکسیژن‌خواهی", "mesale1@oksi;en xahi"), "mesale1@oksiZen xahi")
         self.assertEqual(restore_spelling("ژاله؛", "Zale;"), "Zale;")
@@ -115,6 +130,18 @@ class PersianPronunciationIntegration(unittest.TestCase):
             with self.subTest(text=case["text"]):
                 row = phonemize_for_delivery(self.frontend, case["text"], preserve_pauses=True, register="colloquial")
                 self.assertRegex(row["ipa"], re.compile(case["expect"]))
+
+    def test_release_sentences_on_synthesis_path(self):
+        path = Path(__file__).resolve().parents[2] / "bench" / "persian_release.json"
+        for case in json.loads(path.read_text(encoding="utf-8")):
+            with self.subTest(case=case["id"]):
+                plan = utterances(SimpleNamespace(dialogue=None, text=case["text"], style="auto", intensity=.8))
+                rows = [phonemize_for_delivery(self.frontend, piece, preserve_pauses=True, register="colloquial")
+                        for piece, _, _ in plan]
+                written = " ".join(row["normalized"] for row in rows)
+                ipa = " ".join(row["ipa"] for row in rows)
+                self.assertFalse(missing_sequence(case["expected"], written, normalized_words), written)
+                self.assertFalse(missing_sequence(case.get("expected_ipa", ()), ipa, normalized_phones), ipa)
 
     def test_unvowelled_and_verbatim_text_on_synthesis_path(self):
         for text, pattern in [

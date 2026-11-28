@@ -55,6 +55,16 @@ class SpecialtyLexiconTests(unittest.TestCase):
                 self.assertIn(spoken, [value for _, _, value in specialty_spans(text, [])])
         self.assertEqual(list(specialty_spans("اصلِ اَجرت‌المثل را خواندم.", [])), [])
 
+    def test_reviewed_persian_aliases_keep_prose_context(self):
+        def reviewed(text):
+            return [spoken for _, _, spoken in specialty_spans(text, [])]
+
+        self.assertIn("هایکو", reviewed("سارا اول هایکو را خواند."))
+        self.assertNotIn("هایکو", reviewed("هایکو ژاپنی است."))
+        self.assertNotIn("رو", reviewed("این رو بخوان."))
+        self.assertIn("دوره‌بَندیِ تَمرین", reviewed("دوره‌بندیِ تمرین بود."))
+        self.assertNotIn("دوره‌بَندیِ تَمرین", reviewed("دوره‌بندیِ تِمرین بود."))
+
     def test_protected_structured_content(self):
         text = 'در بخش قلب `CAD` و «$x^2$» و https://example.org/haiku را دیدند.'
         spoken = verbalize(text, str, str)

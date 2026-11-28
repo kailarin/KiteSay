@@ -56,4 +56,37 @@ python results/persian-phase2/assess_domain_scale.py written \
 
 مرحلهٔ آوایی با همان مجموعه اجرا می‌شود. در نمونه‌گیری صوتی، جمله‌های حاوی مدخل‌هایی که هنوز نمونهٔ صوتی ندارند در اولویت قرار می‌گیرند تا سقف هر حوزه پوشش اصطلاحات را محدود نکند. شمار نتیجه‌های آواییِ قابل تطبیق، شمار نمونه‌های رندرشده و نتیجهٔ بازشناسی گفتار در گزارش‌های جداگانه می‌آیند.
 
+## آزمون نثر تخصصی و محاوره‌ای
+
+مجموعهٔ `bench/persian_release.json` نمونه‌های دست‌نویس و هدف‌های آواییِ ثبت‌شده در خود پرونده را دارد. بخش `reviewed-development` برای بازتولید خطا و بخش `reviewed-holdout` برای سنجش صورت‌های تازه است. سنجهٔ `independent_phone_matches` هدف‌های آواییِ ثبت‌شده را با خروجی مقایسه می‌کند. سنجهٔ `phone_matches` از خوانش‌های موجود در واژه‌نامهٔ برنامه استفاده می‌کند.
+
+</div>
+
+```bash
+python results/persian-phase2/assess_domain_scale.py phones \
+  --assets "$tts_asset_dir" --out "$tts_evaluation_dir" --device cuda \
+  --corpus bench/persian_release.json
+```
+
+<div dir="rtl" lang="fa">
+
+## خواندن سند
+
+گزینهٔ `--text-file` یک فایل متنی با کدگذاری یو‌تی‌اف‌۸ می‌خواند. جمله‌های بلند در فاصلهٔ میان واژه‌ها و بیرون از محدودهٔ فرمول، کد، شناسه یا مبلغ شکسته می‌شوند. قطعه‌ای که پس از تبدیل به آوا هنوز بلند باشد، در صورت وجود مرز امن دوباره تقسیم می‌شود. جداکننده‌های مستقلِ صفحه‌آرایی مانند `---` مرز متن به شمار می‌آیند. فایل صوتی پس از تکمیل خوانش نوشته می‌شود.
+
+</div>
+
+```bash
+python results/persian-phase2/synthesize.py \
+  --assets "$tts_asset_dir" --checkpoint "$tts_checkpoint" \
+  --source reference --voice-mix 1 1 --speed .73 \
+  --delivery dialogue --style auto --register colloquial --intensity .8 \
+  --accent-model "$tts_accent_model" --accent-strength .6 --preserve-pauses \
+  --text-file "$tts_document" --out "$tts_output" --device cuda
+```
+
+<div dir="rtl" lang="fa">
+
+اگر یک شناسه یا فرمول بسیار بلند مرز امنی برای تقسیم نداشته باشد، برنامه خطای ورودی می‌دهد. قطعهٔ مشکل‌دار را می‌توان در متن به چند جزء معنادار تقسیم کرد.
+
 </div>
