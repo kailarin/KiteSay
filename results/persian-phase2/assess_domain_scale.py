@@ -19,7 +19,7 @@ from domain_benchmark_cases import FINANCE, cases
 from learned_delivery import load_accent
 from persian_runtime import apply_weights, load_start, mix_voice
 from prepare import PersianFrontend, SR
-from pronunciation import normalize_terminal_marks, normalize_verbal_spaces
+from pronunciation import normalize_terminal_marks, normalize_verbal_spaces, unexpected_repetition
 from prosody import join_utterances, render_expressive, utterance_gaps
 from specialty_lexicon import ARABIC_VARIANTS, VOWELS
 from spoken_text import QUOTE_MARKS, anchor_ipa, verbalize
@@ -148,11 +148,13 @@ def front_end(args, corpus, plans, rejected, numbers):
             missing_phones = missing_sequence(anchors, ipa, normalized_phones) if args.stage == "phones" else []
             reference = item.get("expected_ipa", ())
             missing_reference = missing_sequence(reference, ipa, normalized_phones) if args.stage == "phones" else []
+            repeats = args.stage == "phones" and unexpected_repetition(normalized, ipa)
             for count in (totals, by_domain[item["domain"]], by_family[item["family"]]):
                 count["inputs"] += 1
                 count["rejected"] += bool(error)
                 count["text_matches"] += not (error or missing)
                 if args.stage == "phones":
+                    count["unexpected_repetitions"] += repeats
                     count["with_expected_phones"] += bool(anchors)
                     count["phone_matches"] += bool(anchors) and not (error or missing_phones)
                     if reference:
@@ -160,6 +162,7 @@ def front_end(args, corpus, plans, rejected, numbers):
                         count["independent_phone_matches"] += not (error or missing_reference)
             write_row(stream, dict(**item, normalized=normalized, ipa=ipa, error=error, missing=missing,
                                    missing_phones=missing_phones, missing_reference_phones=missing_reference,
+                                   unexpected_repetition=repeats,
                                    segments=[dict(normalized=row["normalized"],
                                    ipa=row.get("ipa", ""), text=piece, style=style, intensity=intensity)
                                    for row, (piece, style, intensity) in zip(rows, plan, strict=True)]))

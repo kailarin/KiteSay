@@ -19,7 +19,7 @@ CURRENCIES = {
 }
 SIGN = r"[+−–-]"
 SPACE = r"[ \t\u00a0\u202f]"
-INTEGER = r"(?:[0-9]{1,3}(?:[,٬\u00a0\u202f][0-9]{3})+|[0-9]+)"
+INTEGER = r"(?:[0-9]{1,3}(?:[,٬ '\u2019\u00a0\u202f][0-9]{3})+|[0-9]+)"
 NUMBER = (rf"(?:[0-9]{{1,3}}(?:\.[0-9]{{3}})+,[0-9]+"
           rf"|{INTEGER}(?:[.٫][0-9]+|,[0-9]{{1,2}})?|[.٫][0-9]+)(?:[eE][+−-]?[0-9]+)?")
 LEFT = r"(?<![\w.٫٬$])"
@@ -28,6 +28,7 @@ CURRENCY_UNIT = "|".join(map(re.escape, sorted(CURRENCIES, key=len, reverse=True
 RATE_NAMES = {"%": "درصد", "٪": "درصد", "‰": "در هزار", "‱": "در ده هزار",
               "bp": "واحد پایه", "bps": "واحد پایه", "pp": "واحد درصد"}
 RATE_UNIT = r"[%٪‰‱]|bp[s]?|pp"
+CONTEXTUAL_RATES = frozenset({"bp", "bps", "pp"})
 SCALES = {"k": "هزار", "K": "هزار", "M": "میلیون", "B": "میلیارد", "T": "تریلیون"}
 SCALE = r"[kKMBT]"
 PREFIXED = rf"(?:{SIGN}?{SPACE}*(?:{CURRENCY_UNIT}){SPACE}*)?{SIGN}?{NUMBER}{SCALE}?"
@@ -46,16 +47,24 @@ FX_PAIR = re.compile(rf"(?<![\w/])({FX_CODES}){SPACE}*/{SPACE}*({FX_CODES})(?![\
 RATE_CONTEXT = re.compile(r"نرخ|بهره|بازده|اوراق|کارمزد|حاشیه.{0,3}سود|بانک.{0,3}مرکزی|واحد.{0,3}پایه")
 NONFINANCIAL_RATE = re.compile(r"پهنای.{0,3}باند|سرعت(?:[ِٔ ]+)?(?:شبکه|انتقال|اینترنت)|اتصال|گذرگاه")
 AMOUNT_CONTEXT = re.compile(r"مبلغ|پرداخت|قیمت|هزینه|ارز|ارزش|بودجه|بانک|فاکتور|صورت.{0,3}حساب|مالی")
+YUAN_CONTEXT = re.compile(r"چین|یوان")
 CLAUSE = re.compile(r"[.!?؟؛;\n]+")
 SYMBOL_CURRENCIES = {"$": {"USD", "CAD", "AUD"}, "£": {"GBP"}, "€": {"EUR"},
                      "﷼": {"IRR", "SAR", "QAR"}, "¥": {"JPY", "CNY"}}
-PAYMENT_LABEL = re.compile(
-    rf"(?:شماره[ٔ‌ی]?{SPACE}+(?:کارت|حساب|شبا)|(?:شناسه[ٔ‌ی]?|کد){SPACE}+(?:واریز|پرداخت|قبض|تراکنش)"
-    rf"|شبا){SPACE}*[:：]?{SPACE}*(?P<identifier>(?:IR{SPACE}*)?(?:\*+{SPACE}*)?[0-9]+"
-    rf"(?:(?:{SPACE}+|{SPACE}*[-–]{SPACE}*)[0-9]+)*)(?!\w)"
+IDENTIFIER_LABEL = re.compile(
+    rf"(?<![\w\u200c])(?:(?:شماره|شناسه|کد|رمز)(?:[ِٔی]|‌ی)?"
+    rf"(?:{SPACE}+(?:کارت|حساب|شبا|واریز|پرداخت|قبض|تراکنش|ورود|تأیید|تایید|"
+    rf"یک[‌ ]بار[‌ ]?مصرف|تماس|تلفن|ملی|پیگیری|رهگیری|پرونده|نمونه|آزمایشی|سریال|سفارش|عضویت|فاکتور|سند)"
+    rf"(?:[ِٔ]|‌ی)?){{0,3}}|شبا)"
+    rf"{SPACE}*[:：]?{SPACE}*(?P<identifier>(?:IR{SPACE}*)?(?:\*+{SPACE}*)?[0-9]+"
+    rf"(?:(?:{SPACE}+|{SPACE}*[-‐‑–−]{SPACE}*)[0-9]+)*)(?![\w/]|[-‐‑–−.,٫٬][0-9])"
 )
 IR_IBAN = re.compile(rf"(?<![\w/])IR{SPACE}*(?:[0-9]{{24}}|[0-9]{{2}}(?:{SPACE}+[0-9]{{2,4}}){{6}})(?![\w/])")
-ISO_DATE = re.compile(r"(?<!\w)[0-9]{4}-[0-9]{1,2}-[0-9]{1,2}(?!\w)")
+DATE_NOTATION = (
+    r"(?<!\w)(?:[0-9]{2,4}(?P<date_sep>[/\-])[0-9]{1,2}(?P=date_sep)[0-9]{1,2}"
+    r"|[0-9]{1,2}(?P<trailing_date_sep>[/\-])[0-9]{1,2}(?P=trailing_date_sep)[0-9]{4})(?![\w/\-])"
+)
+DATE_SPAN = re.compile(DATE_NOTATION)
 STANDARD_RATE = re.compile(r"(?:[0-9]{1,3}(?:[,٬][0-9]{3})+|[0-9]+)(?:[.٫][0-9]+)?")
 
 
@@ -64,7 +73,7 @@ def _spaced_number(raw):
     if re.search("[eE]", raw):
         raw, exponent = re.split("[eE]", raw)
         exponent = "e" + exponent
-    value = raw.translate(str.maketrans({"٬": ",", "٫": ".", "\u00a0": "", "\u202f": "", "–": "−"}))
+    value = raw.translate(str.maketrans("٬٫–", ",.−", " '\u2019\u00a0\u202f"))
     if re.fullmatch(r"[0-9]{1,3}(?:\.[0-9]{3})+,[0-9]+", value):
         value = value.replace(".", "").replace(",", ".")
     elif re.fullmatch(r"[0-9]+,[0-9]{1,2}", value):
@@ -92,7 +101,7 @@ def _quantity(match, context, numeric, *, signed=True, rate_only=False):
     prefix = None if rate_only else match["prefix"]
     marks = [m.strip() for m in (prefix, match["suffix"]) if m]
     mark = marks[-1] if marks else ""
-    if mark in {"bp", "bps", "pp"} and not _rate_context(context):
+    if mark in CONTEXTUAL_RATES and not _rate_context(context):
         return None
     if match["scale"] and mark not in CURRENCIES:
         return None
@@ -103,7 +112,7 @@ def _quantity(match, context, numeric, *, signed=True, rate_only=False):
     if match["scale"]:
         amount += " " + SCALES[match["scale"]]
     label = CURRENCIES.get(mark) or RATE_NAMES.get(mark) or ""
-    if mark == "¥" and re.search(r"چین|یوان", " ".join(context)):
+    if mark == "¥" and YUAN_CONTEXT.search(" ".join(context)):
         label = "یوان"
     if len(marks) == 2:
         preceding = marks[0]
@@ -112,13 +121,28 @@ def _quantity(match, context, numeric, *, signed=True, rate_only=False):
     return amount, label
 
 
-def financial_spans(text, excluded, numeric, digit_words, specialty_prefixes=()):
+def financial_spans(text, excluded, numeric, digit_words, specialty_prefixes=(), *, context_bounds=None):
     occupied = list(excluded)
 
     def available(start, end):
         return not any(a < end and start < b for a, b in occupied)
 
-    for match in PAYMENT_LABEL.finditer(text):
+    def protect_quantity_context(span, context, parts):
+        if context_bounds is None:
+            return
+        start, end = span
+        left, right = context
+        patterns = []
+        if any(part["suffix"] in CONTEXTUAL_RATES for part in parts):
+            patterns.extend((RATE_CONTEXT, NONFINANCIAL_RATE))
+        if any("¥" in part[0] for part in parts):
+            patterns.append(YUAN_CONTEXT)
+        for pattern in patterns:
+            context_bounds.extend((start - len(left) + cue.start(), end) for cue in pattern.finditer(left))
+            context_bounds.extend((start, end + cue.end()) for cue in pattern.finditer(right))
+
+    dates = [match.span() for match in DATE_SPAN.finditer(text)]
+    for match in IDENTIFIER_LABEL.finditer(text):
         start, end = match.span("identifier")
         if not available(start, end):
             continue
@@ -137,7 +161,6 @@ def financial_spans(text, excluded, numeric, digit_words, specialty_prefixes=())
             yield match.start(), match.end(), f"{CURRENCY_CODES[match[1]]} به {CURRENCY_CODES[match[2]]}"
             occupied.append(match.span())
 
-    dates = [match.span() for match in ISO_DATE.finditer(text)]
     for match in RANGE.finditer(text):
         if not available(*match.span()) or any(a < match.end() and match.start() < b for a, b in dates):
             continue
@@ -147,6 +170,7 @@ def financial_spans(text, excluded, numeric, digit_words, specialty_prefixes=())
         parts = [AMOUNT.fullmatch(match[key].strip()) for key in ("first", "second")]
         if not all(parts):
             continue
+        protect_quantity_context(match.span(), context, parts)
         left, right = (_quantity(part, context, numeric) for part in parts)
         if not left or not right or not (left[1] or right[1]):
             continue
@@ -166,6 +190,7 @@ def financial_spans(text, excluded, numeric, digit_words, specialty_prefixes=())
         if mark in {"%", "٪"} and STANDARD_RATE.fullmatch(match["value"]):
             continue
         context = _contexts(text, *match.span())
+        protect_quantity_context(match.span(), context, (match,))
         if match["prefix"] and not rate_only:
             start = match.start("prefix")
             end = start + len(match["prefix"].rstrip())

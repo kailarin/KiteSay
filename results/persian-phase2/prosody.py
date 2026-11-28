@@ -13,7 +13,7 @@ from learned_delivery import apply_accent
 from learned_timing import apply_timing
 from prepare import SR
 from math_reading import DELIMITED_MATH
-from spoken_text import TOKEN, url_spans
+from spoken_text import DIGITS, TOKEN, url_spans
 from programming_reading import code_expression_spans, code_regions
 from train import features, render
 
@@ -192,7 +192,9 @@ def render_expressive(model, voice, row, *, style, speed, intensity, delivery="c
 
 
 def split_sentences(text):
-    protected = url_spans(TOKEN.finditer(text))
+    tokens = tuple(TOKEN.finditer(text.translate(DIGITS)))
+    protected = url_spans(tokens)
+    protected.extend(token.span() for token in tokens if token.lastgroup == "clock")
     protected.extend((region.start, region.end) for region in code_regions(text))
     protected.extend(code_expression_spans(text))
     protected.extend(match.span() for match in DELIMITED_MATH.finditer(text))

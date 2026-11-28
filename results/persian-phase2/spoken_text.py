@@ -5,7 +5,7 @@ import unicodedata
 
 from math_reading import DELIMITED_MATH, math_spans, mixed_quantity_spans, read_expression
 from computing_lexicon import COMPUTING_PHONES, COMPUTING_TERMS
-from financial_reading import financial_spans
+from financial_reading import DATE_NOTATION, IDENTIFIER_LABEL, financial_spans
 from physical_units import UNIT_PATTERN, unit_words
 from programming_reading import programming_spans
 from specialty_lexicon import pronunciations, specialty_spans
@@ -33,6 +33,10 @@ LOANWORDS = {
 }
 NUM = r"(?:[0-9]{1,3}(?:[,٬][0-9]{3})+|[0-9]+)"
 SCALAR = rf"[+−-]?(?:{NUM}(?:[.٫][0-9]+)?|[.٫][0-9]+)"
+LATIN_LETTER = r"[A-Za-zÀ-ÖØ-öø-ÿĀ-ſ]"
+LATIN_ASCII = str.maketrans({"ß": "ss", "æ": "ae", "œ": "oe", "ø": "o", "ł": "l",
+                             "đ": "d", "ð": "d", "þ": "th", "ı": "i"})
+TIME_PERIOD = r"[AaPp](?:[Mm]|\.[Mm](?:\.(?=[ \t]+[^\W\d_]))?)"
 QUANTIFIED_RATIO = re.compile(
     rf"(?<![\w.٫٬])({SCALAR})[ \t]*({UNIT_PATTERN})[ \t]*/[ \t]*({SCALAR})"
     rf"[ \t]*({UNIT_PATTERN})(?![\w/])"
@@ -40,8 +44,9 @@ QUANTIFIED_RATIO = re.compile(
 TOKEN = re.compile(
     r"(?P<url>(?:https?://|www\.)[^\s«»<>\"]+|[A-Za-z0-9._+%-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"
     r"|[A-Za-z0-9][A-Za-z0-9.-]*\.[A-Za-z]{2,}[/?#][^\s«»<>\"]+)"
-    r"|(?P<date>(?<!\w)[0-9]{2,4}(?P<date_sep>[/\-])[0-9]{1,2}(?P=date_sep)[0-9]{1,2}(?![\w/\-]))"
-    r"|(?P<clock>(?<!\w)[0-9]{1,2}\s*[:：]\s*[0-9]{2}(?:\s*[:：]\s*[0-9]{2})?(?![\w:：]))"
+    rf"|(?P<date>{DATE_NOTATION})"
+    r"|(?P<clock>(?<!\w)[0-9]{1,2}\s*[:：]\s*[0-9]{2}(?:\s*[:：]\s*[0-9]{2})?"
+    rf"(?:[ \t]*{TIME_PERIOD})?(?![\w:：]))"
     r"|(?P<phone>(?<!\w)0[0-9]{2,4}(?:-[0-9]{2,5}){2,3}(?!\w))"
     rf"|(?P<fraction>(?<!\w){NUM}\s*/\s*{NUM}(?![\w/]))"
     rf"|(?P<range>(?<!\w){NUM}\s*[-–]\s*{NUM}(?![\w.]))"
@@ -50,14 +55,24 @@ TOKEN = re.compile(
     rf"|(?P<measurement>(?<![\w\u200c]){SCALAR}\s*(?P<unit>{UNIT_PATTERN})(?![\w/²³^·⋅]))"
     rf"|(?P<number>(?<![\w\u200c]){SCALAR}(?:\s*[%٪])?)"
     r"|(?P<standalone_unit>(?<!\w)(?:m/s²|m/s|km/h)(?![\w/]))"
-    r"|(?P<latin>(?:\.(?=[A-Za-z]))?[A-Za-z][A-Za-z0-9]*(?:[+._/\-][A-Za-z0-9]+)*)"
+    rf"|(?P<latin>(?:\.(?={LATIN_LETTER}))?{LATIN_LETTER}(?:{LATIN_LETTER}|[0-9])*"
+    rf"(?:[+._/\-](?:{LATIN_LETTER}|[0-9])+)*"
+    r")"
 )
 ID_CUE = re.compile(r"(?:کد|رمز|شمارهٔ?|شناسهٔ?)"
                     r"(?:\s+(?:ورود|تأیید|تایید|یک‌بارمصرف|تماس|تلفن|ملی|پیگیری|پرونده|نمونه|آزمایشی)){0,3}\s*$")
-CLOCK_CUE = re.compile(r"ساعت\s*$")
-RATIO_CUE = re.compile(r"نسبت\s*$")
+CLOCK_CUE = re.compile(r"(?<![\w‌])ساعت\s*[:：]?\s*$")
+CLOCK_PERIOD = re.compile(r"\s*([AaPp])\.?[Mm]\.?$")
+RATIO_CUE = re.compile(r"(?<![\w‌])نسبت\s*[:：]?\s*$")
+MINUTES_SECONDS_CUE = re.compile(r"دقیقه[ِٔ]?(?:\s+و\s+|\s*[:：/]\s*)ثانیه[ِٔ]?\s*[:：]?\s*$")
+MONTH_FIRST = re.compile(r"ماه[\s‌،/-]+روز[\s‌،/-]+سال|ایالات[\s‌]+متحده|آمریکایی")
+DAY_FIRST = re.compile(r"روز[\s‌،/-]+ماه[\s‌،/-]+سال")
+DECIMAL_CUE = re.compile(r"(?<!\w)(?:عدد[\sِٔ]+)?اعشاری\s*[:：]?\s*(?:(?P<word_sign>مثبت|منفی)\s+)?"
+                         r"(?P<value>[+−-]?[0-9]+,[0-9]+)(?![\w.,٫٬])")
 VERSION_CUE = re.compile(r"نسخهٔ?(?:\s+[A-Za-z][A-Za-z0-9._-]*)?\s*$")
-SPLIT_LATIN = re.compile(r"[A-Za-z]+|[0-9]+|[^A-Za-z0-9]")
+RADICAL_CUE = re.compile(r"(?<![\w‌])جذرِ?\s+$")
+SPLIT_LATIN = re.compile(rf"{LATIN_LETTER}+|[0-9]+|[^\W\d_]+|[^\w]|_")
+LATIN_TEXT = re.compile(rf"{LATIN_LETTER}+")
 QUOTE_MARKS = str.maketrans({mark: " " for mark in '«»“”"'})
 ATOMIC_KINDS = frozenset({"date", "clock", "phone", "version", "measurement",
                           "scientific", "standalone_unit"})
@@ -91,9 +106,12 @@ def spell_latin(value, *, exact=False):
     parts = []
     for part in SPLIT_LATIN.findall(value):
         key = part.lower()
+        if LATIN_TEXT.fullmatch(key) and not key.isascii():
+            key = "".join(c for c in unicodedata.normalize("NFKD", key.translate(LATIN_ASCII))
+                          if not unicodedata.combining(c))
         if not exact and key in LOANWORDS:
             parts.append(LOANWORDS[key])
-        elif part.isascii() and part.isalpha():
+        elif key.isascii() and key.isalpha():
             parts.extend(LETTER_NAMES[c] for c in key)
         elif part.isascii() and part.isdigit():
             parts.append(digit_words(part))
@@ -119,7 +137,32 @@ def numeric_notation(value, cardinal):
     return " ".join(signs[part] if part in signs else scalar_words(part, cardinal) for part in parts)
 
 
-def notation_tokens(text, tokens, cardinal):
+def date_words(value, context, cardinal, ordinal):
+    fields = re.split(r"[/\-]", value)
+    a, b, c = map(int, fields)
+    order = "year-first"
+    if len(fields[2]) == 4:
+        if MONTH_FIRST.search(context):
+            dates, order = [(c, a, b)], "month-first"
+        elif DAY_FIRST.search(context):
+            dates, order = [(c, b, a)], "day-first"
+        else:
+            dates = [(year, month, day) for year, month, day in ((c, b, a), (c, a, b))
+                     if 1 <= month <= 12 and 1 <= day <= 31]
+    else:
+        dates = [(a, b, c)]
+    if len(set(dates)) == 1:
+        year, month, day = dates[0]
+        if 1 <= month <= 12 and 1 <= day <= 31:
+            year, month, day = f"سال {cardinal(year)}", f"ماه {ordinal(month)}", f"روز {ordinal(day)}"
+            orderings = {"year-first": (year, month, day), "month-first": (month, day, year),
+                         "day-first": (day, month, year)}
+            return "، ".join(orderings[order])
+    return " ".join(cardinal(int(part)) if part.isdigit() else SYMBOL_NAMES[part]
+                    for part in re.findall(r"[0-9]+|[/\-]", value))
+
+
+def notation_tokens(text, tokens, cardinal, *, context_bounds=None):
     def numeric(value):
         return numeric_notation(value, cardinal)
 
@@ -130,9 +173,11 @@ def notation_tokens(text, tokens, cardinal):
     delimited = [match.span() for match in DELIMITED_MATH.finditer(text)]
     ratios = tuple(QUANTIFIED_RATIO.finditer(text))
     ratio_bounds = [match.span() for match in ratios]
-    specialty_candidates = list(specialty_spans(text, protected + occupied + delimited + ratio_bounds))
+    specialty_candidates = list(specialty_spans(text, protected + occupied + delimited + ratio_bounds,
+                                                context_bounds=context_bounds))
     specialty_prefixes = {(start, end) for start, end, _ in specialty_candidates}
-    finance = list(financial_spans(text, urls + occupied + delimited, numeric, digit_words, specialty_prefixes))
+    finance = list(financial_spans(text, urls + occupied + delimited, numeric, digit_words, specialty_prefixes,
+                                   context_bounds=context_bounds))
     occupied.extend((start, end) for start, end, _ in finance)
     rates = []
     for match in ratios:
@@ -146,6 +191,15 @@ def notation_tokens(text, tokens, cardinal):
     occupied.extend((start, end) for start, end, _ in specialties)
     specialists = list(specialist_spans(text, protected + occupied, numeric, read_expression, spell_latin))
     occupied.extend((start, end) for start, end, _ in specialists)
+    for match in DECIMAL_CUE.finditer(text):
+        start, end = match.span("value")
+        if not any(a < end and start < b for a, b in occupied + protected + delimited):
+            value = match["value"].replace(",", ".")
+            if (match["word_sign"] == "مثبت" and value.startswith("+")) or (
+                    match["word_sign"] == "منفی" and value.startswith(("-", "−"))):
+                value = value[1:]
+            specialists.append((start, end, numeric(value)))
+            occupied.append((start, end))
     def letter(value):
         return spell_latin(value, exact=True)
 
@@ -166,6 +220,26 @@ def notation_tokens(text, tokens, cardinal):
             + [(start, end, spoken, True) for start, end, spoken in quantities]
             + [(start, end, spoken, True) for start, end, spoken in specialists]
             + [(start, end, spoken, "specialty") for start, end, spoken in specialties])
+
+
+def context_spans(text, tokens):
+    """Keep the context used to interpret a value in the same document segment."""
+    spans = [match.span() for match in IDENTIFIER_LABEL.finditer(text)]
+    rules = {"clock": (CLOCK_CUE, RATIO_CUE, MINUTES_SECONDS_CUE), "date": (MONTH_FIRST, DAY_FIRST),
+             "number": (VERSION_CUE, RADICAL_CUE)}
+    spans.extend(match.span() for match in DECIMAL_CUE.finditer(text))
+    for token in tokens:
+        start = max(0, token.start() - 45)
+        prefix = text[start:token.start()]
+        if token.lastgroup == "clock" and token[0].endswith("."):
+            following = re.match(r"[ \t]+[^\W\d_]+", text[token.end():])
+            if following:
+                spans.append((token.start(), token.end() + following.end()))
+        for rule in rules.get(token.lastgroup, ()):
+            cue = rule.search(prefix)
+            if cue:
+                spans.append((start + cue.start(), token.end()))
+    return spans
 
 
 def verbalize(text, cardinal, ordinal, *, spoken=True, spans=None):
@@ -193,28 +267,35 @@ def verbalize(text, cardinal, ordinal, *, spoken=True, spans=None):
             body = value.rstrip(URL_TRAILING_MARKS)
             replacement = spell_latin(body, exact=True) + value[len(body):]
         elif kind == "date":
-            year, month, day = (int(field) for field in re.split(r"[/\-]", value))
-            if 1 <= month <= 12 and 1 <= day <= 31:
-                replacement = f"سال {cardinal(year)}، ماه {ordinal(month)}، روز {ordinal(day)}"
-            else:
-                replacement = " ".join(cardinal(int(field)) if field.isdigit() else SYMBOL_NAMES[field]
-                                       for field in re.findall(r"[0-9]+|[/\-]", value))
+            replacement = date_words(value, context, cardinal, ordinal)
         elif kind == "clock":
-            fields = [int(field) for field in re.split(r"\s*[:：]\s*", value)]
+            period = CLOCK_PERIOD.search(value)
+            fields = [int(field) for field in re.split(r"\s*[:：]\s*", value[:period.start()] if period else value)]
             has_hour = CLOCK_CUE.search(lead)
-            if RATIO_CUE.search(context):
+            if not period and RATIO_CUE.search(context):
                 replacement = " به ".join(map(cardinal, fields))
-            elif fields[1] > 59 or (len(fields) == 3 and fields[2] > 59) or (len(fields) == 2 and fields[0] > 23):
+            elif not period and len(fields) == 2 and fields[1] < 60 and MINUTES_SECONDS_CUE.search(context):
+                replacement = f"{cardinal(fields[0])} دقیقه و {cardinal(fields[1])} ثانیه"
+            elif (fields[1] > 59 or (len(fields) == 3 and fields[2] > 59)
+                  or (period and not 1 <= fields[0] <= 12) or (len(fields) == 2 and fields[0] > 23)):
                 replacement = " دونقطه ".join(map(cardinal, fields))
+                if period:
+                    replacement += " " + spell_latin(period[0].strip())
             else:
                 if has_hour:
                     lead = lead[:has_hour.start()]
-                replacement = (f"ساعت {cardinal(fields[0])}" if has_hour or len(fields) == 2
+                replacement = (f"ساعت {cardinal(fields[0])}" if has_hour or period or len(fields) == 2
                                else f"{cardinal(fields[0])} ساعت")
                 if fields[1] or len(fields) == 3:
                     replacement += f" و {cardinal(fields[1])} دقیقه"
                 if len(fields) == 3:
                     replacement += f" و {cardinal(fields[2])} ثانیه"
+                if period:
+                    afternoon = period[1].lower() == "p"
+                    if fields[0] == 12:
+                        replacement += " ظهر" if afternoon else " بامداد" if any(fields[1:]) else " نیمه‌شب"
+                    else:
+                        replacement += " بعد از ظهر" if afternoon else " قبل از ظهر"
         elif kind == "phone":
             replacement = digit_words(value)
         elif kind in {"fraction", "range"}:
@@ -239,6 +320,9 @@ def verbalize(text, cardinal, ordinal, *, spoken=True, spans=None):
                 replacement = " نقطه ".join(scalar_words(part, cardinal) for part in quantity.split("."))
             else:
                 replacement = scalar_words(quantity, cardinal, identifier=bool(ID_CUE.search(context)))
+            if radical := RADICAL_CUE.search(lead):
+                lead = lead[:radical.start()]
+                replacement = "جذر " + replacement
             if quantity != value:
                 replacement += " درصد"
         elif kind == "standalone_unit":

@@ -9,12 +9,18 @@ from prepare import PersianFrontend
 from assess_domain_scale import missing_sequence, normalized_phones, normalized_words
 from assess_pronunciation import assess_case
 from domain_benchmark_cases import fixed_finance_cases
-from pronunciation import align_written_words, pronunciation_prompt, restore_spelling
+from pronunciation import align_written_words, pronunciation_prompt, restore_spelling, unexpected_repetition
 from spoken_text import anchor_ipa
 from synthesize import phonemize_for_delivery, synthesis_pieces, utterances
 
 
 class PronunciationChecks(unittest.TestCase):
+    def test_repetition_detection_distinguishes_spoken_loops_from_input_repeat(self):
+        self.assertTrue(unexpected_repetition("توضیحِ وضعیت مرتع ثبت شد.", "tozihe væzʔihe væzʔihe mæɾtæʔ"))
+        self.assertTrue(unexpected_repetition("آزمونِ الف و ب", "ʔɒzmuneʔe ʔɒzmuneʔe bi"))
+        self.assertFalse(unexpected_repetition("صبر کن، صبر کن.", "sæbɾ kon sæbɾ kon"))
+        self.assertFalse(unexpected_repetition("هفتصد و هفتصد", "hæftsæd o hæftsæd"))
+
     def test_adjacent_consonants_do_not_become_a_digraph(self):
         examples = (
             ("تسهیلاتشان رسید.", "t/shilate$an resid.", "t/s‌hilate$an resid."),
@@ -142,6 +148,79 @@ class PersianPronunciationIntegration(unittest.TestCase):
                 ipa = " ".join(row["ipa"] for row in rows)
                 self.assertFalse(missing_sequence(case["expected"], written, normalized_words), written)
                 self.assertFalse(missing_sequence(case.get("expected_ipa", ()), ipa, normalized_phones), ipa)
+
+    def test_amounts_ids_and_time_keep_values_in_less_common_formats(self):
+        examples = (
+            ("مبلغ €1 250.05 ثبت شد.", "هزار و دویست و پنجاه ممیز صفر پنج یورو"),
+            ("در فاکتور CHF 1’250.05 نوشته شد.", "هزار و دویست و پنجاه ممیز صفر پنج فرانک سوئیس"),
+            ("مبلغ −€۱ ۰۵۰٫۰۰ ثبت شد.", "منفی هزار و پنجاه ممیز صفر صفر یورو"),
+            ("عدد اعشاری ۲,۵ را بخوان.", "دو ممیز پنج"),
+            ("عدد اعشاری منفی −۰,۰۵ است.", "منفی صفر ممیز صفر پنج"),
+            ("مبلغ €12,340 ثبت شد.", "دوازده هزار و سیصد و چهل یورو"),
+            ("کد پیگیری: ۱۲۳۴۵۶ را بخوان.", "یک دو سه چهار پنج شش"),
+            ("رمز ورود：۰۰۴-۲۹ را بخوان.", "صفر صفر چهار دو نُه"),
+            ("شمارهٔ ملی: 012-345678-9 را بخوان.", "صفر یک دو سه چهار پنج شش هفت هشت نُه"),
+            ("شمارهٔ پروندهٔ ۱۲۳۴۵ و شمارهٔ فاکتورِ ۰۰۷‑۹ را بخوان.",
+             "یک دو سه چهار پنج و شماره فاکتور صفر صفر هفت نه"),
+            ("مدت آزمایش بر حسب دقیقه و ثانیه 01:30 ثبت شد.", "یک دقیقه و سی ثانیه"),
+            ("نسبت 01:30 ثبت شد.", "یک به سی"),
+            ("نسبت: 01:30 ثبت شد.", "یک به سی"),
+            ("ساعت 7:30 PM است.", "ساعت هفت و سی دقیقه بعد از ظهر"),
+            ("زمان قطع ثبت 12:00 AM است.", "ساعت دوازده نیمه‌شب"),
+            ("زمان شروع 12:10 AM است.", "ساعت دوازده و ده دقیقه بامداد"),
+            ("زمان تحویل 12:00 PM است.", "ساعت دوازده ظهر"),
+            ("تاریخ میلادی 28/11/2026 است.", "ماه یازدهم، روز بیست و هشتم"),
+            ("تاریخ به ترتیب ماه، روز، سال 11/28/2026 است.", "ماه یازدهم، روز بیست و هشتم، سال دو هزار و بیست و شش"),
+            ("تاریخ به ترتیب روز، ماه، سال 05/06/2026 است.", "روز پنجم، ماه ششم، سال دو هزار و بیست و شش"),
+            ("تاریخ 05/06/2026 را از روی برگه بخوان.", "پنج خط مورب شش خط مورب"),
+            ("فشار ۱۲۰ mmHg و جرم ۵ ug ثبت شد.", "صد و بیست میلی متر جیوه و جرم پنج میکرو گرم"),
+        )
+        for text, expected in examples:
+            with self.subTest(text=text):
+                row = phonemize_for_delivery(self.frontend, text, preserve_pauses=True, register="colloquial")
+                self.assertIn(normalized_words(expected), normalized_words(row["normalized"]))
+
+    def test_mixed_latin_fallback_preserves_word_boundaries(self):
+        for text, expected in (
+            ("نام André و François را بخوان.", "اِی اِن دی آر ای و اِف آر اِی اِن سی اُ آی اِس"),
+            ("نشانی https://مثال.ایران/صفحه را بخوان.", "مثال نقطه ایران خط مورب صفحه"),
+        ):
+            with self.subTest(text=text):
+                row = phonemize_for_delivery(self.frontend, text, preserve_pauses=True, register="colloquial")
+                self.assertIn(expected, row["normalized"])
+
+    def test_piecewise_expressions_and_floor_are_verbalized(self):
+        for text, expected in (
+            (r"فرمول $$\begin{cases}x & x>0\\0 & x\le0\end{cases}$$ را بخوان.",
+             "حالت‌ها اِکس اگر اِکس بزرگ‌تر از صفر؛ صفر اگر اِکس کوچک‌تر یا مساوی صفر پایان حالت‌ها"),
+            (r"فرمول $f(x)=\begin{cases}x & \text{if} x>0\\0 & \text{otherwise}\end{cases}$ را بخوان.",
+             "صفر در غیر این صورت پایان حالت‌ها"),
+            (r"عبارت $\left\lfloor x\right\rfloor$ را بخوان.", "کفِ اِکس پایان کف"),
+        ):
+            with self.subTest(text=text):
+                row = phonemize_for_delivery(self.frontend, text, preserve_pauses=True, register="colloquial")
+                self.assertIn(expected, row["normalized"])
+
+    def test_radical_marker_supplies_ezafe_before_a_number(self):
+        for text, expected in (("جواب جذر ۹ را حساب کن.", "ʤæzɾe noh"),
+                               ("حاصل جذرِ ۲۵ را بنویس.", "ʤæzɾe bist o pænʤ")):
+            with self.subTest(text=text):
+                row = phonemize_for_delivery(self.frontend, text, preserve_pauses=True, register="colloquial")
+                self.assertIn(expected, row["ipa"])
+
+    def test_repeated_specialty_fragments_use_the_reviewed_phones_once(self):
+        examples = (
+            ("این نام — A/B testing — در حاشیهٔ یادداشت بازبینی شد.", "ʔɒzmune ʔej bi"),
+            ("ردیفِ «initial value problem» مقدار −٥٦٫۱۲ را نشان می‌داد.", "mæsʔæleje meɣdɒɾe ʔævvælije"),
+            ("عنوانِ قدیمی (sculptural volume) در ویرایش جدید کوتاه شد.", "hæʤme moʤæssæme"),
+            ("در ۱۴۰۵/۰۷/۱۶ توضیحِ «rangeland condition» به گزارش افزوده شد.", "væzʔijjæte mæɾtæʔ"),
+            ("در جلسه توضیح دادند که «rangeland condition» در انتهای دفتر ثبت شده است.", "væzʔijjæte mæɾtæʔ"),
+        )
+        for text, expected in examples:
+            with self.subTest(text=text):
+                row = phonemize_for_delivery(self.frontend, text, preserve_pauses=True, register="colloquial")
+                self.assertEqual(row["ipa"].count(expected), 1)
+                self.assertFalse(unexpected_repetition(row["normalized"], row["ipa"]))
 
     def test_unvowelled_and_verbatim_text_on_synthesis_path(self):
         for text, pattern in [

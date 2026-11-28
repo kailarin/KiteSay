@@ -18,6 +18,7 @@ ARABIC_VARIANTS = str.maketrans({"ي": "ی", "ى": "ی", "ك": "ک", "ۀ": "ه",
                                 "–": "-", "‑": "-", "−": "-"})
 CLAUSE_END = frozenset(".!؟?؛;")
 CONTEXT_RADIUS = 14
+CONTEXT_INTRODUCERS = frozenset("در بخش حوزه زمینه درس برای از با".split())
 BARE_ALIAS_FOLLOWERS = frozenset("را رو و یا که به در با برای از تا بود است شد هست آمده آمد رسید رفت می‌رسد"
                                  .split())
 
@@ -168,6 +169,7 @@ def _choose(alternatives, raw, nearby):
             following = nearby[1][0]
             if following.isalnum() and following not in BARE_ALIAS_FOLLOWERS:
                 continue
+        cue_offsets = ()
         if term.cues:
             evidence = []
             for cue in cue_keys(term.cues):
@@ -175,21 +177,26 @@ def _choose(alternatives, raw, nearby):
                     for i in range(len(context) - len(cue) + 1):
                         if context[i:i + len(cue)] == cue:
                             distance = len(context) - i - len(cue) if preceding else i
-                            evidence.append((len(cue), -distance))
+                            evidence.append(((len(cue), -distance), preceding, distance))
             if not evidence:
                 continue
-            score = max(evidence)
+            score = max(item[0] for item in evidence)
+            cue_offsets = tuple((side, distance + size) for (size, rank), side, distance in evidence
+                                if (size, rank) == score)
         else:
             score = (0, 0)
-        scored.append((score, term.spoken))
+        scored.append((score, term.spoken, cue_offsets))
     if not scored:
         return None
-    best = max(score for score, _ in scored)
-    winners = {spoken for score, spoken in scored if score == best}
-    return next(iter(winners)) if len(winners) == 1 else None
+    best = max(score for score, _, _ in scored)
+    winners = {spoken for score, spoken, _ in scored if score == best}
+    offsets = [offset for score, _, offsets in scored if score == best for offset in offsets]
+    left = max((n for side, n in offsets if side), default=0)
+    right = max((n for side, n in offsets if not side), default=0)
+    return (next(iter(winners)) if len(winners) == 1 else None), left, right
 
 
-def specialty_spans(text, excluded):
+def specialty_spans(text, excluded, *, context_bounds=None):
     index = term_index()
     tokens = list(context_atoms(text, excluded))
     keys = tuple(token[0] for token in tokens)
@@ -205,8 +212,17 @@ def specialty_spans(text, excluded):
             raw = text[start:end]
             if "\n" in raw:
                 continue
-            spoken = _choose(alternatives, raw, _context(keys, i, stop))
-            if spoken:
-                cursor = end
-                yield start, end, spoken
-                break
+            reading = _choose(alternatives, raw, _context(keys, i, stop))
+            if reading is None:
+                continue
+            spoken, left, right = reading
+            if context_bounds is not None and (left or right):
+                first_context = i - left
+                while first_context and keys[first_context - 1] in CONTEXT_INTRODUCERS:
+                    first_context -= 1
+                context_bounds.append((tokens[first_context][1], tokens[stop + right - 1][2]))
+            if spoken is None:
+                continue
+            cursor = end
+            yield start, end, spoken
+            break

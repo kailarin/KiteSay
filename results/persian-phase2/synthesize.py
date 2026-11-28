@@ -16,18 +16,24 @@ from prepare import PersianFrontend, SR
 from programming_reading import code_line_markup, code_regions
 from pronunciation import CLOSERS, TERMINALS, normalize_verbal_spaces, terminal_marks
 from prosody import PROFILES, delivery_profile, infer_style, join_utterances, render_expressive, split_sentences, utterance_gaps
-from spoken_text import DIGITS, TOKEN, notation_tokens, url_spans
+from spoken_text import DIGITS, TOKEN, context_spans, notation_tokens, url_spans
 
 
 UTTERANCE_LIMIT = 350
 DOCUMENT_DIVIDER = re.compile(r"([-*_])(?:[ \t]*\1){2,}")
 
 
+def has_spoken_content(text):
+    return (any(char.isalnum() for char in text) or text.strip() in SYMBOL_NAMES
+            or DELIMITED_MATH.fullmatch(text.strip()) is not None or bool(code_regions(text)))
+
+
 def phonemize(frontend, text, *, preserve_pauses=False):
-    if not (any(char.isalnum() for char in text) or text.strip() in SYMBOL_NAMES
-            or DELIMITED_MATH.fullmatch(text.strip()) or code_regions(text)):
+    if not has_spoken_content(text):
         raise ValueError("supply text with at least one letter or digit")
     row = frontend.batch([text], preserve_pauses=preserve_pauses)[0]
+    if row.get("frontend_error") == "phoneme sequence repeats a phrase absent from the text":
+        row = frontend.batch([text], preserve_pauses=preserve_pauses, split_clauses=True)[0]
     if len(row["ipa"]) > 2 * len(row["normalized"]):
         original = row
         retry_text = text.strip() if row.get("structured_spans") else row["normalized"]
@@ -153,7 +159,10 @@ def split_long_piece(text, limit=UTTERANCE_LIMIT):
     tokens = tuple(TOKEN.finditer(digits))
     protected = [match.span() for match in tokens if match.lastgroup != "url"]
     protected.extend(url_spans(tokens))
-    protected.extend((start, end) for start, end, _, _ in notation_tokens(digits, tokens, str))
+    evidence = context_spans(digits, tokens)
+    protected.extend((start, end) for start, end, _, _ in notation_tokens(digits, tokens, str,
+                                                                         context_bounds=evidence))
+    protected.extend(evidence)
     protected.extend((region.start, region.end) for region in code_regions(digits))
     protected.extend(match.span() for match in DELIMITED_MATH.finditer(digits))
     bounds = sorted(protected)
@@ -209,7 +218,7 @@ def utterances(args):
         if isinstance(intensity, bool) or not isinstance(intensity, (int, float)) or not 0 <= intensity <= 1.5:
             raise ValueError("intensity must be between zero and 1.5")
         for piece in synthesis_pieces(text, split_prose=style != "neutral" or args.dialogue or document):
-            if document is not None and DOCUMENT_DIVIDER.fullmatch(piece):
+            if document is not None and (DOCUMENT_DIVIDER.fullmatch(piece) or not has_spoken_content(piece)):
                 continue
             if document is None and len(piece) > UTTERANCE_LIMIT:
                 raise ValueError(f"each utterance must contain at most {UTTERANCE_LIMIT} characters")
@@ -265,8 +274,16 @@ def main():
     parser.add_argument("--speed", type=float, default=1.0,
                         help="speech rate from 0.5 to 2.0; 1.0 uses the model's default timing")
     args = parser.parse_args()
-    if args.text_file is not None and args.text_file.resolve() == args.out.resolve():
-        parser.error("the document and WAV output must use different paths")
+    output = args.out.resolve()
+    inputs = (args.text_file, args.dialogue, args.checkpoint, args.voice_file, args.accent_model, args.timing_model)
+    try:
+        for path in inputs:
+            if path is None:
+                continue
+            if path.resolve() == output or (output.exists() and path.exists() and output.samefile(path)):
+                parser.error("input files and WAV output must use different paths")
+    except OSError as error:
+        parser.error(str(error))
     try:
         planned = utterances(args)
     except (ValueError, OSError) as error:

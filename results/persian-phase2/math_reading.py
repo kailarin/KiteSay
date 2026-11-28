@@ -49,6 +49,7 @@ TEX_COMMANDS = {
     "left": "", "right": "", "quad": " ", "qquad": " ", ",": " ", ";": " ", "!": "",
     "{": "{", "}": "}", "|": "|", "%": "%",
     "dfrac": "frac", "tfrac": "frac", "lvert": "|", "rvert": "|", "dbinom": "binom",
+    "lfloor": "⌊", "rfloor": "⌋", "lceil": "⌈", "rceil": "⌉",
 }
 LARGE_OPERATORS = {
     "∫": "انتگرال", "∬": "انتگرال دوگانه", "∭": "انتگرال سه‌گانه", "∮": "انتگرال بسته",
@@ -88,7 +89,9 @@ SIGNAL = re.compile(r"[+−×÷*=<>≤≥≠≈≃≡∝^√∛∜∫∬∭∮�
 BINARY = frozenset("+-−×*·÷/=≡≠<>≤≥≈≃∝^_∈∉⊂⊆∩∪∖±∓→⇒⇔∧∨∥⊥")
 PREFIX = frozenset("√∛∜∂∀∃¬∇∠")
 SECONDARY = frozenset("!%٪‰")
-MATRIX = re.compile(r"\\begin\{(pmatrix|bmatrix|vmatrix|matrix)\}(.*?)\\end\{\1\}", re.S)
+ENVIRONMENT = re.compile(r"\\begin\{(pmatrix|bmatrix|vmatrix|matrix|cases|dcases)\}(.*?)\\end\{\1\}", re.S)
+CASE_CONDITION = re.compile(r"^\\text\{\s*(?:if|when)\s*\}\s*", re.I)
+CASE_DEFAULT = re.compile(r"\\text\{\s*(?:otherwise|else)\s*\}", re.I)
 
 
 @dataclass(frozen=True)
@@ -169,16 +172,46 @@ def mixed_quantity_spans(text, quantities, excluded, numeric, letter):
 
 
 def read_expression(expression, numeric, letter, units=False, resolved=None):
-    matrix = MATRIX.fullmatch(expression.strip("$ "))
-    if matrix:
-        rows = [line.strip() for line in matrix[2].split(r"\\") if line.strip()]
+    expression = expression.strip("$ ")
+    environment = ENVIRONMENT.search(expression)
+    if environment:
+        rows = [line.strip() for line in environment[2].split(r"\\") if line.strip()]
         if not rows:
             return None
-        cells = [[read_expression(cell.strip(), numeric, letter, units, resolved)
-                  for cell in line.split("&")] for line in rows]
-        if any(not cell for row in cells for cell in row):
+        spoken = []
+        cases = environment[1] in {"cases", "dcases"}
+        for line in rows:
+            if cases:
+                value, _, condition = line.partition("&")
+                value = read_expression(value.strip(), numeric, letter, units, resolved)
+                condition = CASE_CONDITION.sub("", condition.strip())
+                if not value:
+                    return None
+                if CASE_DEFAULT.fullmatch(condition):
+                    spoken.append(f"{value} در غیر این صورت")
+                elif condition:
+                    criterion = read_expression(condition, numeric, letter, units, resolved)
+                    if not criterion:
+                        return None
+                    spoken.append(f"{value} اگر {criterion}")
+                else:
+                    spoken.append(value)
+            else:
+                values = [read_expression(cell.strip(), numeric, letter, units, resolved)
+                          for cell in line.split("&")]
+                if not all(values):
+                    return None
+                spoken.append("ردیف " + "، ".join(values))
+        label = "حالت‌ها" if cases else "ماتریس"
+        reading = f"{label} " + "؛ ".join(spoken) + f" پایان {label}"
+        if environment.span() == (0, len(expression)):
+            return reading
+        marker = next((chr(i) for i in range(0xE000, 0xF900)
+                       if chr(i) not in expression and (not resolved or chr(i) not in resolved)), None)
+        if marker is None:
             return None
-        return "ماتریس " + "؛ ".join("ردیف " + "، ".join(row) for row in cells) + " پایان ماتریس"
+        masked = expression[:environment.start()] + marker + expression[environment.end():]
+        return read_expression(masked, numeric, letter, units, {**(resolved or {}), marker: reading})
     if "\\" in expression:
         expression = re.sub(r"\\mathbb\{([NZQRC])\}", lambda match: dict(zip("NZQRC", "ℕℤℚℝℂ"))[match[1]], expression)
         expression = re.sub(r"\\(?:mathrm|mathit|text)\{([A-Za-z]+)\}", r"\1", expression)

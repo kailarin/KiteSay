@@ -13,7 +13,9 @@ from scipy.signal import resample_poly
 from transformers import AutoFeatureExtractor, AutoModelForCTC, AutoTokenizer, T5ForConditionalGeneration
 
 from audio_io import read_audio
-from pronunciation import normalize_terminal_marks, normalize_verbal_spaces, pronunciation_prompt, restore_spelling
+from pronunciation import (
+    normalize_terminal_marks, normalize_verbal_spaces, pronunciation_prompt, restore_spelling, unexpected_repetition,
+)
 from spoken_text import ANCHOR_MARKS, QUOTE_MARKS, anchor_ipa, computing_fragments, verbalize
 
 OUT = Path(__file__).resolve().parent
@@ -22,7 +24,7 @@ PHASE1 = OUT.parent / "persian-phase1"
 SR = 24000
 FRAME = 600
 MARKS = frozenset(' ;:,.!?—…“”"()ˈˌː')
-FRONTEND_VERSION = 17
+FRONTEND_VERSION = 18
 EZAFE_CONTEXT = " واژه."
 EZAFE_CONTEXT_IPA = re.compile(r" ?vɒ[ʒ;]e(?:je)?\.?$")
 EZAFE_RETRY_IPA = re.compile(r" ?mætn(?:e)?\.?$")
@@ -103,6 +105,23 @@ class PersianFrontend:
                 ipa += terminal
                 corrections.append("restore-terminal-punctuation")
             records.append(dict(ge2pe=phonemes, ipa=ipa, ipa_before_corrections=original, corrections=corrections))
+        repeated = [i for i, (text, row) in enumerate(zip(normalized, records, strict=True))
+                    if unexpected_repetition(text, row["ipa"])]
+        if repeated and generation_options.get("no_repeat_ngram_size") != 5:
+            options = {**generation_options, "no_repeat_ngram_size": 5}
+            retries = self.predict([normalized[i] for i in repeated], preserve_pauses, options)
+            for i, row in zip(repeated, retries, strict=True):
+                previous = records[i]
+                if (not row.get("repetition_error") and any(char.isalpha() for char in row["ipa"])
+                        and not set(row["ipa"]) - self.vocab.keys()
+                        and len(row["ipa"]) <= 2 * len(normalized[i])):
+                    records[i] = {**row, "ipa_before_corrections": previous["ipa_before_corrections"],
+                                  "corrections": [*row["corrections"], "recover-repetition"]}
+                else:
+                    previous["repetition_error"] = True
+        else:
+            for i in repeated:
+                records[i]["repetition_error"] = True
         return records
 
     def recover_ezafe(self, chunk, part, preserve_pauses, generation_options):
@@ -181,6 +200,7 @@ class PersianFrontend:
         for text, plan in requests:
             phones_out, raw_out, original_out, corrections = [], [], [], []
             anchored = 0
+            repetition_error = False
             for chunk, phones, context in plan:
                 if phones is not None:
                     anchored += 1
@@ -194,6 +214,7 @@ class PersianFrontend:
                     raw_out.append(part["ge2pe"])
                     original_out.append(part["ipa_before_corrections"])
                     corrections.extend(part["corrections"])
+                    repetition_error |= bool(part.get("repetition_error"))
                 else:
                     phones_out.append(chunk.translate(ANCHOR_MARKS))
             ipa = re.sub(r" +(?=[.,;:?!…])", "", " ".join(phones_out))
@@ -205,6 +226,8 @@ class PersianFrontend:
                           corrections=list(dict.fromkeys(corrections)), structured_spans=anchored)
             try:
                 record["ipa"] = self.validate(ipa, self.vocab)
+                if repetition_error:
+                    raise ValueError("phoneme sequence repeats a phrase absent from the text")
                 if not any(phone.isalpha() for phone in ipa) or len(ipa) > 510:
                     raise ValueError("phoneme sequence outside context window")
             except ValueError as error:

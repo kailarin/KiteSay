@@ -21,6 +21,7 @@ TERMINAL_MARKS = re.compile(r"[.؟?!！…]+$")
 PHONE_MARKS = re.compile(r"[.,;:!،؛؟…]+$")
 CONSONANT_DIGRAPHS = frozenset({"sh", "zh", "kh", "gh", "ch"})
 DIGRAPH_BOUNDARY = "\u200c"
+REPEATED_PHONES = re.compile(r"\b(?P<block>[^\W\d_]{6,}(?: [^\W\d_]{2,}){0,2})(?: (?P=block))+\b")
 NOUN_MODIFIERS = {
     "جوان", "پیر", "سالخورده", "میانسال", "بزرگ", "بزرگواری", "دانا", "دانایی",
     "مهربان", "مهربانی", "غریبه", "خوب", "خوبی", "مسن",
@@ -50,6 +51,17 @@ COLOR_NOUNS = {"پرده", "دیوار", "در", "لباس", "کاغذ", "پار
 
 def plain(word):
     return "".join(char for char in word if not unicodedata.combining(char))
+
+
+def unexpected_repetition(written, ipa):
+    if REPEATED_PHONES.search(ipa) is None:
+        return False
+    words = WORD.findall(plain(written).replace("\u200c", " "))
+    # The user may have written emphasis, echoes, or consecutive equal digits.
+    for width in range(1, 4):
+        if any(words[i:i+width] == words[i+width:i+2*width] for i in range(len(words) - 2*width + 1)):
+            return False
+    return True
 
 
 def spellings(word):

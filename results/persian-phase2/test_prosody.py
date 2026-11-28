@@ -1,7 +1,10 @@
 import unittest
+from contextlib import redirect_stderr
+from io import StringIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
+from unittest.mock import patch
 
 import numpy as np
 import torch
@@ -10,10 +13,52 @@ from learned_delivery import apply_accent, natural_targets
 from learned_timing import redistribute
 from prepare import SR
 from prosody import PROFILES, change_pitch, delivery_profile, infer_style, join_utterances, minimum_pauses, split_sentences, utterance_gaps
-from synthesize import colloquial_pronunciation, colloquial_text, split_long_piece, utterances
+from synthesize import colloquial_pronunciation, colloquial_text, main, split_long_piece, utterances
 
 
 class ProsodyChecks(unittest.TestCase):
+    def test_dots_in_clock_notation_do_not_split_the_sentence(self):
+        source = "زمان تحویل ۷:۳۰ p.m. درج شد. جلسه پایان یافت."
+        self.assertEqual(split_sentences(source), ["زمان تحویل ۷:۳۰ p.m. درج شد.", "جلسه پایان یافت."])
+        self.assertEqual(split_sentences("زمان تحویل 7:30 p.m."), ["زمان تحویل 7:30 p.m."])
+        pieces = list(split_long_piece(source, 20))
+        self.assertEqual(sum("۷:۳۰ p.m. درج" in part for part in pieces), 1)
+
+    def test_document_cut_does_not_separate_a_value_from_its_context(self):
+        for pair in ("کد پیگیری: 123456", "در بخش رادیولوژی CT", "CT را در بخش رادیولوژی",
+                     "رادیولوژی CT برق", "دقیقه و ثانیه 01:30", "نسبت: 2:40",
+                     "نرخ بهره 25bp", "25bp در نرخ بهره", "چین ¥500", "¥500 در چین"):
+            lead = "برای خواندن متن گزارش " * 14
+            source = f"{lead}{pair} را بخوان."
+            limit = len(lead) + pair.index(" ") + 4
+            with self.subTest(pair=pair):
+                pieces = list(split_long_piece(source, limit))
+                self.assertEqual(" ".join(pieces), source)
+                self.assertEqual(sum(pair in part for part in pieces), 1)
+
+    def test_synthesis_does_not_overwrite_an_input_path(self):
+        with TemporaryDirectory() as folder:
+            source = Path(folder) / "dialogue.json"
+            value = '[{"text":"سلام."}]'
+            source.write_text(value, encoding="utf-8")
+            symlink = Path(folder) / "symlink.wav"
+            symlink.symlink_to(source)
+            hardlink = Path(folder) / "hardlink.wav"
+            hardlink.hardlink_to(source)
+            for option, output in (("--dialogue", source), ("--text-file", source), ("--voice-file", source),
+                                   ("--dialogue", symlink), ("--dialogue", hardlink)):
+                args = ["synthesize", "--assets", folder, "--checkpoint", str(Path(folder) / "weights.pth"),
+                        option, str(source), "--out", str(output)]
+                if option == "--voice-file":
+                    args.extend(("--text", "سلام."))
+                stderr = StringIO()
+                with self.subTest(option=option, output=output.name), patch("sys.argv", args), redirect_stderr(stderr):
+                    with self.assertRaises(SystemExit) as error:
+                        main()
+                self.assertEqual(error.exception.code, 2)
+                self.assertIn("input files and WAV output must use different paths", stderr.getvalue())
+                self.assertEqual(source.read_text(encoding="utf-8"), value)
+
     def test_document_preserves_structured_spans_at_split_boundaries(self):
         phrases = ("€1 250.05", r"$x = \sqrt{25}$", "`x != 4`", "https://example.org/a?q=12",
                    "12 kg·m/s²", "IR12 0000 0000 0000 0000 0012 34")
@@ -38,7 +83,7 @@ class ProsodyChecks(unittest.TestCase):
     def test_document_layout_rules_do_not_become_utterances(self):
         with TemporaryDirectory() as folder:
             source = Path(folder) / "memo.txt"
-            source.write_text("مبلغ ثبت شد.\n---\n* * *\nآیا گزارش آماده است؟", encoding="utf-8")
+            source.write_text("مبلغ ثبت شد.\n---\n* * *\n…\n🙂\nآیا گزارش آماده است؟", encoding="utf-8")
             pieces = utterances(SimpleNamespace(dialogue=None, text_file=source, text=None,
                                                 style="auto", intensity=.8))
         self.assertEqual([piece for piece, _, _ in pieces], ["مبلغ ثبت شد.", "آیا گزارش آماده است؟"])
