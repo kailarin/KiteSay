@@ -105,6 +105,27 @@ class PronunciationChecks(unittest.TestCase):
         self.assertEqual(restore_spelling("روی میز گذاشته بودند.", "ruye1 mize1 goza$te bud/nd"),
                          "ruye1 miz goza$te bud/nd.")
 
+    def test_ezafe_in_bell_phrases_stops_at_the_end_of_the_subject(self):
+        self.assertEqual(restore_spelling("زنگ تلفن بلند شد.", "z/ng telefon bol/nd $od", preserve_pauses=True),
+                         "z/nge1 telefon bol/nd $od.")
+        self.assertEqual(restore_spelling("زنگ در به صدا درآمد.", "z/ne1 d/r be seda d/ram/d"),
+                         "z/nge1 d/r be seda d/ram/d.")
+        self.assertEqual(restore_spelling("زنگ ساعت خوابم را پاره کرد.", "z/ng sa@/te xab/m ra pare k/rd",
+                                          preserve_pauses=True), "z/nge1 sa@/t, xab/m ra pare k/rd.")
+        self.assertEqual(restore_spelling("زنگ بلند شد.", "z/ng bol/nd $od"), "z/ng bol/nd $od.")
+        self.assertEqual(restore_spelling("زنگ در تلفن همراه پخش شد.", "z/ng d/r telefon h/mrah p/x$ $od"),
+                         "z/ng d/r telefon h/mrah p/x$ $od.")
+        self.assertEqual(restore_spelling("زنگ ساعت هفت به صدا درآمد.", "z/ng sa@/t h/ft be seda d/ram/d"),
+                         "z/ng sa@/t h/ft be seda d/ram/d.")
+
+    def test_subject_boundary_preserves_gemination_and_explicit_ezafe(self):
+        text = "معلم گزارشِ کلاس را نوشت."
+        raw = "mo@/lleme1 gozare$e1 kelas ra neve$t"
+        self.assertEqual(restore_spelling(text, raw, preserve_pauses=True), "mo@/llem, gozare$e1 kelas ra neve$t.")
+        self.assertEqual(restore_spelling(text, raw), "mo@/llem gozare$e1 kelas ra neve$t.")
+        self.assertEqual(restore_spelling("معلمِ کلاس را دیدم.", "mo@/lleme1 kelas ra did/m", preserve_pauses=True),
+                         "mo@/lleme1 kelas ra did/m.")
+
     def test_spelled_sequence_has_one_pronunciation_per_atom(self):
         self.assertEqual(anchor_ipa("اِکس صفر دو نقطه اِم"), "ʔeks sefɾ do noɣte ʔem")
         self.assertEqual(anchor_ipa("میلی ثانیه"), "mili sɒnije")
@@ -126,6 +147,22 @@ class PersianPronunciationIntegration(unittest.TestCase):
 
         torch.set_num_threads(4)
         cls.frontend = PersianFrontend(Path(os.environ["PERSIAN_TTS_ASSETS"]), "cpu")
+
+    def test_linked_nouns_and_separate_subjects_on_synthesis_path(self):
+        cases = (
+            ("زنگ تلفن بلند شد.", "zænɡetelefon"),
+            ("زنگ در به صدا درآمد.", "zænɡedæɾ"),
+            ("معلم معیارنامهٔ نمره‌دهی را روی میز گذاشت و خودش رفت.", "moʔællem, meʔjɒɾnɒmejenomɾedæhi"),
+            ("این معلم معیارنامه نمره دهی را روی میز گذاشت و خودش رفت.", "moʔællem, meʔjɒɾnɒmejenomɾedæhi"),
+            ("مدیر برنامهٔ جلسه را تغییر داد.", "modiɾ, bæɾnɒmejeʤælæse"),
+            ("معلم مدرسه برگهٔ نمره‌دهی را بررسی کرد.", "moʔællememædɾese, bæɾɡejenomɾedæhi"),
+            ("معلمِ کلاس را دیدم.", "moʔællemekelɒs"),
+            ("دیروز، پزشک پروندهٔ بیمار را روی میز گذاشت.", "pezeʃk, pæɾvændejebimɒɾ"),
+        )
+        for text, expected in cases:
+            with self.subTest(text=text):
+                row = phonemize_for_delivery(self.frontend, text, preserve_pauses=True, register="colloquial")
+                self.assertIn(expected, row["ipa"])
 
     def test_reviewed_development_cases_on_synthesis_path(self):
         path = Path(__file__).resolve().parents[2] / "bench" / "persian_pronunciation.json"

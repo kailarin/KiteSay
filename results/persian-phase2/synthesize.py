@@ -78,7 +78,7 @@ def phonemize_with_pauses(frontend, text):
                 return separated
         return row
     try:
-        clauses = [phonemize(frontend, piece)["ipa"].strip() for piece in segments]
+        clauses = [phonemize(frontend, piece, preserve_pauses=True)["ipa"].strip() for piece in segments]
     except ValueError:
         return row
     phrases = [clause.rstrip(".,;?! ") + marks[mark] for clause, mark in zip(clauses, parts[1::2])]

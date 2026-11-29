@@ -47,6 +47,18 @@ COLORS = {"آبی", "بنفش", "خاکستری", "زرد", "سبز", "سرخ", 
           "صورتی", "قرمز", "نارنجی", "نخودی", "کرم"}
 COLOR_NOUNS = {"پرده", "دیوار", "در", "لباس", "کاغذ", "پارچه", "پاکت", "فرش", "پیراهن", "مانتو",
                "کیف", "کفش", "شال", "پالتو", "رنگ", "رنگش", "رنگشان", "رنگشون"}
+BELL_COMPLEMENTS = frozenset("تلفن ساعت در مدرسه خطر هشدار تفریح استراحت".split())
+DETERMINERS = frozenset("این آن همین همان یک هر".split())
+ROLE_HEADS = frozenset("معلم استاد آموزگار دبیر مدیر سرپرست مسئول پزشک پرستار درمانگر داروساز پژوهشگر دانشجو "
+                       "دانش‌آموز کارشناس بازرس حسابرس حسابدار وکیل قاضی سردفتر تعمیرکار تکنسین مهندس راننده "
+                       "مربی داور گوینده خبرنگار مترجم تدوینگر فروشنده کارمند نویسنده معمار نقاش نجار کارگر آشپز".split())
+AFFILIATIONS = frozenset("مدرسه کلاس دانشگاه دانشکده شرکت کارخانه کارگاه اداره مرکز بخش گروه باشگاه بیمارستان تیم شیفت".split())
+OBJECT_HEADS = DETERMINERS | frozenset("معیارنامه برگه فرم کارنامه دفتر دفترچه پرونده نتیجه نمونه گزارش برنامه جدول فهرست "
+                                       "سند نامه قرارداد قطعه دستگاه سفارش ابزار نقشه تصویر متن کتاب یادداشت محصول کلید بسته "
+                                       "رمز شناسه گوشی تلفن مدار مدارک رسید مبلغ هزینه فاکتور آزمون تمرین فایل".split())
+OBJECT_ACTION = re.compile(r"(?:ن?می‌?)?(?:برداشت|آورد|برد|گرفت|دید|نوشت|خواند|گذاشت|داد|کشید|کرد|یافت|"
+                           r"خرید|فروخت|ساخت|فرستاد|پذیرفت|شنید|شمرد|زد)(?:ند)?$")
+DOUBLED_CONSONANT = re.compile(r"([bptdszjhqxgkfvmnlr$SZcC])\1+")
 
 
 def plain(word):
@@ -138,17 +150,22 @@ def contextualize(word, phones, previous, following, *, color_modifier=False):
     return phones
 
 
-def remove_inferred_ezafe(word, phones):
+def remove_inferred_ezafe(word, phones, *, allow_gemination=False):
     if word.endswith(("ِ", "ٔ")):
         return phones
     pattern = stem_pattern(tuple(spellings(word.replace("‌", ""))))
     if pattern is None:
         return phones
+
+    def matches(value):
+        return (pattern.fullmatch(value)
+                or allow_gemination and pattern.fullmatch(DOUBLED_CONSONANT.sub(r"\1", value)))
+
     body = phones.removesuffix("1")
     ending = "ye" if plain(word).endswith(("ه", "ا", "آ", "و", "ی")) else "e"
-    if body.endswith(ending) and pattern.fullmatch(body[:-len(ending)]):
+    if body.endswith(ending) and matches(body[:-len(ending)]):
         body = body[:-len(ending)]
-    if pattern.fullmatch(body):
+    if matches(body):
         # The converter discards this separator but it prevents a lexical
         # final vowel from being interpreted as a new ezafe.
         return body + "‌" if body.endswith(ending) else body
@@ -174,6 +191,44 @@ def blocks_ezafe(keys, index):
         return True
     return (len(following) > 2 and following[0] == "ساعت" and following[1] in HOURS
             and keys[index] not in CLOCK_GOVERNORS and not {"را", "رو"}.intersection(following[2:]))
+
+
+def bell_complement(keys, index):
+    if index + 1 >= len(keys) or keys[index + 1] not in BELL_COMPLEMENTS:
+        return False
+    noun = keys[index + 1]
+    after = keys[index + 2] if index + 2 < len(keys) else ""
+    if noun == "در":
+        return not after or after in {"به", "را", "رو", "خراب", "بلند", "قطع", "سالم"}
+    return noun != "ساعت" or after not in HOURS
+
+
+def subject_boundary(words, keys):
+    """Find a short subject before a separate, marked direct object."""
+    head = int(bool(keys) and keys[0] in DETERMINERS)
+    if len(keys) < head + 4:
+        return None
+    role = keys[head]
+    person = role in ROLE_HEADS or any(role.removesuffix(ending) in ROLE_HEADS
+                                       for ending in ("‌ها", "ها", "ان"))
+    bell = role == "زنگ" and bell_complement(keys, head)
+    if not (person or bell):
+        return None
+    end = head + int(bell or keys[head + 1] in AFFILIATIONS)
+    following = keys[end + 1:]
+    if not following or words[end].endswith(("ِ", "ٔ")):
+        return None
+    if following[0] not in OBJECT_HEADS and not (bell and following[0] in {"خوابم", "خوابمان"}):
+        return None
+    marker = next((i for i, word in enumerate(following[1:6], 1) if word in {"را", "رو"}), None)
+    if marker is None:
+        return None
+    predicate = following[marker + 1:marker + 8]
+    if "و" in predicate:
+        predicate = predicate[:predicate.index("و")]
+    if any(OBJECT_ACTION.fullmatch(word) for word in predicate):
+        return end
+    return None
 
 
 def terminal_marks(text):
@@ -327,9 +382,11 @@ def restore_spelling(text, ge2pe, *, preserve_pauses=False):
             ("،", ",", "؛", ";", ":", ".", "؟", "?", "!", "！", "…"))] + [len(words)]
         start = 0
         end = breaks.pop(0)
+        boundary = subject_boundary(words[start:end], keys[start:end])
         for index, (word, token) in enumerate(zip(words, tokens)):
             if index == end:
                 start, end = end, breaks.pop(0)
+                boundary = subject_boundary(words[start:end], keys[start:end])
             if not WORD.fullmatch(word):
                 continue
             following = keys[index + 1] if index + 1 < end else ""
@@ -353,8 +410,14 @@ def restore_spelling(text, ge2pe, *, preserve_pauses=False):
                 phones = re.sub(r"^k[/eo]r[/eo]?m(?=e?1?$)", "kerem", phones)
             if word != keys[index]:
                 phones = apply_written_vowels(word, phones, bool(following))
-            if following and blocks_ezafe(keys[start:end], index - start):
-                phones = remove_inferred_ezafe(word, phones)
+            is_boundary = index - start == boundary
+            if is_boundary or following and blocks_ezafe(keys[start:end], index - start):
+                phones = remove_inferred_ezafe(word, phones, allow_gemination=is_boundary)
+            if (keys[index] == "زنگ" and bell_complement(keys[:end], index)
+                    and re.fullmatch(r"z/ng?(?:e1?)?", phones)):
+                phones = "z/nge1"
+            if preserve_pauses and is_boundary:
+                mark = ","
             if preserve_pauses and following == "" and punctuation in {"،", "؛", ",", ";", ":"}:
                 phones = phones.removesuffix("1")
                 mark = punctuation.translate(PAUSES)
