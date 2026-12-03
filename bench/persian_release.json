@@ -86,7 +86,7 @@
   {"id": "release-14-006", "domain": "14-services", "family": "reviewed-holdout", "text": "گوینده گفت نام مهمان را روی برگه بنویس تا قبل از شروع برنامه بررسی کنم.", "expected": ["گوینده", "نام مهمان"]},
   {"id": "release-15-001", "domain": "15-everyday-persian", "family": "reviewed-development", "text": "نمی‌دانم، می‌خواهی خودم برم بپرسم؟", "expected": ["نمی دونم", "می خوای"], "expected_ipa": ["nemidunæm", "mixɒj"]},
   {"id": "release-15-002", "domain": "15-everyday-persian", "family": "reviewed-development", "text": "من دیگه از این داستان خسته شدم، می‌شه فردا صحبت کنیم؟", "expected": ["دیگه", "صحبت کنیم"], "expected_ipa": ["diɡe", "sohbæt konim"]},
-  {"id": "release-15-003", "domain": "15-everyday-persian", "family": "reviewed-holdout", "text": "یادت باشه ساعت سه بهم زنگ بزنی، من اون موقع خونه‌ام.", "expected": ["ساعت سه", "زنگ بزنی"], "expected_ipa": ["sɒʔæt", "zænɡ"]},
+  {"id": "release-15-003", "domain": "15-everyday-persian", "family": "reviewed-holdout", "text": "یادت باشه ساعت سه بهم زنگ بزنی، من اون موقع خونه‌ام.", "expected": ["ساعت سه", "زنگ بزنی"], "expected_ipa": ["sɒʔæt se", "zænɡ"]},
   {"id": "release-15-004", "domain": "15-everyday-persian", "family": "reviewed-holdout", "text": "او مَرد را صدا زد، ولی پرنده همان موقع مُرد.", "expected": ["مرد", "مرد"], "expected_ipa": ["mæɾd", "moɾd"]},
   {"id": "release-15-005", "domain": "15-everyday-persian", "family": "reviewed-holdout", "text": "این کرم ضدآفتاب مال منه، کرم ابریشم رو به باغ ببر.", "expected": ["کرم ضدآفتاب", "کرم ابریشم"], "expected_ipa": ["keɾem", "keɾm"]},
   {"id": "release-15-006", "domain": "15-everyday-persian", "family": "reviewed-holdout", "text": "خیلی خب، نمی‌دونم باز فردا دیر می‌رسی یا امروز؟", "expected": ["نمی دونم"], "expected_ipa": ["nemidunæm"]},
@@ -97,7 +97,7 @@
   {"id": "release-15-011", "domain": "15-everyday-persian", "family": "reviewed-holdout", "text": "شمارهٔ پیگیری ۰۹۰۰۷ رو یادداشت کن، فردا بهم بگو.", "expected": ["صفر نه صفر صفر هفت"], "expected_ipa": ["sefɾ noh sefɾ sefɾ hæft"]},
   {"id": "release-15-012", "domain": "15-everyday-persian", "family": "reviewed-holdout", "text": "یادم رفت بگم، فردا صبح ساعت ۰۸:۰۵ راه می‌افتیم.", "expected": ["ساعت هشت و پنج دقیقه"], "expected_ipa": ["sɒʔæte hæʃt"]},
   {"id": "release-15-013", "domain": "15-everyday-persian", "family": "reviewed-holdout", "text": "براش نوشتم «باشه!» و گوشی رو گذاشتم کنار.", "expected": ["باشه"], "expected_ipa": ["bɒʃe"]},
-  {"id": "release-15-014", "domain": "15-everyday-persian", "family": "reviewed-holdout", "text": "لباسِ آبیِ خواهرم کنار درِ ورودی بود.", "expected": ["لباس آبی", "در ورودی"], "expected_ipa": ["lebɒse ʔɒbije"]},
+  {"id": "release-15-014", "domain": "15-everyday-persian", "family": "reviewed-holdout", "text": "لباسِ آبیِ خواهرم کنار درِ ورودی بود.", "expected": ["لباس آبی", "در ورودی"], "expected_ipa": ["lebɒse ʔɒbije", "kenɒɾedæɾevoɾudi"]},
   {"id": "release-15-015", "domain": "15-everyday-persian", "family": "reviewed-holdout", "text": "هنوز نرفتم خونه؛ اگه کاری داری، پنج دقیقه صبر کن.", "expected": ["خونه", "پنج دقیقه"], "expected_ipa": ["xune", "pænʤ dæɣiɣe"]},
   {"id": "release-15-016", "domain": "15-everyday-persian", "family": "reviewed-holdout", "text": "شمارهٔ نمونه رو ۰۰۵۲ بنویس، صفرهای اولش لازمه.", "expected": ["صفر صفر پنج دو"], "expected_ipa": ["sefɾ sefɾ pænʤ do"]},
   {"id": "release-07-008", "domain": "07-economics-management-finance", "family": "reviewed-holdout", "text": "تَسْهیلات را تا آخر ماه تمدید کردند.", "expected": ["تسهیلات"], "expected_ipa": ["tæshilɒt"]}

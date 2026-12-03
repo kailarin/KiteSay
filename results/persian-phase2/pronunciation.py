@@ -199,6 +199,14 @@ def remove_inferred_ezafe(word, phones, *, allow_gemination=False):
     return phones
 
 
+def repair_ezafe_form(word, phones):
+    if not phones.endswith("eye1") or word.endswith(("ه", "ا", "آ", "و", "ی")):
+        return phones
+    pattern = stem_pattern(tuple(spellings(word.replace("‌", ""))))
+    stem = phones.removesuffix("eye1")
+    return stem + "e1" if pattern and pattern.fullmatch(stem) else phones
+
+
 def color_predicate(keys, index):
     return (index > 0 and index + 1 < len(keys) and keys[index] in COLORS
             and keys[index + 1] in COPULAS
@@ -493,6 +501,8 @@ def restore_spelling(text, ge2pe, *, preserve_pauses=False):
                 phones = re.sub(r"^k[/eo]r[/eo]?m(?=e?1?$)", "kerem", phones)
             if word != keys[index]:
                 phones = apply_written_vowels(word, phones, bool(following))
+            if following:
+                phones = repair_ezafe_form(keys[index], phones)
             if (word == "کَند" and index >= start + 2 and not following
                     and keys[index - 1] in {"را", "رو"} and keys[index - 2] in DIGGING_OBJECTS
                     and not SUBJUNCTIVE_CUES.intersection(keys[start:index - 2]) and phones == "k/n/d"):

@@ -175,6 +175,11 @@ class PronunciationChecks(unittest.TestCase):
         self.assertEqual(restore_spelling(text, "xob، biya؛ h/minja", preserve_pauses=True),
                          "xob, biya; h/minja.")
 
+    def test_ezafe_after_a_consonant_has_no_extra_glide(self):
+        self.assertEqual(restore_spelling("کنار پنجره", "kenareye1 p/nj/re"), "kenare1 p/nj/re")
+        self.assertEqual(restore_spelling("پشت در", "po$teye1 d/r"), "po$te1 d/r")
+        self.assertEqual(restore_spelling("خانه همسایه", "xaneye1 h/msaye"), "xaneye1 h/msaye")
+
 
 @unittest.skipUnless(os.environ.get("PERSIAN_TTS_ASSETS"), "requires the local Persian G2P assets")
 class PersianPronunciationIntegration(unittest.TestCase):
@@ -194,6 +199,7 @@ class PersianPronunciationIntegration(unittest.TestCase):
             ("مدیر برنامهٔ جلسه را تغییر داد.", "modiɾ, bæɾnɒmejeʤælæse"),
             ("معلم مدرسه برگهٔ نمره‌دهی را بررسی کرد.", "moʔællememædɾese, bæɾɡejenomɾedæhi"),
             ("معلمِ کلاس را دیدم.", "moʔællemekelɒs"),
+            ("لباسِ آبیِ خواهرم کنار درِ ورودی بود.", "kenɒɾedæɾevoɾudi"),
             ("دیروز، پزشک پروندهٔ بیمار را روی میز گذاشت.", "pezeʃk, pæɾvændejebimɒɾ"),
         )
         for text, expected in cases:
