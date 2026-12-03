@@ -1,9 +1,11 @@
 import argparse
 from bisect import bisect_right
+from functools import lru_cache
 import json
 import re
 import time
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import torch
@@ -12,7 +14,7 @@ from audio_io import match_speech_level, playback_gain, speech_level, write_wav
 from learned_delivery import load_accent
 from learned_timing import load_timing
 from math_reading import DELIMITED_MATH, SYMBOL_NAMES
-from multilingual import ForeignSpeech, VoiceRouter, tag_spans
+from multilingual import ForeignSpeech, VoiceRouter, spoken_letter, tag_spans
 from persian_runtime import apply_weights, load_start, mix_voice
 from prepare import PersianFrontend, SR
 from programming_reading import code_line_markup, code_regions
@@ -263,6 +265,58 @@ def phonemize_plan(frontend, planned, *, preserve_pauses, register, split_docume
             yield (text, style, intensity), row
 
 
+@lru_cache(maxsize=2)
+def english_phonemizer(locale):
+    from misaki.espeak import EspeakFallback
+    return EspeakFallback(british=locale == "en-GB")
+
+
+def shared_speaker_plan(args, router, planned, frontend, vocab):
+    for text, style, intensity in planned:
+        rows = []
+        spans = router.plan(text)
+        if not any(has_spoken_content(span.text) for span in spans):
+            continue
+        for span in spans:
+            written = span.text.strip()
+            if span.locale == "fa" and has_spoken_content(written):
+                rows.extend(row for _, row in phonemize_plan(
+                    frontend, [(written, style, intensity)], preserve_pauses=args.preserve_pauses,
+                    register=args.register, split_document=args.text_file is not None))
+                continue
+            if span.locale == "fa":
+                phones = "".join(c for c in written.translate(FOREIGN_PUNCTUATION) if c in vocab)
+            elif span.locale in {"en-US", "en-GB"}:
+                token = SimpleNamespace(text=spoken_letter(span.locale, written.translate(FOREIGN_PUNCTUATION)))
+                phones, _ = english_phonemizer(span.locale)(token)
+                if not phones or set(phones) - vocab.keys():
+                    raise ValueError(f"unpronounceable English text for the shared speaker: {written}")
+            else:
+                raise ValueError(f"shared speaker does not support {span.locale}")
+            if phones:
+                rows.append(dict(normalized=written, ipa=phones))
+        # Keep a switch inside one decoder pass whenever it fits the acoustic context.
+        group = []
+        length = 0
+        for row in rows:
+            size = len(row["ipa"])
+            if size > 510:
+                raise ValueError("phoneme sequence exceeds 510 symbols; shorten the segment")
+            if group and length + 1 + size > 510:
+                yield combine_shared_rows(group, style, intensity)
+                group, length = [], 0
+            length += size + bool(group)
+            group.append(row)
+        if group:
+            yield combine_shared_rows(group, style, intensity)
+
+
+def combine_shared_rows(group, style, intensity):
+    written = re.sub(r" +(?=[،؛؟.,;:!?…])", "", " ".join(row["normalized"] for row in group))
+    phones = re.sub(r" +(?=[.,;:!?…])", "", " ".join(row["ipa"] for row in group))
+    return (written, style, intensity), dict(normalized=written, ipa=phones)
+
+
 def render_multilingual(args, router, planned, frontend, model, voice, accent, timing):
     phrases, metadata, normalized, ipa, stats = [], [], [], [], []
     with ForeignSpeech(router.manifest, args.foreign_python) as foreign:
@@ -348,6 +402,8 @@ def main():
     parser.add_argument("--foreign-voices", type=Path,
                         help="local voice manifest; enables language switches and inline [[locale:text]]")
     parser.add_argument("--foreign-default", default="en-US", help="locale for ambiguous Latin text")
+    parser.add_argument("--shared-speaker", action="store_true",
+                        help="read Persian and English with one voice and one acoustic model")
     parser.add_argument("--foreign-python", type=Path,
                         default=Path(__file__).resolve().parents[2] / ".venv/bin/python",
                         help="Python executable with the local ONNX voice runtime")
@@ -355,6 +411,8 @@ def main():
     parser.add_argument("--speed", type=float, default=1.0,
                         help="speech rate from 0.5 to 2.0; 1.0 uses the model's default timing")
     args = parser.parse_args()
+    if args.shared_speaker and not args.foreign_voices:
+        parser.error("--shared-speaker requires --foreign-voices for language routing")
     output = args.out.resolve()
     inputs = (args.text_file, args.dialogue, args.checkpoint, args.voice_file, args.accent_model, args.timing_model,
               args.foreign_voices)
@@ -393,7 +451,7 @@ def main():
     accent = load_accent(args.accent_model, args.device) if args.accent_model else None
     timing = load_timing(args.timing_model, args.device) if args.timing_model else None
 
-    if router:
+    if router and not args.shared_speaker:
         try:
             result = render_multilingual(args, router, planned, frontend, model, voice, accent, timing)
         except (ValueError, OSError) as error:
@@ -402,12 +460,16 @@ def main():
         return
 
     timings = []
-    repeats = 4 if len(planned) == 1 else 1
+    repeats = 4 if len(planned) == 1 and not args.shared_speaker else 1
     for repeat in range(repeats):
         start = time.perf_counter()
         try:
-            delivered = list(phonemize_plan(frontend, planned, preserve_pauses=args.preserve_pauses,
-                                            register=args.register, split_document=args.text_file is not None))
+            delivered = (list(shared_speaker_plan(args, router, planned, frontend, model.vocab))
+                         if args.shared_speaker else
+                         list(phonemize_plan(frontend, planned, preserve_pauses=args.preserve_pauses,
+                                             register=args.register, split_document=args.text_file is not None)))
+            if not delivered:
+                raise ValueError("no readable utterances")
         except ValueError as error:
             parser.error(str(error))
         phonemized = time.perf_counter()
@@ -431,7 +493,8 @@ def main():
                           audio_seconds=len(audio)/SR,
                           peak=max(stats["peak"] for _, stats in rendered),
                           clipped_samples=sum(stats["clipped_samples"] for _, stats in rendered), output_gain=gain,
-                          timings=timings),ensure_ascii=False))
+                          timings=timings, **({"speaker_mode": "shared"} if args.shared_speaker else {})),
+                     ensure_ascii=False))
 
 
 if __name__=="__main__":

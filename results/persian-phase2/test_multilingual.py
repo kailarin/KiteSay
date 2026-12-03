@@ -9,7 +9,7 @@ import numpy as np
 
 from audio_io import match_speech_level, speech_level
 from multilingual import ForeignSpeech, VoiceRouter
-from synthesize import split_long_piece, utterances
+from synthesize import shared_speaker_plan, split_long_piece, utterances
 
 
 class MultilingualChecks(unittest.TestCase):
@@ -87,6 +87,22 @@ class MultilingualChecks(unittest.TestCase):
                             ("[[fr-FR:...]]", "needs readable text")):
             with self.subTest(text=text), self.assertRaisesRegex(ValueError, error):
                 self.router.plan(text)
+
+    def test_shared_speaker_combines_both_languages_before_synthesis(self):
+        options = SimpleNamespace(preserve_pauses=True, register="verbatim", text_file=None)
+        phones = dict.fromkeys("u goftzˈɛd?")
+        planned = [("او گفت [[en-GB:Z]]؟", "neutral", .8)]
+        row = dict(normalized="او گفت", ipa="u goft")
+        with patch("synthesize.phonemize_plan", return_value=[(None, row)]):
+            delivered = list(shared_speaker_plan(options, self.router, planned, None, phones))
+        self.assertEqual(len(delivered), 1)
+        self.assertEqual(delivered[0][1]["normalized"], "او گفت Z؟")
+        self.assertRegex(delivered[0][1]["ipa"], r"^u goft zˈ?ɛd\?$")
+
+    def test_shared_speaker_rejects_an_unsupported_language(self):
+        planned = [("[[fr-FR:bonjour]]", "neutral", .8)]
+        with self.assertRaisesRegex(ValueError, "does not support fr-FR"):
+            list(shared_speaker_plan(None, self.router, planned, None, {}))
 
 
 if __name__ == "__main__":

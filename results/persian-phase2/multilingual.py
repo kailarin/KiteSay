@@ -311,6 +311,15 @@ class VoiceRouter:
         return spans
 
 
+def spoken_letter(locale, text):
+    letter = re.fullmatch(r"([a-zA-Z])([.,:;?!…]*)", text) if locale.startswith("en-") else None
+    if not letter:
+        return text
+    value = letter[1].lower()
+    name = "zed" if value == "z" and locale == "en-GB" else ENGLISH_LETTERS[value]
+    return name + letter[2]
+
+
 class ForeignSpeech:
     def __init__(self, manifest, python):
         command = [str(python), str(Path(__file__).with_name("foreign_voice_worker.py")), str(manifest)]
@@ -334,11 +343,7 @@ class ForeignSpeech:
         self.close()
 
     def _render(self, locale, text, speed):
-        letter = re.fullmatch(r"([a-zA-Z])([.,:;?!…]*)", text) if locale.startswith("en-") else None
-        if letter:
-            value = letter[1].lower()
-            name = "zed" if value == "z" and locale == "en-GB" else ENGLISH_LETTERS[value]
-            text = name + letter[2]
+        text = spoken_letter(locale, text)
         try:
             self.worker.stdin.write(json.dumps({"locale": locale, "text": text, "speed": speed}) + "\n")
             self.worker.stdin.flush()
