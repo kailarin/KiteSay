@@ -17,6 +17,16 @@ from synthesize import colloquial_pronunciation, colloquial_text, main, split_lo
 
 
 class ProsodyChecks(unittest.TestCase):
+    def test_document_split_preserves_implicit_and_explicit_ezafe(self):
+        prefix = "شرح مختصر " * 5
+        for phrase in ("زنگ تلفن", "کتابِ من", "برگهٔ تمرین", "خانه‌ی همسایه"):
+            with self.subTest(phrase=phrase):
+                text = prefix + phrase + " در ادامهٔ متن آمده بود."
+                limit = len(prefix) + phrase.index(" ")
+                chunks = list(split_long_piece(text, limit))
+                self.assertEqual(" ".join(chunks), text)
+                self.assertEqual(sum(phrase in chunk for chunk in chunks), 1)
+
     def test_dots_in_clock_notation_do_not_split_the_sentence(self):
         source = "زمان تحویل ۷:۳۰ p.m. درج شد. جلسه پایان یافت."
         self.assertEqual(split_sentences(source), ["زمان تحویل ۷:۳۰ p.m. درج شد.", "جلسه پایان یافت."])

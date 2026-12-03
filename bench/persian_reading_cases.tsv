@@ -1,0 +1,88 @@
+family	text	expect
+short-vowels	این گُل را دید.	ɡol
+short-vowels	این گِل را دید.	ɡel
+short-vowels	گفت که او مُرد.	moɾd
+short-vowels	گفت که او مَرد است.	mæɾd
+short-vowels	روی خاک کِشت کرد.	keʃt
+short-vowels	او را کُشت.	koʃt
+short-vowels	با مُهر امضا کرد.	mohɾ
+short-vowels	از مِهر حرف زد.	mehɾ
+short-vowels	سِحر پایان یافت.	sehɾ
+short-vowels	سَحر آمد.	sæhæɾ
+short-vowels	کُند می‌رود.	kond
+short-vowels	او خاک را کَند.	kænd
+short-vowels	دِل پرنده تند می‌زد.	del
+short-vowels	قِسم دیگری پیدا شد.	ɣesm
+short-vowels	این تَخت آماده است.	tæxt
+short-vowels	نتیجه مُختصر بود.	moxtæsæɾ
+short-vowels	رونوشت لازم است.	ɾuneveʃt
+short-vowels	در گُزینش دقت کرد.	ɡozineʃ
+shadda	تَشَکُّر کرد.	tæʃækk[oæ]ɾ
+shadda	مُعَرِّف را باز کن.	moʔæɾɾef
+shadda	کاملاً مُشَخَّص بود.	moʃæxxæs
+shadda	تَصَوُّر دقیق بود.	tæsævvoɾ
+shadda	قِصّه را شنید.	ɣesse
+shadda	دُکّان تعطیل شد.	dokkɒn
+shadda	اَوَّل رسید.	ʔævvæl
+shadda	زمانِ مُقَرَّر رسید.	moɣæɾɾæɾ
+half-space	گفت که هیچ‌کس نرسید.	hiʧ\s*kæs
+half-space	هم‌زمان کار شروع شد.	hæmzæmɒn
+half-space	این راهِ رفت‌وآمد بود.	ɾæft\s*(?:o|væ)\s*ʔ?ɒmæd
+half-space	دست‌نوشته را خواند.	dæst\s*neveʃte
+half-space	دانش‌آموز آمد.	dɒneʃ[ ʔ]*ɒmuz
+half-space	صبر کرد تا شاه‌کلید رسید.	ʃɒhkelid
+half-space	این کلمه را دوباره می‌خواند.	mixɒnæd
+half-space	گفت که بازمی‌گردد.	bɒz\s*miɡæɾdæd
+consonants	تسهیلاتشان تمدید شد.	tæshilɒt
+consonants	تَسْهیلات ثبت شد.	tæshilɒt
+consonants	اکسیژن در گزارش بود.	ʔoksiʒen
+consonants	اکسیژن‌خواهی توضیح داده شد.	ʔoksiʒen\s*xɒhi
+consonants	بازرسی هواپیما تمام شد.	bɒzɾæsi
+consonants	در باغ گلخانه ساختند.	ɡolxɒne
+consonants	آبگیر را تمیز کردند.	ʔɒbɡiɾ
+consonants	دَشتْبان آمد.	dæʃtbɒn
+consonants	او از پله‌ها برگشت.	bæɾɡæʃt
+consonants	پشت‌بام خیس بود.	poʃt\s*bɒm
+consonants	مدرک را تحویل داد.	mædɾæk
+consonants	تلفن زنگ زد.	zænɡ\s+zæd
+consonants	معیار را در دفتر نوشت.	meʔjɒɾ
+consonants	شِش‌ضلعی را رسم کرد.	ʃeʃ\s*z(el|æl)ʔi
+consonants	جُزء را نوشت.	ʤozʔ
+consonants	هیئت را دعوت کرد.	hejʔæt
+consonants	ژاله به جلسه رسید.	ʒɒle
+consonants	روی صندلی نشست.	sændæli
+ezafe	زنگ تلفن بلند شد.	zænɡe\s*telefon
+ezafe	زنگِ تلفن بلند شد.	zænɡe\s*telefon
+ezafe	صدای زنگ تلفن را شنید.	sedɒje\s*zænɡe\s*telefon
+ezafe	زنگ در به صدا درآمد.	zænɡe\s*dæɾ
+ezafe	زنگ ساعت خوابم را پاره کرد.	zænɡe\s*sɒʔæt,\s*xɒbæm
+ezafe	درِ خانهٔ بزرگ باز بود.	dæɾe\s*xɒneː?je\s*bozoɾɡ
+ezafe	کتابِ من را بده.	ketɒbe\s*mæn
+ezafe	کفشِ بچه‌ها کنار در بود.	kæfʃe\s*bæʧʧe
+ezafe	مویِ سفید را کوتاه کرد.	muje\s*sefid
+ezafe	آبیِ دریا را ببین.	ʔɒbije\s*dæɾjɒ
+ezafe	پرتوِ صبح را دیدم.	pæɾtoje\s*sobh
+ezafe	پشتِ در منتظر بود.	poʃte\s*dæɾ
+ezafe	کیسهٔ آرد را آورد.	kiseje\s*ʔɒɾd
+ezafe	گربهٔ همسایه برگشت.	ɡoɾbeje\s*hæmsɒje
+ezafe	با خانه‌ی کوچک کنار آمد.	xɒneje\s*kuʧæk
+ezafe	خانهٔ نو را دیدم.	xɒneje\s*no(?:w)?
+boundary	معلم معیارنامهٔ نمره‌دهی را روی میز گذاشت.	moʔællem,\s*meʔjɒɾ
+boundary	این معلم معیارنامه نمره دهی را برداشت.	moʔællem,\s*meʔjɒɾ
+boundary	مدیر برنامهٔ جلسه را تغییر داد.	modiɾ,\s*bæɾnɒme
+boundary	پزشک پروندهٔ بیمار را آورد.	pezeʃk,\s*pæɾvænd
+boundary	خبرنگار گزارشِ جلسه را نوشت.	xæbæɾneɡɒɾ,\s*ɡozɒɾeʃe
+boundary	معلم مدرسه برگهٔ نمره‌دهی را بررسی کرد.	moʔællememædɾese,\s*bæɾɡe
+boundary	معلمِ کلاس را دیدم.	moʔælleme\s*kelɒs
+boundary	در خانه کار را تمام کردیم.	dæɾ\s+xɒne\s+kɒɾ
+punctuation	صبور باش؛ چراغ هنوز روشن است.	bɒʃ;\s*ʧeɾɒɣ
+punctuation	آرام باش، الان می‌رسم.	bɒʃ,\s*ʔ?ælɒn
+punctuation	فرید رسید؟	ɾesid\?
+punctuation	باشه… منتظر می‌مونم.	bɒʃe…
+punctuation	واقعاً رسید؟!	ɾesid\?!
+punctuation	گفت: «فردا برمی‌گردم.»	ɡoft:
+punctuation	نه—همین حالا بیا.	næ\s*—
+punctuation	این بار، نه دفعهٔ بعد.	bɒɾ,\s*næ
+arabic-forms	مُصَدِّق را صدا كرد.	mosæddeɣ
+arabic-forms	اين كيف را برد.	kif
+arabic-forms	آموزگار نتيجهٔ آزمايش را خواند.	nætiʤeje\s*ʔɒzmɒjeʃ

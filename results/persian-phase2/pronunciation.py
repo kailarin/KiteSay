@@ -5,6 +5,7 @@ import unicodedata
 from functools import lru_cache
 
 SHORT_VOWELS = {"َ": "/", "ِ": "e", "ُ": "o", "ْ": ""}
+EXPLICIT_MARKS = frozenset(SHORT_VOWELS) | {"ّ", "ٔ"}
 LETTERS = dict(zip("بپتثجحخدذرزسشصضطظعغفقکلمنه", "bptsjhxdzrzs$sztz@qfqklmnh", strict=True))
 LETTERS.update({
     "ژ": "(?:Z|zh|;)", "چ": "(?:[cC]|ch)",
@@ -59,6 +60,10 @@ OBJECT_HEADS = DETERMINERS | frozenset("معیارنامه برگه فرم کا�
 OBJECT_ACTION = re.compile(r"(?:ن?می‌?)?(?:برداشت|آورد|برد|گرفت|دید|نوشت|خواند|گذاشت|داد|کشید|کرد|یافت|"
                            r"خرید|فروخت|ساخت|فرستاد|پذیرفت|شنید|شمرد|زد)(?:ند)?$")
 DOUBLED_CONSONANT = re.compile(r"([bptdszjhqxgkfvmnlr$SZcC])\1+")
+LEXICAL_VOWELS = {"پرتو": "o", "آهو": "u", "بازو": "u", "آرزو": "u"}
+DIGGING_OBJECTS = {"خاک", "زمین", "چاله", "چاه", "گودال", "کانال", "حفره"}
+SUBJUNCTIVE_CUES = {"باید", "شاید", "اگر", "تا", "کاش", "لازم", "بتواند", "توانست"}
+REACH_PAST = re.compile(r"(?:ن?(?:می‌?)?)رسید(?:م|ی|یم|ید|ند|ن)?$")
 
 
 def plain(word):
@@ -89,7 +94,11 @@ def stem_pattern(groups):
         consonant = LETTERS[group[0]]
         if group[0] == "ه" and index == len(groups) - 1 and index:
             consonant = "[he]"
-        pattern += f"({consonant})([/eo]?)"
+        if "ّ" in group and group[0] not in "اآ":
+            name = f"letter{index}"
+            pattern += f"(?P<{name}>{consonant})(?P={name})?([/eo]?)"
+        else:
+            pattern += f"({consonant})([/eo]?)"
     return re.compile(pattern)
 
 
@@ -114,15 +123,31 @@ def apply_written_vowels(word, phones, joins):
                 candidates[shorter] = candidate
         if len(candidates) == 1:
             match = next(iter(candidates.values()))
+    if not match and word.endswith("ء"):
+        match = inflected.fullmatch(phones + "@")
     if not match:
         return phones
 
+    long_alef = {i for i in range(1, len(groups)) if groups[i][0] == "ا" and "ّ" in groups[i - 1]
+                 and not SHORT_VOWELS.keys() & set(groups[i - 1])}
+    lexical_vowel = (LEXICAL_VOWELS.get(plain(word))
+                     if joins and groups[-1][0] == "و" and "ِ" in groups[-1] else None)
     result = []
     for index, group in enumerate(groups):
         stem, vowel = match.group(2 * index + 1, 2 * index + 2)
         for mark in group[1:]:
             if mark in SHORT_VOWELS and not (joins and index == len(groups) - 1 and mark == "ِ"):
                 vowel = SHORT_VOWELS[mark]
+        if "ّ" in group and group[0] not in "اآ":
+            stem *= 2
+        if index + 1 in long_alef:
+            vowel = ""
+        if index in long_alef:
+            stem, vowel = "a", ""
+        if lexical_vowel and index == len(groups) - 2 and not SHORT_VOWELS.keys() & set(group):
+            vowel = ""
+        if lexical_vowel and index == len(groups) - 1:
+            stem, vowel = lexical_vowel, ""
         result.append(stem + vowel)
     suffix = match.groups()[-1] or ""
     if joins and groups[-1][0] == "ه" and "ٔ" in groups[-1]:
@@ -136,6 +161,8 @@ def apply_written_vowels(word, phones, joins):
 
 
 def contextualize(word, phones, previous, following, *, color_modifier=False):
+    if REACH_PAST.fullmatch(word):
+        phones = re.sub(r"r[/o](?=sid)", "re", phones)
     if word == "مرد" and following in COPULAS:
         return re.sub(r"^m[/eo]rde?1?$", "m/rd", phones)
     if word == "مرد" and (following in NOUN_MODIFIERS or previous in {"هر", "یک"}):
@@ -203,6 +230,19 @@ def bell_complement(keys, index):
     return noun != "ساعت" or after not in HOURS
 
 
+def written_link_spans(text):
+    """Keep written ezafe and established noun complements together in documents."""
+    words = tuple(WORD.finditer(text))
+    keys = [plain(word[0]) for word in words]
+    for i, (head, dependent) in enumerate(zip(words, words[1:])):
+        gap = text[head.end():dependent.start()]
+        if not gap or gap.strip(" \t\u00a0\u202f"):
+            continue
+        if (head[0].endswith(("ِ", "ٔ", "ه‌ی"))
+                or keys[i] == "زنگ" and bell_complement(keys, i)):
+            yield head.start(), dependent.end()
+
+
 def subject_boundary(words, keys):
     """Find a short subject before a separate, marked direct object."""
     head = int(bool(keys) and keys[0] in DETERMINERS)
@@ -253,7 +293,7 @@ def pronunciation_prompt(text):
     return text.removesuffix(":").rstrip() or text
 
 
-def align_written_words(written, tokens):
+def align_written_words(written, tokens, *, compound_boundaries=None):
     """Resolve selective half-space splits if their phone groups agree."""
     if len(written) == len(tokens):
         return written
@@ -288,10 +328,52 @@ def align_written_words(written, tokens):
             score, rest = align(word_index + consumed, end)
             score += matching + int(consumed > 1)
             if rest is not None and score > best_score:
-                best_score, best = score, pieces + rest
+                boundaries = (len(pieces) > 1,) * (len(pieces) - 1) + (False,)
+                best_score, best = score, tuple(zip(pieces, boundaries, strict=True)) + rest
         return best_score, best
 
-    return align(0, 0)[1] or ()
+    result = align(0, 0)[1] or ()
+    if compound_boundaries is not None:
+        compound_boundaries.update(i for i, (_, internal) in enumerate(result) if internal)
+    return tuple(word for word, _ in result)
+
+
+def marked_word_matches(word, token):
+    word = word.strip(EDGE)
+    if not EXPLICIT_MARKS.intersection(word):
+        return None
+    pattern = stem_pattern(tuple(spellings(word.replace("‌", ""))))
+    if pattern is None:
+        return None
+    token = PHONE_MARKS.sub("", token).removesuffix("1")
+    return bool(pattern.fullmatch(token) or token.endswith("ye") and pattern.fullmatch(token[:-2]))
+
+
+def unmatched_marked_words(text, phones):
+    """Return suspect indices, or None if the words and phone tokens cannot align."""
+    written = text.split()
+    tokens = phones.split()
+    if not any(EXPLICIT_MARKS.intersection(word) for word in written):
+        return []
+    if len(written) != len(tokens):
+        return None
+    return [i for i, (word, phone) in enumerate(zip(written, tokens, strict=True))
+            if marked_word_matches(word, phone) is False]
+
+
+def recover_marked_words(text, original, alternate, mismatches):
+    """Replace mismatched marked tokens when an unmarked reading fits their letters."""
+    written = text.split()
+    replacement = alternate.split()
+    if len(replacement) != len(written):
+        return original
+    if mismatches is None:
+        return original if unmatched_marked_words(text, alternate) else alternate
+    tokens = original.split()
+    for i in mismatches:
+        if marked_word_matches(written[i], replacement[i]):
+            tokens[i] = replacement[i]
+    return " ".join(tokens)
 
 
 def repair_semicolon(text, ge2pe):
@@ -373,7 +455,8 @@ def restore_spelling(text, ge2pe, *, preserve_pauses=False):
     tokens = ge2pe.split()
     if not written or not tokens:
         return ge2pe
-    written = align_written_words(written, tokens)
+    compound_boundaries = set()
+    written = align_written_words(written, tokens, compound_boundaries=compound_boundaries)
     if written:
         words = [part.strip(EDGE) for part in written]
         keys = [plain(word) for word in words]
@@ -410,8 +493,16 @@ def restore_spelling(text, ge2pe, *, preserve_pauses=False):
                 phones = re.sub(r"^k[/eo]r[/eo]?m(?=e?1?$)", "kerem", phones)
             if word != keys[index]:
                 phones = apply_written_vowels(word, phones, bool(following))
+            if (word == "کَند" and index >= start + 2 and not following
+                    and keys[index - 1] in {"را", "رو"} and keys[index - 2] in DIGGING_OBJECTS
+                    and not SUBJUNCTIVE_CUES.intersection(keys[start:index - 2]) and phones == "k/n/d"):
+                phones = "k/nd"
+            if word.removesuffix("ِ") == "مدرک":
+                phones = re.sub(r"^m/drek(?=e?1?$)", "m/dr/k", phones)
+            if word in {"بایست", "بایستید"} and marks and not following:
+                phones = re.sub(r"^bayest(?=(?:id)?$)", "bayist", phones)
             is_boundary = index - start == boundary
-            if is_boundary or following and blocks_ezafe(keys[start:end], index - start):
+            if is_boundary or index in compound_boundaries or following and blocks_ezafe(keys[start:end], index - start):
                 phones = remove_inferred_ezafe(word, phones, allow_gemination=is_boundary)
             if (keys[index] == "زنگ" and bell_complement(keys[:end], index)
                     and re.fullmatch(r"z/ng?(?:e1?)?", phones)):

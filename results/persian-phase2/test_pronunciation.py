@@ -9,7 +9,10 @@ from prepare import PersianFrontend
 from assess_domain_scale import missing_sequence, normalized_phones, normalized_words
 from assess_pronunciation import assess_case
 from domain_benchmark_cases import fixed_finance_cases
-from pronunciation import align_written_words, pronunciation_prompt, restore_spelling, unexpected_repetition
+from pronunciation import (
+    align_written_words, pronunciation_prompt, recover_marked_words, restore_spelling, unexpected_repetition,
+    unmatched_marked_words,
+)
 from spoken_text import anchor_ipa
 from synthesize import phonemize_for_delivery, synthesis_pieces, utterances
 
@@ -48,6 +51,40 @@ class PronunciationChecks(unittest.TestCase):
                          "@u m/rd @/st o @u mord.")
         self.assertEqual(restore_spelling("جای گُل و گِل", "jaye1 gel o gol"), "jaye1 gol o gel")
         self.assertEqual(restore_spelling("اِشکال", "@/$kal"), "@e$kal")
+
+    def test_explicit_shadda_recovers_gemination_without_doubling_it_twice(self):
+        for phonemes in ("t/$/kor k/rd", "t/$/kkor k/rd"):
+            self.assertEqual(restore_spelling("تَشَکُّر کرد.", phonemes), "t/$/kkor k/rd.")
+        self.assertEqual(restore_spelling("جُزء را نوشت.", "joz ra neve$t"), "joz@ ra neve$t.")
+
+    def test_recovery_replaces_only_the_corrupt_marked_word(self):
+        text = "گفت برگهٔ تمرین رسید."
+        original = "goft b/reye1 t/mrin resid"
+        alternate = "gof b/rgeye1 t/mrin resid"
+        indices = unmatched_marked_words(text, original)
+        self.assertEqual(indices, [1])
+        self.assertEqual(recover_marked_words(text, original, alternate, indices), "goft b/rgeye1 t/mrin resid")
+
+    def test_half_space_joins_do_not_create_ezafe(self):
+        self.assertEqual(restore_spelling("پشت‌بام خیس بود.", "po$te1 bam xis bud"), "po$t bam xis bud.")
+
+    def test_long_vowels_and_literal_consonants_before_ezafe(self):
+        examples = (
+            ("دُکّان تعطیل شد.", "dokk/n t/@til $od", "dokkan t/@til $od."),
+            ("پرتوِ صبح را دیدم.", "p/rtove1 sobh ra did/m", "p/rtoye1 sobh ra did/m."),
+            ("پرتوِ صبح را دیدم.", "p/rtooye1 sobh ra did/m", "p/rtoye1 sobh ra did/m."),
+            ("گاوِ همسایه برگشت.", "gave1 h/msaye b/rga$t", "gave1 h/msaye‌ b/rga$t."),
+            ("او خاک را کَند.", "@u xak ra k/n/d", "@u xak ra k/nd."),
+            ("باید خاک را کَند.", "bay/d xak ra k/n/d", "bay/d xak ra k/n/d."),
+            ("آن‌طرفِ میدان بایست.", "ant/r/fe1 meydan bayest", "ant/r/fe1 meydan bayist."),
+            ("بایست این کار را می‌کرد.", "bayest @in kar ra mik/rd", "bayest @in kar ra mik/rd."),
+            ("هنوز نرسید؛ دوباره صبر کرد.", "h/nuz n/r/sid dob/re s/br k/rd",
+             "h/nuz n/resid; dob/re s/br k/rd."),
+            ("دیر می‌رسیدند.", "dir mir/sid/nd", "dir miresid/nd."),
+        )
+        for text, raw, expected in examples:
+            with self.subTest(text=text):
+                self.assertEqual(restore_spelling(text, raw, preserve_pauses=True), expected)
 
     def test_explicit_ezafe_after_consonant_and_silent_he(self):
         self.assertEqual(restore_spelling("درِ خانهٔ بزرگ", "d/r xane bozorg"), "d/re1 xaneye1 bozorg")

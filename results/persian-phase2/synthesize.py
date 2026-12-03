@@ -14,7 +14,7 @@ from math_reading import DELIMITED_MATH, SYMBOL_NAMES
 from persian_runtime import apply_weights, load_start, mix_voice
 from prepare import PersianFrontend, SR
 from programming_reading import code_line_markup, code_regions
-from pronunciation import CLOSERS, TERMINALS, normalize_verbal_spaces, terminal_marks
+from pronunciation import CLOSERS, TERMINALS, normalize_verbal_spaces, terminal_marks, written_link_spans
 from prosody import PROFILES, delivery_profile, infer_style, join_utterances, render_expressive, split_sentences, utterance_gaps
 from spoken_text import DIGITS, TOKEN, context_spans, notation_tokens, url_spans
 
@@ -163,6 +163,7 @@ def split_long_piece(text, limit=UTTERANCE_LIMIT):
     protected.extend((start, end) for start, end, _, _ in notation_tokens(digits, tokens, str,
                                                                          context_bounds=evidence))
     protected.extend(evidence)
+    protected.extend(written_link_spans(text))
     protected.extend((region.start, region.end) for region in code_regions(digits))
     protected.extend(match.span() for match in DELIMITED_MATH.finditer(digits))
     bounds = sorted(protected)

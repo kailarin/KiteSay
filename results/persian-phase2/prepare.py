@@ -14,7 +14,8 @@ from transformers import AutoFeatureExtractor, AutoModelForCTC, AutoTokenizer, T
 
 from audio_io import read_audio
 from pronunciation import (
-    normalize_terminal_marks, normalize_verbal_spaces, pronunciation_prompt, restore_spelling, unexpected_repetition,
+    EXPLICIT_MARKS, normalize_terminal_marks, normalize_verbal_spaces, pronunciation_prompt, recover_marked_words,
+    restore_spelling, unexpected_repetition, unmatched_marked_words,
 )
 from spoken_text import ANCHOR_MARKS, QUOTE_MARKS, anchor_ipa, computing_fragments, verbalize
 
@@ -24,7 +25,8 @@ PHASE1 = OUT.parent / "persian-phase1"
 SR = 24000
 FRAME = 600
 MARKS = frozenset(' ;:,.!?—…“”"()ˈˌː')
-FRONTEND_VERSION = 19
+FRONTEND_VERSION = 20
+STRIP_RETRY_MARKS = str.maketrans("", "", "".join(EXPLICIT_MARKS))
 EZAFE_CONTEXT = " واژه."
 EZAFE_CONTEXT_IPA = re.compile(r" ?vɒ[ʒ;]e(?:je)?\.?$")
 EZAFE_RETRY_IPA = re.compile(r" ?mætn(?:e)?\.?$")
@@ -83,21 +85,32 @@ class PersianFrontend:
     def clean_written(self, text):
         return normalize_verbal_spaces(normalize_terminal_marks(self.normalize_written(text, spoken=False)))
 
-    def predict(self, normalized, preserve_pauses, generation_options):
-        if not normalized:
-            return []
-        spoken = [pronunciation_prompt(text) for text in normalized]
+    def decode(self, spoken, generation_options):
         inputs = self.tokenizer(spoken, padding=True, add_special_tokens=False,
                                 return_attention_mask=True, return_tensors="pt").to(self.device)
-        raw = self.tokenizer.batch_decode(
+        return self.tokenizer.batch_decode(
             self.model.generate(**inputs, num_beams=5, min_length=1, max_length=512, early_stopping=True,
                                 **generation_options),
             skip_special_tokens=True,
         )
+
+    def predict(self, normalized, preserve_pauses, generation_options):
+        if not normalized:
+            return []
+        spoken = [pronunciation_prompt(text) for text in normalized]
+        raw = self.decode(spoken, generation_options)
+        mismatches = [unmatched_marked_words(text, phones) for text, phones in zip(normalized, raw, strict=True)]
+        retry = [i for i, misses in enumerate(mismatches) if misses != []]
+        recovered = {}
+        if retry:
+            alternate = self.decode([spoken[i].translate(STRIP_RETRY_MARKS) for i in retry], generation_options)
+            recovered = dict(zip(retry, alternate, strict=True))
         records = []
-        for text, phonemes in zip(normalized, raw):
+        for i, (text, phonemes) in enumerate(zip(normalized, raw, strict=True)):
             original = self.apply(text, phonemes, self.lexicon).phonemes
-            restored = restore_spelling(text, phonemes, preserve_pauses=preserve_pauses)
+            candidate = (recover_marked_words(text, phonemes, recovered[i], mismatches[i])
+                         if i in recovered else phonemes)
+            restored = restore_spelling(text, candidate, preserve_pauses=preserve_pauses)
             ipa = self.apply(text, restored, self.lexicon).phonemes if restored != phonemes else original
             corrections = ["written-pronunciation"] if ipa != original else []
             terminal = text[-1:].translate(str.maketrans({"؟": "?"}))
