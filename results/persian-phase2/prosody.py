@@ -191,9 +191,10 @@ def render_expressive(model, voice, row, *, style, speed, intensity, delivery="c
                        **pitch)
 
 
-def split_sentences(text):
+def split_sentences(text, *, protected_spans=()):
     tokens = tuple(TOKEN.finditer(text.translate(DIGITS)))
     protected = url_spans(tokens)
+    protected.extend(protected_spans)
     protected.extend(token.span() for token in tokens if token.lastgroup == "clock")
     protected.extend((region.start, region.end) for region in code_regions(text))
     protected.extend(code_expression_spans(text))

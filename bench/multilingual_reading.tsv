@@ -1,0 +1,234 @@
+locale	text	automatic
+en-US	hello	1
+en-US	A	1
+en-US	Z	1
+en-US	The quick brown fox jumps over the lazy dog	1
+en-GB	The weather is lovely today	0
+fr-FR	bonjour	1
+fr-FR	Élodie nous attend demain	0
+de-DE	Guten Tag	1
+de-DE	Danke schön	1
+es-ES	muchas gracias	1
+es-MX	buenos días, ¿cómo estás?	0
+pt-BR	muito obrigado	1
+pt-PT	Até amanhã!	0
+it-IT	grazie mille	1
+ar-JO	مرحباً يا صديقي	0
+ru-RU	доброе утро	1
+uk-UA	дякую за допомогу	0
+tr-TR	Merhaba arkadaşım	1
+zh-CN	你好	1
+hi-IN	नमस्ते मित्र	1
+ur-PK	آپ کا بہت شکریہ	0
+nl-NL	goedemorgen	1
+nl-BE	Hoe gaat het?	0
+pl-PL	dziękuję	1
+vi-VN	xin chào	1
+el-GR	καλημέρα	1
+sv-SE	hej	1
+id-ID	terima kasih	1
+ka-GE	გამარჯობა	1
+en-US	Good morning	1
+en-US	Take the next exit	1
+en-US	Check the weather before you leave	1
+en-US	Please send me the final report	1
+en-US	coffee	1
+en-US	workflow	1
+en-US	C	1
+en-US	R	1
+en-US	W	1
+en-GB	Meet me at the railway station	0
+en-GB	Thank you for your help	0
+en-GB	Z	0
+fr-FR	merci beaucoup	1
+fr-FR	La réunion commence à neuf heures	1
+fr-FR	Où est la gare la plus proche ?	0
+fr-FR	J’ai réservé une table pour deux	0
+de-DE	Wie geht’s dir heute?	0
+de-DE	willkommen zurück	1
+de-DE	Wir treffen uns morgen am Bahnhof	1
+de-DE	Das Fenster ist noch offen	0
+es-ES	Hasta la próxima semana	1
+es-ES	El tren sale esta tarde	1
+es-ES	¿Dónde está la estación?	0
+es-ES	hola a todos	1
+es-MX	¿Me puedes ayudar con esto?	0
+es-MX	Nos vemos mañana en la oficina	0
+es-MX	El camión sale temprano	0
+es-MX	Por favor, pásame el menú	0
+pt-BR	A reunião foi adiada para amanhã	1
+pt-BR	obrigada pela ajuda	1
+pt-BR	Você pode enviar o relatório?	0
+pt-BR	O ônibus chega às oito	0
+pt-PT	Onde fica a estação de comboios?	0
+pt-PT	O pequeno-almoço já está pronto	0
+pt-PT	Vou desligar o telemóvel	0
+pt-PT	Muito obrigado pelo convite	0
+it-IT	buongiorno a tutti	1
+it-IT	La riunione inizia domani mattina	1
+it-IT	Dov’è la stazione più vicina?	0
+it-IT	Vorrei un caffè, per favore	0
+ar-JO	صباح الخير، كيف حالك؟	0
+ar-JO	أهلاً وسهلاً بكم في عمّان	0
+ar-JO	لو سمحت، وين أقرب محطة؟	0
+ar-JO	شكراً على مساعدتك	0
+ru-RU	спасибо за помощь	1
+ru-RU	до скорой встречи	1
+ru-RU	Сегодня погода стала лучше	1
+ru-RU	Где находится ближайшая станция?	0
+uk-UA	вітаю вас у Києві	1
+uk-UA	сьогодні чудова погода	1
+uk-UA	завтра зустрінемося на вокзалі	1
+uk-UA	Коли відправляється потяг?	0
+tr-TR	teşekkür ederim	1
+tr-TR	Yarın sabah erkenden yola çıkıyoruz	1
+tr-TR	En yakın istasyon nerede?	0
+tr-TR	günaydın herkese	1
+zh-CN	谢谢你的帮助	1
+zh-CN	明天早上开会	1
+zh-CN	请问车站在哪里？	0
+zh-CN	今天的天气很好	1
+hi-IN	आपका बहुत धन्यवाद	1
+hi-IN	कल सुबह मुलाकात होगी	1
+hi-IN	निकटतम स्टेशन कहाँ है?	0
+hi-IN	कृपया दरवाज़ा बंद कर दीजिए	1
+ur-PK	آپ کیسے ہیں؟	0
+ur-PK	کل صبح ملاقات ہوگی	0
+ur-PK	براہ کرم دروازہ بند کر دیں	0
+ur-PK	بہت خوب	0
+nl-NL	bedankt voor uw hulp	1
+nl-NL	De vergadering begint morgen vroeg	1
+nl-NL	Waar is het dichtstbijzijnde station?	0
+nl-NL	We zien elkaar volgende week	1
+nl-BE	Ik heb goesting in een tas koffie	0
+nl-BE	De trein komt straks aan	0
+nl-BE	Kunt ge mij even helpen?	0
+nl-BE	Tot morgen op kantoor	0
+pl-PL	dzień dobry wszystkim	1
+pl-PL	Spotkanie odbędzie się jutro rano	1
+pl-PL	Gdzie jest najbliższa stacja?	0
+pl-PL	Proszę zamknąć okno	0
+vi-VN	chào buổi sáng	1
+vi-VN	Hôm nay trời rất đẹp	1
+vi-VN	Nhà ga gần nhất ở đâu?	0
+vi-VN	Cảm ơn bạn đã giúp đỡ	0
+el-GR	ευχαριστώ πολύ	1
+el-GR	θα τα πούμε αύριο	1
+el-GR	Σήμερα κάνει καλό καιρό	1
+el-GR	Πού είναι ο σταθμός;	0
+sv-SE	tack så mycket	1
+sv-SE	Mötet börjar i morgon bitti	1
+sv-SE	Var ligger närmaste station?	0
+sv-SE	Kan du stänga fönstret?	0
+id-ID	selamat pagi semuanya	1
+id-ID	Rapat akan dimulai besok pagi	1
+id-ID	Di mana stasiun terdekat?	0
+id-ID	Tolong tutup pintunya	0
+ka-GE	დიდი მადლობა	1
+ka-GE	ხვალ დილით გნახავ	1
+ka-GE	სად არის უახლოესი სადგური?	0
+ka-GE	დღეს კარგი ამინდია	1
+ca-ES	Bon dia, com estàs?	0
+ca-ES	La reunió comença demà a les nou	1
+cs-CZ	Dobrý den, jak se máte?	0
+cs-CZ	Schůzka začne zítra ráno	1
+cy-GB	Bore da, sut wyt ti?	0
+cy-GB	Bydd y trên yn cyrraedd yfory	1
+da-DK	Godmorgen, hvordan går det?	0
+da-DK	Mødet begynder i morgen tidlig	1
+es-AR	¿Podés venir mañana temprano?	0
+es-AR	Che, el colectivo ya llegó	0
+eu-ES	Egun on, zer moduz?	0
+eu-ES	Bihar goizean elkartuko gara	0
+fi-FI	Hyvää huomenta, mitä kuuluu?	0
+fi-FI	Kokous alkaa huomenna aamulla	1
+hu-HU	Jó reggelt, hogy vagy?	0
+hu-HU	Holnap reggel kezdődik a találkozó	1
+is-IS	Góðan daginn, hvernig hefurðu það?	0
+is-IS	Fundurinn byrjar á morgun	1
+kk-KZ	Қайырлы таң, қалайсың?	0
+kk-KZ	Бүгін ауа райы жақсы	1
+ku-TR	Roj baş, tu çawa yî?	0
+ku-TR	Em ê sibê bibînin hev	0
+lb-LU	Gudde Moien, wéi geet et?	0
+lb-LU	Mir gesinn eis muer de Moien	0
+lv-LV	Labrīt, kā jums klājas?	0
+lv-LV	Sapulce sāksies rīt no rīta	1
+ml-IN	സുപ്രഭാതം, സുഖമാണോ?	0
+ml-IN	നാളെ രാവിലെ കാണാം	1
+ne-NP	नमस्कार, तपाईंलाई कस्तो छ?	0
+ne-NP	भोलि बिहान भेटौँला	0
+no-NO	God morgen, hvordan går det?	0
+no-NO	Møtet begynner i morgen tidlig	0
+ro-RO	Bună dimineața, ce mai faci?	0
+ro-RO	Întâlnirea începe mâine dimineață	1
+sk-SK	Dobré ráno, ako sa máte?	0
+sk-SK	Stretnutie sa začne zajtra ráno	0
+sl-SI	Dobro jutro, kako ste?	0
+sl-SI	Sestanek se začne jutri zjutraj	1
+sq-AL	Mirëmëngjes, si jeni?	0
+sq-AL	Takimi fillon nesër në mëngjes	1
+sr-RS	Добро јутро, како сте?	0
+sr-RS	Састанак почиње сутра ујутру	1
+sw-CD	Habari za asubuhi?	0
+sw-CD	Mkutano utaanza kesho asubuhi	1
+ja-JP	こんにちは	1
+ja-JP	明日の朝、駅で会いましょう。	0
+ja-JP	ありがとうございます	1
+ko-KR	안녕하세요	1
+ko-KR	내일 아침에 만나요	1
+ko-KR	가장 가까운 역은 어디예요?	0
+bg-BG	Добро утро, как сте?	0
+bg-BG	Утре сутрин имаме среща	0
+et-EE	Tere hommikust, kuidas läheb?	0
+et-EE	Koosolek algab homme hommikul	1
+hr-HR	Dobro jutro, kako ste?	0
+hr-HR	Sastanak počinje sutra ujutro	1
+lt-LT	Labas rytas, kaip sekasi?	0
+lt-LT	Susitikimas prasidės rytoj ryte	1
+en-US	B	1
+en-US	D	1
+en-US	E	1
+en-US	F	1
+en-US	G	1
+en-US	H	1
+en-US	I	1
+en-US	J	1
+en-US	K	1
+en-US	L	1
+en-US	M	1
+en-US	N	1
+en-US	O	1
+en-US	P	1
+en-US	Q	1
+en-US	S	1
+en-US	T	1
+en-US	U	1
+en-US	V	1
+en-US	X	1
+en-US	Y	1
+en-GB	A	0
+en-GB	B	0
+en-GB	C	0
+en-GB	D	0
+en-GB	E	0
+en-GB	F	0
+en-GB	G	0
+en-GB	H	0
+en-GB	I	0
+en-GB	J	0
+en-GB	K	0
+en-GB	L	0
+en-GB	M	0
+en-GB	N	0
+en-GB	O	0
+en-GB	P	0
+en-GB	Q	0
+en-GB	R	0
+en-GB	S	0
+en-GB	T	0
+en-GB	U	0
+en-GB	V	0
+en-GB	W	0
+en-GB	X	0
+en-GB	Y	0

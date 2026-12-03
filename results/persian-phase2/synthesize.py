@@ -5,22 +5,29 @@ import re
 import time
 from pathlib import Path
 
+import numpy as np
 import torch
 
-from audio_io import playback_gain, write_wav
+from audio_io import match_speech_level, playback_gain, speech_level, write_wav
 from learned_delivery import load_accent
 from learned_timing import load_timing
 from math_reading import DELIMITED_MATH, SYMBOL_NAMES
+from multilingual import ForeignSpeech, VoiceRouter, tag_spans
 from persian_runtime import apply_weights, load_start, mix_voice
 from prepare import PersianFrontend, SR
 from programming_reading import code_line_markup, code_regions
 from pronunciation import CLOSERS, TERMINALS, normalize_verbal_spaces, terminal_marks, written_link_spans
-from prosody import PROFILES, delivery_profile, infer_style, join_utterances, render_expressive, split_sentences, utterance_gaps
+from prosody import (
+    PROFILES, delivery_profile, infer_style, join_utterances, render_expressive, shorten_edges, split_sentences,
+    utterance_gaps,
+)
 from spoken_text import DIGITS, TOKEN, context_spans, notation_tokens, url_spans
 
 
 UTTERANCE_LIMIT = 350
 DOCUMENT_DIVIDER = re.compile(r"([-*_])(?:[ \t]*\1){2,}")
+FOREIGN_TRAILING_MARKS = re.compile(r"""^[ \t»”’"')\]]*([،؛：:,.!?؟…！？。]+)""")
+FOREIGN_PUNCTUATION = str.maketrans("،؛：؟！？。", ",;:?!?.")
 
 
 def has_spoken_content(text):
@@ -137,9 +144,11 @@ def phonemize_for_delivery(frontend, text, *, preserve_pauses, register):
     return row
 
 
-def synthesis_pieces(text, *, split_prose):
+def synthesis_pieces(text, *, split_prose, foreign_tags=False):
     def prose(value):
-        return split_sentences(value) if split_prose else [value.strip()] if value.strip() else []
+        if split_prose:
+            return split_sentences(value, protected_spans=tag_spans(value) if foreign_tags else ())
+        return [value.strip()] if value.strip() else []
 
     start = 0
     for region in code_regions(text):
@@ -150,7 +159,7 @@ def synthesis_pieces(text, *, split_prose):
     yield from prose(text[start:])
 
 
-def split_long_piece(text, limit=UTTERANCE_LIMIT):
+def split_long_piece(text, limit=UTTERANCE_LIMIT, *, foreign_tags=False):
     """Split prose without cutting a number, term, URL, formula or code span."""
     if len(text) <= limit:
         yield text
@@ -164,6 +173,8 @@ def split_long_piece(text, limit=UTTERANCE_LIMIT):
                                                                          context_bounds=evidence))
     protected.extend(evidence)
     protected.extend(written_link_spans(text))
+    if foreign_tags:
+        protected.extend(tag_spans(text))
     protected.extend((region.start, region.end) for region in code_regions(digits))
     protected.extend(match.span() for match in DELIMITED_MATH.finditer(digits))
     bounds = sorted(protected)
@@ -197,6 +208,7 @@ def split_long_piece(text, limit=UTTERANCE_LIMIT):
 
 def utterances(args):
     document = getattr(args, "text_file", None)
+    foreign_tags = bool(getattr(args, "foreign_voices", None))
     if args.dialogue:
         turns = json.loads(args.dialogue.read_text(encoding="utf-8"))
         if not isinstance(turns, list) or not 1 <= len(turns) <= 32:
@@ -218,12 +230,13 @@ def utterances(args):
             delivery_profile(style)
         if isinstance(intensity, bool) or not isinstance(intensity, (int, float)) or not 0 <= intensity <= 1.5:
             raise ValueError("intensity must be between zero and 1.5")
-        for piece in synthesis_pieces(text, split_prose=style != "neutral" or args.dialogue or document):
+        for piece in synthesis_pieces(text, split_prose=style != "neutral" or args.dialogue or document,
+                                     foreign_tags=foreign_tags):
             if document is not None and (DOCUMENT_DIVIDER.fullmatch(piece) or not has_spoken_content(piece)):
                 continue
             if document is None and len(piece) > UTTERANCE_LIMIT:
                 raise ValueError(f"each utterance must contain at most {UTTERANCE_LIMIT} characters")
-            for chunk in split_long_piece(piece) if document is not None else (piece,):
+            for chunk in split_long_piece(piece, foreign_tags=foreign_tags) if document is not None else (piece,):
                 planned.append((chunk, infer_style(chunk) if style == "auto" else style, intensity))
     if not planned:
         raise ValueError("no readable utterances were found")
@@ -250,6 +263,67 @@ def phonemize_plan(frontend, planned, *, preserve_pauses, register, split_docume
             yield (text, style, intensity), row
 
 
+def render_multilingual(args, router, planned, frontend, model, voice, accent, timing):
+    phrases, metadata, normalized, ipa, stats = [], [], [], [], []
+    with ForeignSpeech(router.manifest, args.foreign_python) as foreign:
+        for text, style, intensity in planned:
+            parts = []
+            spans = router.plan(text)
+            for span in spans:
+                if not has_spoken_content(span.text):
+                    continue
+                if span.locale == "fa":
+                    for _, row in phonemize_plan(
+                            frontend, [(span.text.strip(), style, intensity)], preserve_pauses=args.preserve_pauses,
+                            register=args.register, split_document=args.text_file is not None):
+                        wave, measured = render_expressive(
+                            model, voice, {**row, "id": f"input-{len(stats)}"}, style=style, speed=args.speed,
+                            intensity=intensity, delivery=args.delivery, accent=accent,
+                            accent_strength=args.accent_strength, timing=timing, timing_strength=args.timing_strength)
+                        parts.append((span, wave))
+                        stats.append(measured)
+                        normalized.append(row["normalized"])
+                        ipa.append(row["ipa"])
+                else:
+                    marks = FOREIGN_TRAILING_MARKS.match(text[span.end:])
+                    foreign_text = span.text
+                    if marks and foreign_text[-1] not in "،؛：:,.!?؟…！？。":
+                        foreign_text += marks[1].translate(FOREIGN_PUNCTUATION)
+                    parts.append((span, foreign.render(span.locale, foreign_text, args.speed)))
+                    normalized.append(span.text)
+                metadata.append({"locale": span.locale, "text": span.text.strip()})
+            if not parts:
+                continue
+            if any(span.locale != "fa" for span, _ in parts):
+                persian_levels = [speech_level(wave, SR) for span, wave in parts
+                                  if span.locale == "fa" and len(wave) >= SR // 3]
+                target = float(np.clip(np.median(persian_levels), .06, .14)) if persian_levels else .1
+                parts = [(span, match_speech_level(wave, SR, target) if span.locale != "fa" else wave)
+                         for span, wave in parts]
+            if len(parts) == 1:
+                phrase = parts[0][1]
+            else:
+                previous, first = parts[0]
+                layers = [shorten_edges(first)]
+                for span, part in parts[1:]:
+                    boundary = previous.text.rstrip()[-1:] + text[previous.end:span.start] + span.text.lstrip()[:1]
+                    pause = .08 if any(mark in boundary for mark in "،؛:,.!?؟…") else .035
+                    layers.extend((np.zeros(round(SR * pause), dtype=np.float32), shorten_edges(part)))
+                    previous = span
+                phrase = np.concatenate(layers)
+            phrases.append((phrase, style, text))
+    if not phrases:
+        raise ValueError("no readable utterances")
+    audio = join_utterances([(wave, style) for wave, style, _ in phrases], delivery=args.delivery,
+                            gaps=utterance_gaps([text for _, _, text in phrases]))
+    gain = playback_gain(audio)
+    write_wav(args.out, audio * gain, SR)
+    return dict(normalized=" ".join(normalized), ipa=" ".join(ipa), language_spans=metadata,
+                speed=args.speed, styles=[style for _, style, _ in phrases], delivery=args.delivery,
+                register=args.register, audio_seconds=len(audio)/SR, peak=float(np.max(np.abs(audio))),
+                clipped_samples=int(np.count_nonzero(np.abs(audio * gain) >= 1)), output_gain=gain)
+
+
 def main():
     parser = argparse.ArgumentParser(description="Synthesize a short Persian passage with the Kokoro checkpoint.")
     parser.add_argument("--assets", required=True, type=Path)
@@ -271,19 +345,29 @@ def main():
     parser.add_argument("--register", choices=("verbatim", "colloquial", "colloquial-clear"), default="verbatim")
     parser.add_argument("--intensity", type=float, default=0.65)
     parser.add_argument("--out", required=True, type=Path)
+    parser.add_argument("--foreign-voices", type=Path,
+                        help="local voice manifest; enables language switches and inline [[locale:text]]")
+    parser.add_argument("--foreign-default", default="en-US", help="locale for ambiguous Latin text")
+    parser.add_argument("--foreign-python", type=Path,
+                        default=Path(__file__).resolve().parents[2] / ".venv/bin/python",
+                        help="Python executable with the local ONNX voice runtime")
     parser.add_argument("--device", choices=("cpu","cuda"), default="cpu")
     parser.add_argument("--speed", type=float, default=1.0,
                         help="speech rate from 0.5 to 2.0; 1.0 uses the model's default timing")
     args = parser.parse_args()
     output = args.out.resolve()
-    inputs = (args.text_file, args.dialogue, args.checkpoint, args.voice_file, args.accent_model, args.timing_model)
+    inputs = (args.text_file, args.dialogue, args.checkpoint, args.voice_file, args.accent_model, args.timing_model,
+              args.foreign_voices)
     try:
+        router = VoiceRouter(args.foreign_voices, args.foreign_default) if args.foreign_voices else None
+        if router:
+            inputs += tuple(router.asset_paths())
         for path in inputs:
             if path is None:
                 continue
             if path.resolve() == output or (output.exists() and path.exists() and output.samefile(path)):
                 parser.error("input files and WAV output must use different paths")
-    except OSError as error:
+    except (ValueError, KeyError, TypeError, OSError) as error:
         parser.error(str(error))
     try:
         planned = utterances(args)
@@ -308,6 +392,14 @@ def main():
     voice = mix_voice(voice, args.assets, *args.voice_mix, args.voice_file)
     accent = load_accent(args.accent_model, args.device) if args.accent_model else None
     timing = load_timing(args.timing_model, args.device) if args.timing_model else None
+
+    if router:
+        try:
+            result = render_multilingual(args, router, planned, frontend, model, voice, accent, timing)
+        except (ValueError, OSError) as error:
+            parser.error(str(error))
+        print(json.dumps(result, ensure_ascii=False))
+        return
 
     timings = []
     repeats = 4 if len(planned) == 1 else 1
