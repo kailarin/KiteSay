@@ -140,6 +140,29 @@ python results/persian-phase2/fit_speaker.py \
 
 <div dir="rtl" lang="fa">
 
+## ریتم واژه در صدای «پ»
+
+صدای «پ» همان پروفایل انتخاب‌شده در آزمون شنیداری است. مدل زمان‌بندی با ۳۴۱۱ ضبط مانا آموزش دیده است. در آزمون ۴۸ قطعهٔ جدا، خطای میانگین مدت نسبی ۲۹۰ واژه از ۱۰۹ به ۷۶ میلی‌ثانیه رسید. خطای نویسه‌ای بازشناسی گفتار در همان مقایسه از ۶٫۵۴ به ۷٫۲۳ درصد افزایش یافت. برای ارزیابی شنیداری، صفحهٔ محلی روایت، پرسش و پاسخ، متن فارسی‌ـ‌انگلیسی و جفت‌های دارای ضبط انسانی را با بلندی همسان ارائه می‌کند.
+
+</div>
+
+```bash
+phase=results/persian-phase2
+python "$phase/synthesize.py" --assets "$tts_asset_dir" \
+  --source reference --checkpoint "$phase/training-acoustic-phones-reference/step-480.pth" \
+  --voice-file "$phase/evaluation-mana-narrator/timbre-trial/medium.pt" --voice-mix 1 1 \
+  --speed .78 --style auto --delivery dialogue --register colloquial --intensity .68 \
+  --preserve-pauses --accent-model "$phase/training-natural-accent/accent.pth" --accent-strength .6 \
+  --timing-model "$phase/training-pe-word-rhythm/timing.pth" --timing-strength .45 \
+  --foreign-voices models/multilingual/voices.json --shared-speaker \
+  --text "$tts_text" --out "$tts_output"
+
+python3 scripts/serve-listening.py --port 8842 \
+  --page "$phase/evaluation-pe-natural/listening/index.html"
+```
+
+<div dir="rtl" lang="fa">
+
 ## پخش نمونه‌های محلی
 
 پخش‌کنندهٔ محلی فایل صوتی را با امکان جابه‌جایی در خط زمان به مرورگر می‌دهد. دکمهٔ «پخش از خروجی سیستم» همان نمونه را روی دستگاه صوتی پیش‌فرض لینوکس پخش می‌کند و به `pw-play` نیاز دارد. صفحه پس از اجرای فرمان زیر روی درگاه محلی ۸۸۳۸ در دسترس است.

@@ -10,7 +10,7 @@ import numpy as np
 import torch
 
 from learned_delivery import apply_accent, natural_targets
-from learned_timing import redistribute
+from learned_timing import WordTimingPredictor, apply_timing, redistribute
 from prepare import SR
 from prosody import PROFILES, change_pitch, delivery_profile, infer_style, join_utterances, minimum_pauses, split_sentences, utterance_gaps
 from synthesize import colloquial_pronunciation, colloquial_text, main, split_long_piece, utterances
@@ -209,6 +209,20 @@ class ProsodyChecks(unittest.TestCase):
         self.assertTrue(torch.all(adjusted >= 1))
         self.assertGreater(int(adjusted[1]), int(duration[1]))
         self.assertTrue(torch.equal(redistribute(duration, mask, correction, 0.), duration))
+
+    def test_word_timing_keeps_pauses_edges_and_short_phonemes(self):
+        phones = "ab, de!"
+        hidden = torch.zeros(1, len(phones)+2, 4)
+        durations = torch.tensor([2, 1, 15, 5, 2, 8, 8, 6, 3])
+        model = WordTimingPredictor(4)
+        with patch.object(model, "forward", return_value=torch.tensor([.36, -.36])):
+            adjusted = apply_timing(model, hidden, durations, phones, 1)
+            self.assertTrue(torch.equal(apply_timing(model, hidden, durations, phones, 0), durations))
+        fixed = [0, 1, 3, 4, 7, 8]
+        self.assertTrue(torch.equal(adjusted[fixed], durations[fixed]))
+        self.assertGreater(int(adjusted[2]), int(durations[2]))
+        self.assertEqual(int(adjusted.sum()), int(durations.sum()))
+        self.assertTrue(bool((adjusted >= 1).all()))
 
 
 if __name__ == "__main__":
