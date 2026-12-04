@@ -1,0 +1,272 @@
+{
+  "sample_rate": 24000,
+  "hardware": "GeForce RTX 5060 Ti",
+  "base": "training-acoustic-phones-reference/step-480.pth",
+  "profile": {
+    "source": "reference",
+    "voice_file": "evaluation-mana-narrator/timbre-trial/medium.pt",
+    "voice_mix": [
+      1,
+      1
+    ],
+    "speed": 0.78,
+    "intensity": 0.68,
+    "delivery": "dialogue",
+    "style": "auto",
+    "preserve_pauses": true,
+    "accent_model": "training-natural-accent/accent.pth",
+    "accent_strength": 0.6,
+    "timing_model": "training-pe-word-rhythm/timing.pth",
+    "timing_strength": 0.45,
+    "shared_speaker": true
+  },
+  "manifest": "scale-expanded.json",
+  "training": {
+    "aligned": {
+      "learning_rate": 2e-06,
+      "phone_weight": 0.12,
+      "anchor_weight": 0.22,
+      "spectral_weight": 1.0,
+      "level_weight": 0.11,
+      "aligned_durations": true,
+      "skipped_clips": 900,
+      "speaker_weight": 0,
+      "speaker_model_sha256": null,
+      "peak_ceiling": null,
+      "checkpoints": [
+        {
+          "step": 80,
+          "elapsed_s": 12.476495391000071,
+          "reload_max_abs_difference": 0.0,
+          "sha256": "21878bf262863381cf4028b4c0cf7d2d2f7643b785031093b2785590ffdabfd1"
+        },
+        {
+          "step": 240,
+          "elapsed_s": 35.88850292400002,
+          "reload_max_abs_difference": 0.0,
+          "sha256": "6efd9059947e7b2f8a03120fbb45dbbacf1abbb6f1c1731794934be1d6faf2b1"
+        }
+      ]
+    },
+    "speaker": {
+      "learning_rate": 6e-06,
+      "phone_weight": 0.2,
+      "anchor_weight": 0.22,
+      "spectral_weight": 1.0,
+      "level_weight": 0.11,
+      "aligned_durations": true,
+      "skipped_clips": 1140,
+      "speaker_weight": 1.6,
+      "speaker_model_sha256": "e9848563da86f263117134dfd7ad63c92355b37de492b55e325400c9d9c39012",
+      "peak_ceiling": null,
+      "checkpoints": [
+        {
+          "step": 120,
+          "elapsed_s": 18.97695891000012,
+          "reload_max_abs_difference": 0.0,
+          "sha256": "29754d4c4130fc6e0a66157d633df1aabbdcac483c5675182bd0c4494a2afeeb"
+        },
+        {
+          "step": 480,
+          "elapsed_s": 77.01322321299995,
+          "reload_max_abs_difference": 0.0,
+          "sha256": "c98e083c3ecca1aceb6fe08938e7cc412c5da4eb898872e4a0d7658306d38de8"
+        }
+      ]
+    },
+    "clear": {
+      "learning_rate": 3e-06,
+      "phone_weight": 0.65,
+      "anchor_weight": 0.5,
+      "spectral_weight": 1.0,
+      "level_weight": 0.08,
+      "aligned_durations": false,
+      "skipped_clips": 1620,
+      "speaker_weight": 1.0,
+      "speaker_model_sha256": "e9848563da86f263117134dfd7ad63c92355b37de492b55e325400c9d9c39012",
+      "peak_ceiling": 0.78,
+      "checkpoints": [
+        {
+          "step": 120,
+          "elapsed_s": 22.357491987000003,
+          "reload_max_abs_difference": 0.0,
+          "sha256": "4581d5f835902960c52fceca87c811f6683a04f2cb73180c61026fe212b153da"
+        },
+        {
+          "step": 360,
+          "elapsed_s": 73.02364143499994,
+          "reload_max_abs_difference": 0.0,
+          "sha256": "f682c2cbf734b6aad8fb6e7c252850fce7b33b706d55d3821da44cbd67212520"
+        }
+      ]
+    }
+  },
+  "training_sequence": [
+    "aligned/240",
+    "speaker/480",
+    "clear/120"
+  ],
+  "candidate": {
+    "checkpoint": "training-pe-mana-blend/step-60.pth",
+    "sha256": "572ed83e0cedef4b06ea67e0e36fcb54c69f2a2350eb27fa136d8b245df71f50",
+    "decoder_interpolation": {
+      "base": 0.4,
+      "clear/120": 0.6
+    }
+  },
+  "calibration": {
+    "baseline": {
+      "similarity": 0.60679,
+      "spectral_db": 3.63383,
+      "rtf": 0.02226,
+      "cer": 0.07275,
+      "clipped": 0,
+      "n": 32,
+      "articles": 32,
+      "word_error_rate": 0.37688,
+      "ids_sha256": "ff2fb89947cc492ce3fc260c2fd586ea9d7630c7bd0f8235bbad0dd8c21fd181"
+    },
+    "speaker480": {
+      "similarity": 0.67337,
+      "spectral_db": 3.61251,
+      "rtf": 0.02644,
+      "cer": 0.0754,
+      "clipped": 11,
+      "n": 32,
+      "articles": 32,
+      "word_error_rate": 0.38693,
+      "ids_sha256": "ff2fb89947cc492ce3fc260c2fd586ea9d7630c7bd0f8235bbad0dd8c21fd181"
+    },
+    "clear120": {
+      "similarity": 0.6731,
+      "spectral_db": 3.51814,
+      "rtf": 0.0255,
+      "cer": 0.07804,
+      "clipped": 0,
+      "n": 32,
+      "articles": 32,
+      "word_error_rate": 0.3995,
+      "ids_sha256": "ff2fb89947cc492ce3fc260c2fd586ea9d7630c7bd0f8235bbad0dd8c21fd181"
+    },
+    "clear360": {
+      "similarity": 0.67276,
+      "spectral_db": 3.47367,
+      "rtf": 0.01039,
+      "cer": 0.08598,
+      "clipped": 0,
+      "n": 32,
+      "articles": 32,
+      "word_error_rate": 0.40704,
+      "ids_sha256": "ff2fb89947cc492ce3fc260c2fd586ea9d7630c7bd0f8235bbad0dd8c21fd181"
+    },
+    "blend60": {
+      "similarity": 0.65959,
+      "spectral_db": 3.43728,
+      "rtf": 0.01065,
+      "cer": 0.07672,
+      "clipped": 0,
+      "n": 32,
+      "articles": 32,
+      "word_error_rate": 0.38191,
+      "ids_sha256": "ff2fb89947cc492ce3fc260c2fd586ea9d7630c7bd0f8235bbad0dd8c21fd181"
+    },
+    "blend85": {
+      "similarity": 0.66994,
+      "spectral_db": 3.46976,
+      "rtf": 0.00881,
+      "cer": 0.08003,
+      "clipped": 0,
+      "n": 32,
+      "articles": 32,
+      "word_error_rate": 0.39196,
+      "ids_sha256": "ff2fb89947cc492ce3fc260c2fd586ea9d7630c7bd0f8235bbad0dd8c21fd181"
+    }
+  },
+  "evaluation": {
+    "test": {
+      "baseline": {
+        "similarity": 0.41774,
+        "spectral_db": 3.66266,
+        "rtf": 0.01099,
+        "cer": 0.06892,
+        "clipped": 0,
+        "n": 42,
+        "articles": 3,
+        "word_error_rate": 0.38757,
+        "ids_sha256": "9aa149734021bec2b343b82f2374b8cf760cf3532522b86e6922176613ede4f9"
+      },
+      "candidate": {
+        "similarity": 0.45278,
+        "spectral_db": 3.56431,
+        "rtf": 0.01103,
+        "cer": 0.06657,
+        "clipped": 0,
+        "n": 42,
+        "articles": 3,
+        "word_error_rate": 0.36929,
+        "ids_sha256": "9aa149734021bec2b343b82f2374b8cf760cf3532522b86e6922176613ede4f9"
+      },
+      "speaker_similarity_wins": 39
+    },
+    "fresh": {
+      "baseline": {
+        "similarity": 0.59866,
+        "spectral_db": 3.38305,
+        "rtf": 0.0113,
+        "cer": 0.08103,
+        "clipped": 0,
+        "n": 40,
+        "articles": 40,
+        "word_error_rate": 0.41146,
+        "ids_sha256": "5ac4e1f81e5d6db0adda02b55f54f7f51240872dca1abf5af438f9c70e2ce348"
+      },
+      "candidate": {
+        "similarity": 0.64261,
+        "spectral_db": 3.21607,
+        "rtf": 0.00886,
+        "cer": 0.08237,
+        "clipped": 0,
+        "n": 40,
+        "articles": 40,
+        "word_error_rate": 0.41667,
+        "ids_sha256": "5ac4e1f81e5d6db0adda02b55f54f7f51240872dca1abf5af438f9c70e2ce348"
+      },
+      "speaker_similarity_wins": 38
+    }
+  },
+  "listening_character_and_word_errors": {
+    "base": {
+      "texts": 4,
+      "char_edits": 10,
+      "chars": 252,
+      "word_edits": 20,
+      "words": 70
+    },
+    "new": {
+      "texts": 4,
+      "char_edits": 10,
+      "chars": 252,
+      "word_edits": 18,
+      "words": 70
+    }
+  },
+  "listening_peak_loudness_difference_lu": 0.03,
+  "speaker_similarity_metric": "Mean paired embedding cosine; the same embedding estimator was used during speaker adaptation.",
+  "fresh_set": "One recording per article, disjoint from decoder adaptation articles, both development grids and the corpus test articles.",
+  "corpus_test_set": "Three reserved articles. The clear/120 result on this set preceded the interpolation experiment.",
+  "matched_recording": {
+    "new": {
+      "seconds": 5.175,
+      "pitch_range_semitones": 7.32
+    },
+    "base": {
+      "seconds": 5.175,
+      "pitch_range_semitones": 7.07
+    },
+    "human": {
+      "seconds": 4.491,
+      "pitch_range_semitones": 10.22
+    }
+  },
+  "manifest_sha256": "3c51b711e640f8d5c12e354dda44dba816a4ee547a16abd3f1175f0a2751bca2"
+}
