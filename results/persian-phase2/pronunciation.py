@@ -44,6 +44,7 @@ VERBAL_SPACES = re.compile(rf"(?<![\w‌])(ن?می) +(?=(?:{'|'.join(sorted(VERB
 HOURS = frozenset("یک دو سه چهار پنج شش هفت هشت نه ده یازده دوازده سیزده چهارده پانزده شانزده "
                   "هفده هجده نوزده بیست".split())
 CLOCK_GOVERNORS = {"از", "تا", "حدود", "حوالی", "قبل", "بعد", "بین", "راس", "رأس", "نزدیک", "زنگ", "عقربه"}
+DURATION_UNITS = frozenset("ثانیه دقیقه ساعت شبانه‌روز روز هفته ماه سال".split())
 COLORS = {"آبی", "بنفش", "خاکستری", "زرد", "سبز", "سرخ", "سفید", "سیاه", "قهوه‌ای",
           "صورتی", "قرمز", "نارنجی", "نخودی", "کرم"}
 COLOR_NOUNS = {"پرده", "دیوار", "در", "لباس", "کاغذ", "پارچه", "پاکت", "فرش", "پیراهن", "مانتو",
@@ -223,6 +224,9 @@ def blocks_ezafe(keys, index):
                                or PARTICIPLE.fullmatch(following[0]) and PAST_AUXILIARY.fullmatch(following[1])):
         return True
     if color_predicate(keys, index + 1):
+        return True
+    if (len(following) >= 3 and following[0] in HOURS and following[1] in DURATION_UNITS
+            and following[2] in {"زودتر", "دیرتر"} and not {"را", "رو"}.intersection(following[3:])):
         return True
     return (len(following) > 2 and following[0] == "ساعت" and following[1] in HOURS
             and keys[index] not in CLOCK_GOVERNORS and not {"را", "رو"}.intersection(following[2:]))

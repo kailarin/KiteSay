@@ -142,6 +142,14 @@ class PronunciationChecks(unittest.TestCase):
         self.assertEqual(restore_spelling("روی میز گذاشته بودند.", "ruye1 mize1 goza$te bud/nd"),
                          "ruye1 miz goza$te bud/nd.")
 
+    def test_duration_of_a_comparative_follows_its_subject_without_ezafe(self):
+        self.assertEqual(restore_spelling("قطار یک ساعت دیرتر رسید.",
+                                          "q/tare1 yek sa@/t dirt/r resid"),
+                         "q/tar yek sa@/t dirt/r resid.")
+        self.assertEqual(restore_spelling("پرواز دو دقیقه زودتر رسید.",
+                                          "p/rvaze1 do d/qiqe zudt/r resid"),
+                         "p/rvaz do d/qiqe zudt/r resid.")
+
     def test_ezafe_in_bell_phrases_stops_at_the_end_of_the_subject(self):
         self.assertEqual(restore_spelling("زنگ تلفن بلند شد.", "z/ng telefon bol/nd $od", preserve_pauses=True),
                          "z/nge1 telefon bol/nd $od.")
