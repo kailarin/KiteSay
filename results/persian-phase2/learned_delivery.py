@@ -31,6 +31,37 @@ class AccentPredictor(nn.Module):
         return self.context(self.input(hidden).transpose(1, 2)).transpose(1, 2)
 
 
+PHRASE_BREAKS = frozenset(",;:.!?…—")
+
+
+def phrase_positions(phones, device):
+    features = torch.zeros(1, len(phones) + 2, 4, device=device)
+    ends = [i for i, phone in enumerate(phones, 1) if phone in PHRASE_BREAKS]
+    starts = [0, *ends]
+    ends.append(len(phones) + 1)
+    features[0, :, 0] = torch.linspace(0, 1, len(phones) + 2, device=device)
+    for start, end in zip(starts, ends, strict=True):
+        size = end - start - 1
+        if size:
+            features[0, start+1:end, 1] = torch.linspace(0, 1, size, device=device)
+            features[0, start+1:end, 2] = min(size / 48, 1)
+        if end <= len(phones):
+            features[0, start+1:end+1, 3] = float(phones[end-1] == "?")
+    return features
+
+
+class PhraseAccentPredictor(AccentPredictor):
+    def __init__(self, input_size):
+        super().__init__(input_size + 4)
+
+    def forward(self, hidden, phones):
+        return super().forward(torch.cat((hidden, phrase_positions(phones, hidden.device)), dim=-1))
+
+
+def predict_accent(model, hidden, phones):
+    return model(hidden, phones) if isinstance(model, PhraseAccentPredictor) else model(hidden)
+
+
 def frame_tokens(alignment, size):
     frame = torch.arange(size, device=alignment.device) * alignment.numel() // size
     return alignment[frame]
@@ -93,7 +124,7 @@ def apply_accent(predictor, hidden, f0, alignment, phones, strength):
     vowels = torch.tensor([False, *(char in VOWELS for char in phones), False], device=device)
     if not vowels.any():
         return f0, torch.zeros_like(f0)
-    predicted = predictor(hidden)[0]
+    predicted = predict_accent(predictor, hidden, phones)[0]
     baseline, ids, chosen = source_pitch(f0, alignment, vowels)
     if not chosen.any():
         return f0, torch.zeros_like(f0)
@@ -109,7 +140,8 @@ def apply_accent(predictor, hidden, f0, alignment, phones, strength):
 
 def load_accent(path, device):
     state = torch.load(path, map_location="cpu", weights_only=True)
-    model = AccentPredictor(state["input_size"])
+    predictor = PhraseAccentPredictor if state.get("phrase_positions", False) else AccentPredictor
+    model = predictor(state["input_size"])
     model.load_state_dict(state["state"], strict=True)
     return model.requires_grad_(False).to(device).eval()
 
@@ -127,7 +159,7 @@ def examples(rows, model, voice):
         baseline, ids, chosen = source_pitch(f0, alignment, mask)
         common = mask & (torch.bincount(ids[chosen], minlength=mask.numel()) > 0)
         if common.sum() >= 4:
-            result.append((hidden.cpu(), target.cpu(), common.cpu(), baseline.cpu()))
+            result.append((hidden.cpu(), target.cpu(), common.cpu(), baseline.cpu(), row["ipa"]))
     return result
 
 
@@ -139,8 +171,8 @@ def score(model, cases, device):
         return float(torch.dot(a, b)/(a.norm()*b.norm()).clamp_min(1e-7))
 
     with torch.inference_mode():
-        for hidden, target, mask, baseline in cases:
-            pred = model(hidden.to(device))[0].cpu()[mask, 0]
+        for hidden, target, mask, baseline, phones in cases:
+            pred = predict_accent(model, hidden.to(device), phones)[0].cpu()[mask, 0]
             pred = pred - pred.median()
             truth = target[mask, 0]; truth = truth-truth.median()
             base = baseline[mask]; base = base-base.median()
@@ -162,7 +194,7 @@ def run(args):
     settings = json.loads(args.profile.read_text(encoding="utf-8"))
     model, voice, identity = load_start(args.assets, args.device, settings["source"])
     apply_weights(model, Path(settings["checkpoint"]), identity)
-    voice = mix_voice(voice, args.assets, *settings["voice_mix"])
+    voice = mix_voice(voice, args.assets, *settings["voice_mix"], settings.get("voice_file"))
     rows = json.loads((OUT/"scale-expanded.json").read_text(encoding="utf-8"))
     eligible, _ = prepare_selection(rows, SimpleNamespace(min_margin=.35, max_low=.60))
     eligible = [r for r in eligible if 2 <= r["seconds"] <= 7 and r["low_probability_fraction"] <= .26]
@@ -178,9 +210,11 @@ def run(args):
     if min(len(training), len(validation), len(test)) < 15:
         raise ValueError("insufficient reliable voiced examples")
     print("target extraction", len(training), len(validation), len(test), round(time.perf_counter()-started, 2), flush=True)
-    predictor = AccentPredictor(training[0][0].shape[-1]).to(args.device)
+    input_size = training[0][0].shape[-1]
+    predictor_class = PhraseAccentPredictor if args.phrase_positions else AccentPredictor
+    predictor = predictor_class(input_size).to(args.device)
     optimizer = torch.optim.AdamW(predictor.parameters(), lr=7e-4, weight_decay=.01)
-    folder = OUT/"training-natural-accent"
+    folder = OUT/f"training-{args.name}"
     folder.mkdir(exist_ok=True)
     metrics = dict(training_clips=len(training), validation_articles=len(validation_articles),
                    checkpoint_start=digest(Path(settings["checkpoint"])), epochs=[])
@@ -188,8 +222,8 @@ def run(args):
     for epoch in range(1, args.epochs+1):
         losses = []
         for i in rng.permutation(len(training)):
-            hidden, target, mask, _ = training[i]
-            pred = predictor(hidden.to(args.device))[0, mask]
+            hidden, target, mask, _, phones = training[i]
+            pred = predict_accent(predictor, hidden.to(args.device), phones)[0, mask]
             target = target[mask].to(args.device)
             pred = pred-pred.mean(dim=0)
             target = target-target.mean(dim=0)
@@ -205,7 +239,8 @@ def run(args):
         if validation_metrics["blended_mae_st"] < best:
             best = validation_metrics["blended_mae_st"]
             metrics["selected_epoch"] = epoch
-            save_weights(folder/"accent.pth", dict(input_size=training[0][0].shape[-1], state=predictor.state_dict()))
+            save_weights(folder/"accent.pth", dict(input_size=input_size, phrase_positions=args.phrase_positions,
+                                                  state=predictor.state_dict()))
     predictor = load_accent(folder/"accent.pth", args.device)
     metrics["test"] = score(predictor, test, args.device)
     metrics["elapsed_s"] = time.perf_counter()-started
@@ -218,6 +253,8 @@ if __name__ == "__main__":
     parser.add_argument("--assets", type=Path, required=True)
     parser.add_argument("--profile", type=Path, required=True)
     parser.add_argument("--device", default="cuda")
+    parser.add_argument("--name", default="natural-accent", help="suffix for the training output folder")
+    parser.add_argument("--phrase-positions", action="store_true")
     parser.add_argument("--clips", type=int, default=1100)
     parser.add_argument("--epochs", type=int, default=3)
     args = parser.parse_args()

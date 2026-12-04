@@ -20,7 +20,7 @@ from prepare import PersianFrontend, SR
 from programming_reading import code_line_markup, code_regions
 from pronunciation import CLOSERS, TERMINALS, normalize_verbal_spaces, terminal_marks, written_link_spans
 from prosody import (
-    PROFILES, delivery_profile, infer_style, join_utterances, render_expressive, shorten_edges, split_sentences,
+    DELIVERIES, PROFILES, delivery_profile, infer_style, join_utterances, render_expressive, shorten_edges, split_sentences,
     utterance_gaps,
 )
 from spoken_text import DIGITS, TOKEN, context_spans, notation_tokens, url_spans
@@ -391,7 +391,7 @@ def main():
     text_source.add_argument("--text-file", type=Path, help="UTF-8 prose or code document, split at safe boundaries")
     text_source.add_argument("--dialogue", type=Path, help="JSON turns containing text and optional style and intensity")
     parser.add_argument("--style", default="neutral", help="auto, " + ", ".join(PROFILES) + ", or two styles joined by +")
-    parser.add_argument("--delivery", choices=("classic", "dialogue"), default="classic")
+    parser.add_argument("--delivery", choices=tuple(DELIVERIES), default="classic")
     parser.add_argument("--accent-model", type=Path, help="apply a saved predictor of phrase accent")
     parser.add_argument("--accent-strength", type=float, default=.5)
     parser.add_argument("--timing-model", type=Path)

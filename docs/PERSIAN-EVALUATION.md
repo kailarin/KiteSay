@@ -163,6 +163,30 @@ python3 scripts/serve-listening.py --port 8842 \
 
 <div dir="rtl" lang="fa">
 
+## بیان روایی صدای «پ»
+
+حالت `narration` برای روایت و گفتار پیوسته، فراز و فرود الگوی جملهٔ خبری را ملایم‌تر می‌کند و فاصلهٔ میان جمله‌ها را کوتاه‌تر می‌سازد. در سه دور تنظیم، حالت روایی با سرعت ۰٫۷۳ و شدت بیان ۰٫۸ بهترین نتیجهٔ بازشناسی را در آزمون نهایی داشت. خطای نویسه‌ای آن روی ۵۲ قطعهٔ مانا ۶٫۰۳٪ بود. این خطا برای صدای «پ» اولیه ۶٫۰۶٪ و برای نسخهٔ پیشین با تنظیم ریتم واژه ۷٫۴۷٪ بود. در آزمون تکمیلی ۲۷ قطعه‌ای، مقادیر به‌ترتیب ۴٫۶۸٪، ۵٫۰۲٪ و ۵٫۹۴٪ بود.
+
+نسخهٔ آزمایشی مدل فراز و فرود نیز از ۳۰۰۰ ضبط مانا آموزش دیده است و موقعیت آوا در بند و نزدیکی به پایان پرسش را در نظر می‌گیرد. در تنظیم برگزیده، مدل فراز و فرود قبلی به‌کار می‌رود. نمونه‌های انسانی و مصنوعی با بلندی همسان برای ارزیابی شنیداری در صفحهٔ محلی در دسترس‌اند.
+
+</div>
+
+```bash
+phase=results/persian-phase2
+python "$phase/synthesize.py" --assets "$tts_asset_dir" \
+  --source reference --checkpoint "$phase/training-acoustic-phones-reference/step-480.pth" \
+  --voice-file "$phase/evaluation-mana-narrator/timbre-trial/medium.pt" --voice-mix 1 1 \
+  --speed .73 --style auto --delivery narration --register colloquial --intensity .8 \
+  --preserve-pauses --accent-model "$phase/training-natural-accent/accent.pth" --accent-strength .6 \
+  --foreign-voices models/multilingual/voices.json --shared-speaker \
+  --text "$tts_text" --out "$tts_output"
+
+python3 scripts/serve-listening.py --port 8843 \
+  --page "$phase/evaluation-pe-refined/listening/index.html"
+```
+
+<div dir="rtl" lang="fa">
+
 ## پخش نمونه‌های محلی
 
 پخش‌کنندهٔ محلی فایل صوتی را با امکان جابه‌جایی در خط زمان به مرورگر می‌دهد. دکمهٔ «پخش از خروجی سیستم» همان نمونه را روی دستگاه صوتی پیش‌فرض لینوکس پخش می‌کند و به `pw-play` نیاز دارد. صفحه پس از اجرای فرمان زیر روی درگاه محلی ۸۸۳۸ در دسترس است.

@@ -57,13 +57,21 @@ DIALOGUE_PROFILES = {
     "calm": Profile(.92, .84, (-.55, .10, -.45, -.6, -1.45), (-.7, .15, -.4, -.8, -1.35), 1.13, 1.18),
 }
 
+NARRATION_PROFILES = {
+    **DIALOGUE_PROFILES,
+    "conversational": Profile(1.02, 1.06, (.08, .14, .10, -.10, -.85), (0, .15, .12, 0, -.45), 1.05, 1),
+    "question": Profile(.99, 1.06, (0, .2, -.25, 1.3, 3.2), (0, 0, -.1, .2, .4), 1.12, 1.05),
+    "wh-question": Profile(1, 1.07, (.7, 1.2, .2, -.50, -.8), (.2, .5, 0, -.12, -.3), 1.08, 1.05),
+}
+
+DELIVERIES = {"classic": PROFILES, "dialogue": DIALOGUE_PROFILES, "narration": NARRATION_PROFILES}
 
 def delivery_profile(style, delivery="classic"):
     if not isinstance(style, str):
         raise ValueError("style must be text")
-    if delivery not in {"classic", "dialogue"}:
+    if delivery not in DELIVERIES:
         raise ValueError("unknown delivery profile")
-    profiles = DIALOGUE_PROFILES if delivery == "dialogue" else PROFILES
+    profiles = DELIVERIES[delivery]
     names = style.split("+")
     if len(names) > 2 or len(set(names)) != len(names) or any(name not in profiles for name in names):
         raise ValueError(f"unknown style: {style}")
@@ -152,7 +160,8 @@ def render_expressive(model, voice, row, *, style, speed, intensity, delivery="c
     learned = accent is not None and accent_strength > 0
     learned_timing = timing is not None and timing_strength > 0
     phones = row["ipa"]
-    explicit_pauses = delivery == "dialogue" and intensity > 0 and any(phone in PAUSE_FRAMES for phone in phones)
+    explicit_pauses = delivery in {"dialogue", "narration"} and intensity > 0 and any(
+        phone in PAUSE_FRAMES for phone in phones)
     if (style == "neutral" or intensity == 0) and not learned and not learned_timing and not explicit_pauses:
         return render(model, voice, row, speed=speed)
     if not 1 <= len(phones) <= 510 or not set(phones) <= model.vocab.keys():
@@ -231,7 +240,7 @@ def utterance_gaps(texts):
             for previous, following in zip(texts, texts[1:])]
 
 
-def shorten_edges(audio):
+def shorten_edges(audio, *, lead=.08333, trail=.1):
     hop = SR // 100
     if len(audio) < 4 * hop:
         return audio
@@ -239,8 +248,8 @@ def shorten_edges(audio):
     active = np.flatnonzero(np.mean(windows**2, axis=1) >= 10**(-48 / 10))
     if not len(active):
         return audio
-    first = max(0, int(active[0]) * hop - SR // 12)
-    last = min(len(audio), (int(active[-1]) + 1) * hop + SR // 10)
+    first = max(0, int(active[0]) * hop - round(SR * lead))
+    last = min(len(audio), (int(active[-1]) + 1) * hop + round(SR * trail))
     clip = audio[first:last].copy()
     fade = min(hop, len(clip) // 4)
     if fade:
@@ -254,12 +263,17 @@ def join_utterances(utterances, *, delivery="classic", gaps=None):
     if len(utterances) == 1:
         return utterances[0][0]
     parts = []
+    narration = delivery == "narration"
     for i, (audio, style) in enumerate(utterances):
         if i:
             previous_style = utterances[i-1][1]
-            base_pause = .35 if set(previous_style.split("+")) & {"question", "wh-question", "surprise"} else .24
+            question = bool(set(previous_style.split("+")) & {"question", "wh-question", "surprise"})
+            if narration:
+                base_pause = .19 if question else .14
+            else:
+                base_pause = .35 if question else .24
             if gaps is not None and gaps[i-1] is not None:
                 base_pause = gaps[i-1]
             parts.append(np.zeros(round(SR * base_pause * delivery_profile(previous_style, delivery).pause), dtype=np.float32))
-        parts.append(shorten_edges(audio))
+        parts.append(shorten_edges(audio, lead=.045, trail=.060) if narration else shorten_edges(audio))
     return np.concatenate(parts)

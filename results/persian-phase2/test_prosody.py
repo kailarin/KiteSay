@@ -9,7 +9,7 @@ from unittest.mock import patch
 import numpy as np
 import torch
 
-from learned_delivery import apply_accent, natural_targets
+from learned_delivery import apply_accent, natural_targets, phrase_positions
 from learned_timing import WordTimingPredictor, apply_timing, redistribute
 from prepare import SR
 from prosody import PROFILES, change_pitch, delivery_profile, infer_style, join_utterances, minimum_pauses, split_sentences, utterance_gaps
@@ -181,6 +181,19 @@ class ProsodyChecks(unittest.TestCase):
         joined = join_utterances([(sample, "question"), (sample, "joy")])
         self.assertGreater(len(joined), 2 * SR)
         self.assertTrue(np.all(joined[SR:SR+round(.35*SR)] == 0))
+
+    def test_narration_connects_short_sentences_with_a_smaller_gap(self):
+        sample = np.ones(SR, dtype=np.float32) * .08
+        utterances_audio = [(sample, "conversational"), (sample, "question")]
+        narration = join_utterances(utterances_audio, delivery="narration")
+        dialogue = join_utterances(utterances_audio, delivery="dialogue")
+        self.assertEqual(len(narration), 2 * SR + round(.14 * SR))
+        self.assertLess(len(narration), len(dialogue))
+
+    def test_accent_positions_restart_at_punctuation(self):
+        positions = phrase_positions("ab,cd?", "cpu")[0]
+        self.assertEqual(positions[1:7, 1].tolist(), [0., 1., 0., 0., 1., 0.])
+        self.assertEqual(positions[1:7, 3].tolist(), [0., 0., 0., 1., 1., 1.])
 
     def test_learned_accent_keeps_unvoiced_frames_unchanged(self):
         matching = torch.tensor([0, 1, 1, 2, 2, 3, 3, 4])
