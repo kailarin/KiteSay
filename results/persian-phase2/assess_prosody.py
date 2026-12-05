@@ -128,7 +128,7 @@ def run(args):
     profile = json.loads(args.profile.read_text(encoding="utf-8"))
     model, voice, identity = load_start(args.assets, args.device, profile["source"])
     apply_weights(model, Path(profile["checkpoint"]), identity)
-    voice = mix_voice(voice, args.assets, *profile["voice_mix"])
+    voice = mix_voice(voice, args.assets, *profile["voice_mix"], voice_file=profile.get("voice_file"))
     accent = load_accent(args.accent_model, args.device) if args.accent_model else None
     timing = load_timing(args.timing_model, args.device) if args.timing_model else None
     frontend = PersianFrontend(args.assets, args.device)

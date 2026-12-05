@@ -1,12 +1,23 @@
 {
   "source": "reference",
-  "checkpoint": "results/persian-phase2/training-acoustic-phones-reference/step-480.pth",
-  "speed": 0.73,
+  "voice_file": "results/persian-phase2/evaluation-mana-narrator/timbre-trial/medium.pt",
   "voice_mix": [
-    1.0,
-    1.0
+    1,
+    1
   ],
+  "speed": 0.78,
+  "intensity": 0.68,
+  "delivery": "dialogue",
+  "style": "auto",
   "preserve_pauses": true,
-  "checkpoint_sha256": "bfbda1abc28d7f3a39519e3ad1f98fa8bc2a2937f5079a7bf731fd4a9314be0c",
+  "accent_model": "results/persian-phase2/training-natural-accent/accent.pth",
+  "accent_strength": 0.6,
+  "timing_model": "results/persian-phase2/training-pe-word-rhythm/timing.pth",
+  "timing_strength": 0.45,
+  "shared_speaker": true,
+  "checkpoint": "results/persian-phase2/training-pe-mana-blend/step-60.pth",
+  "checkpoint_sha256": "572ed83e0cedef4b06ea67e0e36fcb54c69f2a2350eb27fa136d8b245df71f50",
+  "foreign_voices": "models/multilingual/voices.json",
+  "register": "colloquial",
   "sample_rate": 24000
 }

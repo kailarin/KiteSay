@@ -1,0 +1,12 @@
+[Unit]
+Description=Persian narration listening page
+RequiresMountsFor=/mnt/ai_projects/TTS
+
+[Service]
+WorkingDirectory=/mnt/ai_projects/TTS
+ExecStart=/usr/bin/python3 scripts/serve-listening.py --page results/persian-phase2/evaluation-pe-acoustic/listening/index.html --port 8844
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

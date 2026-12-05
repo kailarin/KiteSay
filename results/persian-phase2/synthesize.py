@@ -381,7 +381,7 @@ def render_multilingual(args, router, planned, frontend, model, voice, accent, t
 def main():
     parser = argparse.ArgumentParser(description="Synthesize a short Persian passage with the Kokoro checkpoint.")
     parser.add_argument("--assets", required=True, type=Path)
-    parser.add_argument("--checkpoint", required=True, type=Path)
+    parser.add_argument("--checkpoint", type=Path, help="Override the selected narrator with an explicit checkpoint")
     parser.add_argument("--source", choices=("base", "reference"), default="base")
     parser.add_argument("--voice-file", type=Path)
     parser.add_argument("--voice-mix", type=float, nargs=2, default=(0.0, 0.0), metavar=("ACOUSTIC", "PROSODY"))
@@ -411,6 +411,15 @@ def main():
     parser.add_argument("--speed", type=float, default=1.0,
                         help="speech rate from 0.5 to 2.0; 1.0 uses the model's default timing")
     args = parser.parse_args()
+    if args.checkpoint is None:
+        phase = Path(__file__).resolve().parent
+        profile = json.loads((phase / "evaluation-selected-voice-confirmation/voice-one.json").read_text())
+        for key in ("checkpoint", "voice_file", "accent_model", "timing_model", "foreign_voices"):
+            profile[key] = phase.parents[1] / profile[key]
+        for key in ("sample_rate", "checkpoint_sha256"):
+            del profile[key]
+        parser.set_defaults(**profile)
+        args = parser.parse_args()
     if args.shared_speaker and not args.foreign_voices:
         parser.error("--shared-speaker requires --foreign-voices for language routing")
     output = args.out.resolve()
