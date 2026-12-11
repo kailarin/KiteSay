@@ -18,6 +18,15 @@ from prepare import OUT, PHASE1, ROOT, SR, save_json
 from train import ACOUSTIC, DURATION, load_base, load_delta, render
 
 
+ASR_RATE = 16000
+ASR_RESAMPLE = (2, 3)
+ASR_DEFAULT_TOKENS = 96
+WHISPER_CPP_THREADS = 4
+WHISPER_CPP_FLAGS = ("-nt", "-otxt", "-nf", "-mc", "0")
+WHISPER_CPP_TIMEOUT = 180
+WHISPER_CPP_LANGUAGES = {"persian": "fa", "english": "en", None: "auto"}
+
+
 class Recognizer:
     def __init__(self, path, device, *, beams=1):
         self.processor = WhisperProcessor.from_pretrained(path,local_files_only=True)
@@ -26,9 +35,9 @@ class Recognizer:
         self.beams = beams
 
     @torch.inference_mode()
-    def __call__(self, audio, *, max_new_tokens=96, language="persian"):
-        signal = resample_poly(audio, 2, 3)
-        feed = self.processor.feature_extractor(signal,sampling_rate=16000,
+    def __call__(self, audio, *, max_new_tokens=ASR_DEFAULT_TOKENS, language="persian"):
+        signal = resample_poly(audio, *ASR_RESAMPLE)
+        feed = self.processor.feature_extractor(signal,sampling_rate=ASR_RATE,
                                                 return_attention_mask=True,return_tensors="pt").to(self.device)
         ids = self.model.generate(**feed, language=language, task="transcribe",
                                   do_sample=False, max_new_tokens=max_new_tokens, num_beams=self.beams)
@@ -45,14 +54,15 @@ class WhisperCppRecognizer:
         self.beams = beams
 
     def __call__(self, audio, *, language="persian"):
-        locale = {"persian": "fa", "english": "en", None: "auto"}[language]
+        locale = WHISPER_CPP_LANGUAGES[language]
         with TemporaryDirectory() as temporary:
             path = Path(temporary) / "speech.wav"
-            sf.write(path, resample_poly(audio, 2, 3), 16000, subtype="PCM_16")
-            command = [str(self.executable), *self.options, "-t", "4", "-m", str(self.model), "-l", locale,
-                       "-nt", "-otxt", "-nf", "-mc", "0", "-bs", str(self.beams), str(path)]
+            sf.write(path, resample_poly(audio, *ASR_RESAMPLE), ASR_RATE, subtype="PCM_16")
+            command = [str(self.executable), *self.options, "-t", str(WHISPER_CPP_THREADS), "-m", str(self.model),
+                       "-l", locale, *WHISPER_CPP_FLAGS, "-bs", str(self.beams), str(path)]
             try:
-                result = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", timeout=180)
+                result = subprocess.run(command, capture_output=True, text=True, encoding="utf-8",
+                                        timeout=WHISPER_CPP_TIMEOUT)
             except subprocess.TimeoutExpired as error:
                 raise RuntimeError("whisper.cpp decoding timed out") from error
             transcript = path.with_suffix(".wav.txt")

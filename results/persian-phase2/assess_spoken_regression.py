@@ -1,11 +1,13 @@
 import argparse
 from collections import defaultdict
 import hashlib
+from importlib.metadata import version
 import json
 import math
 from pathlib import Path
 import re
-from shutil import copyfile
+import shutil
+import subprocess
 import sys
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
@@ -16,7 +18,10 @@ import torch
 from assess_domain_scale import missing_sequence, normalized_phones, normalized_words
 from asr_scoring import SCORING_VERSION, edit_count, recognition_scores
 from audio_io import playback_gain, read_audio, write_wav
-from evaluate import Recognizer, WhisperCppRecognizer
+from evaluate import (
+    ASR_DEFAULT_TOKENS, ASR_RATE, ASR_RESAMPLE, WHISPER_CPP_FLAGS, WHISPER_CPP_LANGUAGES, WHISPER_CPP_THREADS,
+    WHISPER_CPP_TIMEOUT, Recognizer, WhisperCppRecognizer,
+)
 from learned_delivery import load_accent
 from learned_timing import load_timing
 from multilingual import WORD, language_of_word
@@ -36,6 +41,7 @@ WORD_LEFT = r"(?<![^\W\d_])"
 WORD_RIGHT = r"(?![^\W\d_])"
 DOCUMENT_RECOGNITION_TOKENS = 256
 RECOGNITION_WINDOW = 27 * SR
+ASR_ARTIFACT_TYPES = {".json", ".safetensors", ".bin", ".txt", ".model", ".tiktoken", ".vocab"}
 SCORE_FIELDS = ("char_edits", "chars", "word_edits", "words", "normalized_char_edits", "normalized_chars",
                 "normalized_word_edits", "normalized_words", "spacing_word_edits", "raw_clipped")
 
@@ -118,24 +124,64 @@ def recognition_language(text):
     return {frozenset({"fa"}): "persian", frozenset({"latin"}): "english"}.get(frozenset(scripts))
 
 
+def asr_model_artifacts(root):
+    artifacts = {}
+    for path in sorted(root.iterdir()):
+        if path.is_file() and not path.name.startswith(".") and path.suffix in ASR_ARTIFACT_TYPES:
+            artifacts[path.name] = digest(path)
+    return artifacts
+
+
+def asr_linked_libraries(executable):
+    ldd = shutil.which("ldd")
+    if ldd is None:
+        return None
+    result = subprocess.run([ldd, str(executable)], capture_output=True, text=True, timeout=30)
+    if result.returncode:
+        return None
+    libraries = {}
+    for line in result.stdout.splitlines():
+        name, separator, target = line.strip().partition(" => ")
+        resolved = (target if separator else name).split(" (0x", 1)[0]
+        if resolved.startswith("/"):
+            path = Path(resolved)
+            libraries[name if separator else path.name] = digest(path)
+    return libraries
+
+
 class RecognitionAudit:
     def __init__(self, args):
         model = args.asr_model or args.assets / "asr"
+        self.signature = dict(beams=args.asr_beams, device=args.device, input_rate=SR, decoder_rate=ASR_RATE,
+                              resample_ratio=list(ASR_RESAMPLE), sample_window=RECOGNITION_WINDOW,
+                              window_policy="equal-sections-v1", language_policy="persian-english-or-auto-v1",
+                              runtime={"scipy": version("scipy")})
         if args.asr_cli is None:
             engine = Recognizer(model, args.device, beams=args.asr_beams)
             self.decode = lambda audio, language, tokens: engine(audio, language=language, max_new_tokens=tokens)
-            self.signature = dict(engine="transformers", model_sha256=digest(model / "model.safetensors"),
-                                  beams=args.asr_beams, device=args.device)
+            artifacts = asr_model_artifacts(model)
+            self.signature.update(engine="transformers", model_files=artifacts,
+                                  model_sha256=artifacts.get("model.safetensors") or fixture_digest(artifacts),
+                                  decoder=dict(task="transcribe", do_sample=False, attention_mask=True,
+                                               skip_special_tokens=True, sentence_tokens=ASR_DEFAULT_TOKENS,
+                                               document_tokens=DOCUMENT_RECOGNITION_TOKENS))
+            self.signature["runtime"].update({name: version(name) for name in ("torch", "transformers", "tokenizers")})
         else:
             engine = WhisperCppRecognizer(args.asr_cli, model, args.device, beams=args.asr_beams)
             self.decode = lambda audio, language, tokens: engine(audio, language=language)
-            self.signature = dict(engine="whisper.cpp", model_sha256=digest(model),
-                                  executable_sha256=digest(engine.executable), beams=args.asr_beams, device=args.device)
+            self.signature.update(engine="whisper.cpp", model_sha256=digest(engine.model),
+                                  executable_sha256=digest(engine.executable),
+                                  linked_libraries=asr_linked_libraries(engine.executable),
+                                  decoder=dict(threads=WHISPER_CPP_THREADS, flags=[*engine.options, *WHISPER_CPP_FLAGS],
+                                               language_options={key or "automatic": value for key, value in
+                                                                 WHISPER_CPP_LANGUAGES.items()},
+                                               input_format="PCM_16", timeout=WHISPER_CPP_TIMEOUT))
+            self.signature["runtime"]["soundfile"] = version("soundfile")
 
     def score_pcm(self, record, pcm, cardinal):
         text = record.get("spoken_reference", record["normalized"])
         language = recognition_language(text)
-        tokens = DOCUMENT_RECOGNITION_TOKENS if record.get("document") else 96
+        tokens = DOCUMENT_RECOGNITION_TOKENS if record.get("document") else ASR_DEFAULT_TOKENS
         sections = np.array_split(pcm, math.ceil(len(pcm) / RECOGNITION_WINDOW))
         recognized = " ".join(self.decode(part, language, tokens) for part in sections)
         return dict(recognition_scope="complete" if len(sections) == 1 else "by-window",
@@ -272,7 +318,7 @@ def reuse_record(record, source, out, recognition, cardinal):
         raise ValueError(f"saved WAV differs from its report: {name}")
     pcm = read_audio(wav, SR)
     metrics = recognition.score_pcm(record, pcm, cardinal)
-    copyfile(wav, out / name)
+    shutil.copyfile(wav, out / name)
     return {**record, "audio": {**old, **metrics, "wav_sha256": fingerprint}}
 
 

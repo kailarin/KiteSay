@@ -59,3 +59,35 @@ class SpokenReferenceTests(TestCase):
             audit.save_json(path, {"status": "approved", "references": [
                 {"id": "one", "text": "آب را بیاور.", "spoken_reference": "آب را بیاور."}]})
             self.assertEqual(audit.approved_references(path, cases), {"one": "آب را بیاور."})
+
+
+class RecognitionIdentityTests(TestCase):
+    def test_transformer_configuration_changes_identity_with_the_same_weights(self):
+        with TemporaryDirectory() as folder:
+            model = Path(folder)
+            (model / "model.safetensors").write_bytes(b"same model")
+            config = model / "generation_config.json"
+            config.write_text('{"suppress_tokens": []}', encoding="utf-8")
+            args = SimpleNamespace(asr_cli=None, asr_model=model, device="cpu", asr_beams=3)
+            with patch.object(audit, "Recognizer"):
+                before = audit.RecognitionAudit(args).signature
+                config.write_text('{"suppress_tokens": [42]}', encoding="utf-8")
+                after = audit.RecognitionAudit(args).signature
+        self.assertEqual(before["model_sha256"], after["model_sha256"])
+        self.assertNotEqual(before, after)
+
+    def test_whisper_linked_decoder_changes_identity_with_the_same_cli(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            cli, model, library = root / "whisper-cli", root / "model.bin", root / "libwhisper.so.1"
+            cli.write_bytes(b"same executable")
+            model.write_bytes(b"same model")
+            library.write_bytes(b"first decoder")
+            args = SimpleNamespace(asr_cli=cli, asr_model=model, device="cpu", asr_beams=3)
+            link_info = SimpleNamespace(returncode=0, stdout=f"libwhisper.so.1 => {library} (0x123)\n")
+            with patch("shutil.which", return_value="/usr/bin/ldd"), patch("subprocess.run", return_value=link_info):
+                before = audit.RecognitionAudit(args).signature
+                library.write_bytes(b"second decoder")
+                after = audit.RecognitionAudit(args).signature
+        self.assertEqual(before["executable_sha256"], after["executable_sha256"])
+        self.assertNotEqual(before, after)
