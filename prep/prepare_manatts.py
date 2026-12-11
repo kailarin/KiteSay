@@ -1,7 +1,7 @@
 """Turn ManaTTS parquet parts into a training-ready folder of 24 kHz WAV files plus a metadata table.
 
 Steps per segment: filter by alignment quality and length, normalize the Persian text, trim edge silence,
-resample 44.1 kHz -> 24 kHz, normalize loudness, write WAV. Parts are streamed one at a time (memory safe).
+resample 44.1 kHz -> 24 kHz, normalize loudness, write WAV. Audio is read in bounded row batches.
 
     python prepare_manatts.py --quality high            # strict transcripts (default)
     python prepare_manatts.py --quality high middle     # also keep MIDDLE alignment quality
@@ -27,6 +27,7 @@ TARGET_RMS_DBFS = -23.0
 PEAK_LIMIT = 0.97
 MIN_SEC, MAX_SEC = 1.0, 12.0
 DURATION_TOLERANCE = 0.015
+AUDIO_BATCH_ROWS = 32
 
 ARABIC_TO_PERSIAN = str.maketrans({"ي": "ی", "ك": "ک", "ۀ": "هٔ", "ة": "ه", "ؤ": "و"})
 DIACRITICS = re.compile("[ً-ْٰـ]")  # tashkeel and tatweel
@@ -121,6 +122,26 @@ def sample_candidates(parts, quality, excluded_articles, hours, seed):
     raise ValueError(f"only {seconds / 3600:.2f} eligible hours available")
 
 
+def selected_audio(part, indices):
+    wanted = iter(indices)
+    index = next(wanted, None)
+    start = 0
+    with pq.ParquetFile(part) as parquet:
+        for batch in parquet.iter_batches(batch_size=AUDIO_BATCH_ROWS, columns=["audio"]):
+            end = start + batch.num_rows
+            if index < end:
+                audio = batch.column(0)
+                offsets = audio.offsets.to_numpy()
+                values = audio.values.to_numpy(zero_copy_only=False)
+                while index < end:
+                    offset, stop = offsets[index - start:index - start + 2]
+                    yield index, values[offset:stop]
+                    index = next(wanted, None)
+                    if index is None:
+                        return
+            start = end
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--src", type=Path, default=ROOT / "data/persian/manatts/dataset")
@@ -180,12 +201,9 @@ def prepare(parts, selection, keep_quality, limit, output, pending):
                 want.append(i)
         if not want:
             continue
-        audio = pq.read_table(part, columns=["audio"]).column("audio").combine_chunks()
-        offs, vals = audio.offsets.to_numpy(), audio.values.to_numpy(zero_copy_only=False)
         part_id = part.stem.split("_")[-1]
-        for i in want:
+        for i, samples in selected_audio(part, want):
             rate = int(meta["samplerate"][i])
-            samples = vals[offs[i] : offs[i + 1]]
             if abs(len(samples) / rate - meta["duration"][i]) > DURATION_TOLERANCE:
                 stats["reason_audio_duration"] += 1
                 continue
@@ -204,7 +222,6 @@ def prepare(parts, selection, keep_quality, limit, output, pending):
             rows.append((utt, normalize_text(meta["transcript"][i]), round(sec, 3), meta["match quality"][i]))
             if limit and stats["kept"] >= limit:
                 break
-        del audio, vals, offs
         if limit and stats["kept"] >= limit:
             break
 
