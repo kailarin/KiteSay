@@ -41,6 +41,10 @@ WORD_LEFT = r"(?<![^\W\d_])"
 WORD_RIGHT = r"(?![^\W\d_])"
 DOCUMENT_RECOGNITION_TOKENS = 256
 RECOGNITION_WINDOW = 27 * SR
+SILENCE_LOOKBACK = 2 * SR
+SILENCE_FRAME = SR // 50
+SILENCE_MIN_FRAMES = 6
+SILENCE_DBFS = -45
 ASR_ARTIFACT_TYPES = {".json", ".safetensors", ".bin", ".txt", ".model", ".tiktoken", ".vocab"}
 SCORE_FIELDS = ("char_edits", "chars", "word_edits", "words", "normalized_char_edits", "normalized_chars",
                 "normalized_word_edits", "normalized_words", "spacing_word_edits", "raw_clipped")
@@ -149,12 +153,32 @@ def asr_linked_libraries(executable):
     return libraries
 
 
+def recognition_cuts(pcm):
+    cuts = []
+    position = 0
+    while position + RECOGNITION_WINDOW < len(pcm):
+        limit = position + RECOGNITION_WINDOW
+        probe_start = limit - SILENCE_LOOKBACK
+        frames = pcm[probe_start:limit].reshape(-1, SILENCE_FRAME)
+        quiet = np.mean(np.square(frames), axis=1) <= 10 ** (SILENCE_DBFS / 10)
+        position = limit
+        for stop in range(len(quiet), SILENCE_MIN_FRAMES - 1, -1):
+            if quiet[stop - SILENCE_MIN_FRAMES:stop].all():
+                position = probe_start + (2 * stop - SILENCE_MIN_FRAMES) * SILENCE_FRAME // 2
+                break
+        cuts.append(position)
+    return cuts
+
+
 class RecognitionAudit:
     def __init__(self, args):
         model = args.asr_model or args.assets / "asr"
         self.signature = dict(beams=args.asr_beams, device=args.device, input_rate=SR, decoder_rate=ASR_RATE,
                               resample_ratio=list(ASR_RESAMPLE), sample_window=RECOGNITION_WINDOW,
-                              window_policy="equal-sections-v1", language_policy="persian-english-or-auto-v1",
+                              window_policy=dict(name="silence-before-limit-v1", lookback_samples=SILENCE_LOOKBACK,
+                                                 frame_samples=SILENCE_FRAME, min_quiet_frames=SILENCE_MIN_FRAMES,
+                                                 quiet_dbfs=SILENCE_DBFS),
+                              language_policy="persian-english-or-auto-v1",
                               runtime={"scipy": version("scipy")})
         if args.asr_cli is None:
             engine = Recognizer(model, args.device, beams=args.asr_beams)
@@ -179,15 +203,21 @@ class RecognitionAudit:
             self.signature["runtime"]["soundfile"] = version("soundfile")
 
     def score_pcm(self, record, pcm, cardinal):
+        if not len(pcm):
+            raise ValueError("cannot transcribe empty audio")
         text = record.get("spoken_reference", record["normalized"])
         language = recognition_language(text)
         tokens = DOCUMENT_RECOGNITION_TOKENS if record.get("document") else ASR_DEFAULT_TOKENS
-        sections = np.array_split(pcm, math.ceil(len(pcm) / RECOGNITION_WINDOW))
-        recognized = " ".join(self.decode(part, language, tokens) for part in sections)
-        return dict(recognition_scope="complete" if len(sections) == 1 else "by-window",
-                    recognition_language=language or "automatic",
-                    reference_source="approved" if "spoken_reference" in record else "frontend",
-                    **recognition_scores(text, recognized, cardinal=cardinal))
+        cuts = recognition_cuts(pcm)
+        boundaries = [0, *cuts, len(pcm)]
+        recognized = " ".join(self.decode(pcm[start:stop], language, tokens)
+                              for start, stop in zip(boundaries, boundaries[1:]))
+        result = dict(recognition_scope="by-window" if cuts else "complete", recognition_language=language or "automatic",
+                      reference_source="approved" if "spoken_reference" in record else "frontend",
+                      **recognition_scores(text, recognized, cardinal=cardinal))
+        if cuts:
+            result["recognition_cut_samples"] = cuts
+        return result
 
 
 class AcousticAudit:

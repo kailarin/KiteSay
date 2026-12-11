@@ -91,3 +91,39 @@ class RecognitionIdentityTests(TestCase):
                 after = audit.RecognitionAudit(args).signature
         self.assertEqual(before["executable_sha256"], after["executable_sha256"])
         self.assertNotEqual(before, after)
+
+
+class RecognitionSegmentationTests(TestCase):
+    def score_chunks(self, signal):
+        engine = audit.RecognitionAudit.__new__(audit.RecognitionAudit)
+        parts = []
+
+        def decode(part, language, tokens):
+            parts.append(part)
+            return "متن"
+
+        engine.decode = decode
+        result = engine.score_pcm({"normalized": "متن"}, signal, None)
+        audit.np.testing.assert_array_equal(audit.np.concatenate(parts), signal)
+        return [len(part) for part in parts], result
+
+    def test_long_clip_cuts_inside_a_pause_near_the_window_limit(self):
+        rate = audit.SR
+        signal = audit.np.full(31 * rate, 0.1, dtype=audit.np.float32)
+        pause_start, pause_end = (255 * rate // 10, 258 * rate // 10)
+        signal[pause_start:pause_end] = 0
+        lengths, result = self.score_chunks(signal)
+        self.assertTrue(pause_start < lengths[0] < pause_end, lengths)
+        self.assertEqual(result["recognition_cut_samples"], lengths[:1])
+        self.assertEqual(result["recognition_scope"], "by-window")
+
+    def test_continuous_audio_uses_a_hard_limit_and_short_clips_keep_one_pass(self):
+        rate = audit.SR
+        long_audio = audit.np.full(28 * rate, 0.1, dtype=audit.np.float32)
+        lengths, result = self.score_chunks(long_audio)
+        self.assertEqual(lengths, [27 * rate, rate])
+        self.assertEqual(result["recognition_cut_samples"], [27 * rate])
+        lengths, result = self.score_chunks(long_audio[:27 * rate])
+        self.assertEqual(lengths, [27 * rate])
+        self.assertEqual(result["recognition_scope"], "complete")
+        self.assertNotIn("recognition_cut_samples", result)
