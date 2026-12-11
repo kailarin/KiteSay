@@ -21,10 +21,10 @@ class PrepareManaTests(unittest.TestCase):
         self.output = self.root / "output"
         self.output.mkdir()
 
-    def shard(self, filename, text, seconds=2):
+    def shard(self, filename, text, seconds=2, period=40):
         path = self.root / filename
         rate = 24000
-        pcm = 0.2 * np.sin(np.arange(int(rate * seconds)) / 40)
+        pcm = 0.2 * np.sin(np.arange(int(rate * seconds)) / period)
         pq.write_table(pa.table({
             "file name": ["42-1.wav"], "transcript": [text], "duration": [2.0],
             "match quality": ["HIGH"], "samplerate": [rate], "audio": [pcm.tolist()],
@@ -78,3 +78,52 @@ class PrepareManaTests(unittest.TestCase):
             "mana_001_42-3|متن شماره ۳|1.0|HIGH",
             "mana_001_42-6|متن شماره ۶|1.0|HIGH",
         ])
+
+    def test_switching_generation_drops_stale_wavs_from_the_active_dataset(self):
+        first = self.shard("a_001.parquet", "متن اول")
+        second = self.shard("b_002.parquet", "متن دوم")
+        prepare([first, second], None, {"HIGH"}, 0, self.output, self.pending)
+        previous = self.output.resolve()
+        prepare([first], None, {"HIGH"}, 0, self.output, self.pending)
+
+        self.assertEqual({path.name for path in (self.output / "wavs").iterdir()}, {"mana_001_42-1.wav"})
+        self.assertTrue((previous / "wavs/mana_002_42-1.wav").is_file())
+        self.assertIn("mana_002_42-1", (previous / "metadata.csv").read_text(encoding="utf-8"))
+
+    def test_failed_publication_preserves_the_previous_wave_and_manifest(self):
+        first = self.shard("a_001.parquet", "متن اول")
+        update = self.shard("b_001.parquet", "متن دیگر", period=47)
+        prepare([first], None, {"HIGH"}, 0, self.output, self.pending)
+        manifest = self.output / "metadata.csv"
+        audio = self.output / "wavs/mana_001_42-1.wav"
+        before = manifest.read_bytes(), audio.read_bytes()
+        generations = set(self.root.glob(".output.generation-*"))
+        replace = Path.replace
+
+        def fail_switch(source, destination):
+            if destination in {self.output, manifest}:
+                raise OSError("simulated publication failure")
+            return replace(source, destination)
+
+        with patch.object(Path, "replace", fail_switch):
+            with self.assertRaisesRegex(OSError, "simulated publication failure"):
+                prepare([update], None, {"HIGH"}, 0, self.output, self.pending)
+        self.assertEqual(manifest.read_bytes(), before[0])
+        self.assertTrue(audio.read_bytes() == before[1], "previous WAV changed")
+        self.assertEqual(set(self.root.glob(".output.generation-*")), generations)
+
+    def test_upgrades_a_legacy_directory_and_preserves_other_files(self):
+        legacy_wavs = self.output / "wavs"
+        legacy_wavs.mkdir()
+        (legacy_wavs / "legacy.wav").write_bytes(b"previous recording")
+        (self.output / "metadata.csv").write_bytes(b"previous manifest")
+        (self.output / "notes.txt").write_text("annotations", encoding="utf-8")
+        first = self.shard("a_001.parquet", "متن اول")
+
+        prepare([first], None, {"HIGH"}, 0, self.output, self.pending)
+
+        self.assertTrue(self.output.is_symlink())
+        self.assertEqual((self.output / "notes.txt").read_text(encoding="utf-8"), "annotations")
+        previous, = self.root.glob(".output.previous-*")
+        self.assertEqual((previous / "metadata.csv").read_bytes(), b"previous manifest")
+        self.assertEqual((previous / "wavs/legacy.wav").read_bytes(), b"previous recording")

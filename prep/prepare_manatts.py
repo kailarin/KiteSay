@@ -9,13 +9,17 @@ resample 44.1 kHz -> 24 kHz, normalize loudness, write WAV. Audio is read in bou
 
 import argparse
 import csv
+import ctypes
 import fcntl
 import math
+import os
 import random
 import re
+import shutil
 import wave
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from uuid import uuid4
 
 import numpy as np
 import pyarrow.parquet as pq
@@ -142,6 +146,48 @@ def selected_audio(part, indices):
             start = end
 
 
+def exchange_paths(left, right):
+    renameat2 = getattr(ctypes.CDLL(None, use_errno=True), "renameat2", None)
+    if renameat2 is None:
+        raise ValueError("atomic migration of an existing dataset needs Linux renameat2 support")
+    renameat2.argtypes = (ctypes.c_int, ctypes.c_char_p, ctypes.c_int, ctypes.c_char_p, ctypes.c_uint)
+    at_fdcwd, rename_exchange = -100, 2
+    if renameat2(at_fdcwd, os.fsencode(left), at_fdcwd, os.fsencode(right), rename_exchange):
+        error = ctypes.get_errno()
+        raise OSError(error, os.strerror(error), right)
+
+
+def publish_dataset(output, staged):
+    if output.exists():
+        if not output.is_dir():
+            raise ValueError(f"dataset output is not a directory: {output}")
+        for entry in output.iterdir():
+            if entry.name in {"metadata.csv", "wavs", ".prepare.lock"}:
+                continue
+            destination = staged / entry.name
+            if entry.is_dir() and not entry.is_symlink():
+                shutil.copytree(entry, destination, symlinks=True, copy_function=os.link)
+            else:
+                os.link(entry, destination, follow_symlinks=False)
+
+    token = uuid4().hex
+    generation = output.with_name(f".{output.name}.generation-{token}")
+    link = output.with_name(f".{output.name}.previous-{token}")
+    try:
+        staged.rename(generation)
+        link.symlink_to(generation.name, target_is_directory=True)
+        if not output.is_symlink() and output.is_dir():
+            # On migration, the same switch keeps the previous directory at the link's old name.
+            exchange_paths(link, output)
+        else:
+            link.replace(output)
+    finally:
+        if not output.is_symlink() or os.readlink(output) != generation.name:
+            link.unlink(missing_ok=True)
+            if generation.is_dir():
+                shutil.rmtree(generation)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--src", type=Path, default=ROOT / "data/persian/manatts/dataset")
@@ -165,16 +211,21 @@ def main() -> None:
         selection = sample_candidates(parts, keep_quality, set(args.exclude_articles), args.candidate_hours, args.seed)
     elif args.exclude_articles:
         ap.error("--exclude-articles requires --candidate-hours")
-    args.out.mkdir(parents=True, exist_ok=True)
-    with (args.out / ".prepare.lock").open("a") as lock, TemporaryDirectory(dir=args.out) as pending:
+    output = args.out.absolute()
+    output.parent.mkdir(parents=True, exist_ok=True)
+    lock_path = output.with_name(f".{output.name}.prepare.lock")
+    with lock_path.open("a") as lock, TemporaryDirectory(dir=output.parent) as pending:
         fcntl.flock(lock, fcntl.LOCK_EX)
         try:
-            prepare(parts, selection, keep_quality, args.limit, args.out, Path(pending))
+            prepare(parts, selection, keep_quality, args.limit, output, Path(pending))
         except ValueError as error:
             ap.error(str(error))
 
 
 def prepare(parts, selection, keep_quality, limit, output, pending):
+    dataset = pending / "dataset"
+    wavs = dataset / "wavs"
+    wavs.mkdir(parents=True)
     stats = dict.fromkeys(("seen", "kept", "reason_quality", "reason_length", "reason_text",
                            "reason_metadata", "reason_silent", "reason_audio_duration"), 0)
     kept_seconds = 0.0
@@ -215,7 +266,7 @@ def prepare(parts, selection, keep_quality, limit, output, pending):
             if utt in seen:
                 raise ValueError(f"duplicate utterance id: {utt}")
             seen.add(utt)
-            write_wav(pending / f"{utt}.wav", y)
+            write_wav(wavs / f"{utt}.wav", y)
             sec = len(y) / TARGET_SR
             kept_seconds += sec
             stats["kept"] += 1
@@ -227,16 +278,12 @@ def prepare(parts, selection, keep_quality, limit, output, pending):
 
     if not rows:
         raise ValueError(f"no audio passed validation: {stats}")
-    manifest = pending / "metadata.csv"
+    manifest = dataset / "metadata.csv"
     with manifest.open("w", encoding="utf-8", newline="") as fh:
         w = csv.writer(fh, delimiter="|")
         w.writerow(["id", "text", "seconds", "quality"])
         w.writerows(rows)
-    wavs = output / "wavs"
-    wavs.mkdir(exist_ok=True)
-    for path in pending.glob("*.wav"):
-        path.replace(wavs / path.name)
-    manifest.replace(output / "metadata.csv")
+    publish_dataset(output, dataset)
     print({**stats, "hours_kept": round(kept_seconds / 3600, 2), "sample_rate": TARGET_SR})
 
 
