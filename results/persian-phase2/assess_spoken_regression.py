@@ -1,5 +1,5 @@
 import argparse
-from collections import defaultdict
+from collections import OrderedDict, defaultdict
 import hashlib
 from importlib.metadata import version
 import json
@@ -40,6 +40,7 @@ PAUSES = re.compile(r"[,;:]")
 WORD_LEFT = r"(?<![^\W\d_])"
 WORD_RIGHT = r"(?![^\W\d_])"
 DOCUMENT_RECOGNITION_TOKENS = 256
+TRANSCRIPT_CACHE_LIMIT = 1024
 RECOGNITION_WINDOW = 27 * SR
 SILENCE_LOOKBACK = 2 * SR
 SILENCE_FRAME = SR // 50
@@ -173,6 +174,7 @@ def recognition_cuts(pcm):
 class RecognitionAudit:
     def __init__(self, args):
         model = args.asr_model or args.assets / "asr"
+        self.transcripts = OrderedDict()
         self.signature = dict(beams=args.asr_beams, device=args.device, input_rate=SR, decoder_rate=ASR_RATE,
                               resample_ratio=list(ASR_RESAMPLE), sample_window=RECOGNITION_WINDOW,
                               window_policy=dict(name="silence-before-limit-v1", lookback_samples=SILENCE_LOOKBACK,
@@ -209,9 +211,18 @@ class RecognitionAudit:
         language = recognition_language(text)
         tokens = DOCUMENT_RECOGNITION_TOKENS if record.get("document") else ASR_DEFAULT_TOKENS
         cuts = recognition_cuts(pcm)
-        boundaries = [0, *cuts, len(pcm)]
-        recognized = " ".join(self.decode(pcm[start:stop], language, tokens)
-                              for start, stop in zip(boundaries, boundaries[1:]))
+        key = (fixture_digest(self.signature), hashlib.sha256(np.ascontiguousarray(pcm)).digest(),
+               pcm.dtype.str, pcm.shape, language, tokens, tuple(cuts))
+        if key in self.transcripts:
+            recognized = self.transcripts[key]
+            self.transcripts.move_to_end(key)
+        else:
+            boundaries = [0, *cuts, len(pcm)]
+            recognized = " ".join(self.decode(pcm[start:stop], language, tokens)
+                                  for start, stop in zip(boundaries, boundaries[1:]))
+            self.transcripts[key] = recognized
+            if len(self.transcripts) > TRANSCRIPT_CACHE_LIMIT:
+                self.transcripts.popitem(last=False)
         result = dict(recognition_scope="by-window" if cuts else "complete", recognition_language=language or "automatic",
                       reference_source="approved" if "spoken_reference" in record else "frontend",
                       **recognition_scores(text, recognized, cardinal=cardinal))

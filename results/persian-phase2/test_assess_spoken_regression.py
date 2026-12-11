@@ -1,10 +1,12 @@
+from collections import OrderedDict
+from copy import deepcopy
+from contextlib import redirect_stdout
 from io import StringIO
 from pathlib import Path
-from contextlib import redirect_stdout
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest import TestCase
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import assess_spoken_regression as audit
 
@@ -38,6 +40,8 @@ class EvaluationExitTests(TestCase):
 class SpokenReferenceTests(TestCase):
     def test_score_sees_omission_from_generated_reading(self):
         engine = audit.RecognitionAudit.__new__(audit.RecognitionAudit)
+        engine.signature = {}
+        engine.transcripts = OrderedDict()
         engine.decode = lambda *args: "آب"
         result = engine.score_pcm({"normalized": "آب", "spoken_reference": "آب را بیاور"},
                                   audit.np.zeros(audit.SR), None)
@@ -93,9 +97,87 @@ class RecognitionIdentityTests(TestCase):
         self.assertNotEqual(before, after)
 
 
+class TranscriptReuseTests(TestCase):
+    def new_engine(self, use_cli):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            model = root / "model.bin"
+            model.write_bytes(b"weights")
+            (root / "generation_config.json").write_text("{}")
+            cli = root / "whisper-cli"
+            cli.write_bytes(b"executable")
+            args = SimpleNamespace(asr_cli=cli if use_cli else None, asr_model=model if use_cli else root,
+                                   device="cpu", asr_beams=3)
+            with patch.object(audit, "Recognizer"), patch.object(audit, "asr_linked_libraries",
+                                                                return_value={"libwhisper": "hash"}):
+                engine = audit.RecognitionAudit(args)
+        engine.decode = Mock(return_value="آب")
+        return engine
+
+    @staticmethod
+    def identity_leaves(value, parent=()):
+        if isinstance(value, dict):
+            for key, child in value.items():
+                yield from TranscriptReuseTests.identity_leaves(child, (*parent, key))
+        elif isinstance(value, list):
+            for index, child in enumerate(value):
+                yield from TranscriptReuseTests.identity_leaves(child, (*parent, index))
+        else:
+            yield parent
+
+    def test_reuses_transcript_and_scores_the_new_reference(self):
+        engine = self.new_engine(use_cli=True)
+        pcm = audit.np.zeros(20, dtype=audit.np.float32)
+        first = engine.score_pcm({"normalized": "آب"}, pcm, None)
+        second = engine.score_pcm({"normalized": "آب را بیاور"}, pcm.copy(), None)
+        self.assertEqual(engine.decode.call_count, 1)
+        self.assertEqual(first["recognized"], second["recognized"])
+        self.assertEqual((first["word_edits"], second["word_edits"]), (0, 2))
+
+    def test_each_recognizer_identity_field_invalidates_the_transcript(self):
+        pcm = audit.np.zeros(20, dtype=audit.np.float32)
+        row = {"normalized": "آب"}
+        for use_cli in (True, False):
+            engine = self.new_engine(use_cli=use_cli)
+            signature = deepcopy(engine.signature)
+            engine.score_pcm(row, pcm, None)
+            for path in self.identity_leaves(signature):
+                with self.subTest(use_cli=use_cli, path=path):
+                    engine.signature = deepcopy(signature)
+                    target = engine.signature
+                    for key in path[:-1]:
+                        target = target[key]
+                    target[path[-1]] = "new setting"
+                    engine.decode.reset_mock()
+                    engine.score_pcm(row, pcm, None)
+                    engine.score_pcm(row, pcm, None)
+                    self.assertEqual(engine.decode.call_count, 1)
+
+    def test_audio_language_token_budget_and_boundaries_invalidate_reuse(self):
+        pcm = audit.np.zeros(20, dtype=audit.np.float32)
+        row = {"normalized": "آب"}
+        for changed_row, changed_pcm, cuts, calls in (
+            (row, pcm + 1, [], 1),
+            (row, pcm[:-1], [], 1),
+            (row, pcm.view(audit.np.int32), [], 1),
+            ({"normalized": "water"}, pcm, [], 1),
+            ({**row, "document": True}, pcm, [], 1),
+            (row, pcm, [10], 2),
+        ):
+            engine = self.new_engine(use_cli=False)
+            engine.score_pcm(row, pcm, None)
+            engine.decode.reset_mock()
+            with patch.object(audit, "recognition_cuts", return_value=cuts):
+                engine.score_pcm(changed_row, changed_pcm, None)
+                engine.score_pcm(changed_row, changed_pcm, None)
+            self.assertEqual(engine.decode.call_count, calls)
+
+
 class RecognitionSegmentationTests(TestCase):
     def score_chunks(self, signal):
         engine = audit.RecognitionAudit.__new__(audit.RecognitionAudit)
+        engine.signature = {}
+        engine.transcripts = OrderedDict()
         parts = []
 
         def decode(part, language, tokens):
