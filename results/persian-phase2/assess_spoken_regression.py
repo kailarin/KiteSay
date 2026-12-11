@@ -342,9 +342,11 @@ def reuse_record(record, source, out, recognition, cardinal):
     name = Path(old["wav"])
     if name.name != old["wav"] or name.suffix != ".wav":
         raise ValueError("saved report must refer to WAV files next to the report")
+    if not old.get("wav_sha256"):
+        raise ValueError(f"saved report has no WAV SHA-256: {name}")
     wav = source / name
     fingerprint = digest(wav)
-    if old.get("wav_sha256") is not None and old["wav_sha256"] != fingerprint:
+    if old["wav_sha256"] != fingerprint:
         raise ValueError(f"saved WAV differs from its report: {name}")
     pcm = read_audio(wav, SR)
     metrics = recognition.score_pcm(record, pcm, cardinal)

@@ -19,7 +19,7 @@ from audio_io import playback_gain, read_audio, validate_audio, write_wav
 from domain_benchmark_cases import FINANCE, cases
 from learned_delivery import load_accent
 from persian_runtime import apply_weights, load_start, mix_voice
-from prepare import PersianFrontend, SR, save_json
+from prepare import PersianFrontend, SR, file_revision, save_json
 from pronunciation import normalize_terminal_marks, normalize_verbal_spaces, unexpected_repetition
 from prosody import join_utterances, render_expressive, utterance_gaps
 from specialty_lexicon import ARABIC_VARIANTS, VOWELS
@@ -239,6 +239,19 @@ def segment_key(segment):
     return segment["ipa"], segment["style"], segment["intensity"]
 
 
+def resumable_wave(row):
+    if row.get("error"):
+        return False
+    if "wav" not in row:
+        return True
+    if not row.get("wav_sha256"):
+        return False
+    try:
+        return file_revision(Path(row["wav"])) == row["wav_sha256"]
+    except OSError:
+        return False
+
+
 def render_batch(args):
     phone_file = args.out / "phones.jsonl"
     rows = read_rows(phone_file)
@@ -258,8 +271,7 @@ def render_batch(args):
         raise ValueError("saved waveform results belong to different phones or model settings")
     json_report(settings_file, settings)
     previous = {row["id"]: row for row in resume_rows(report)}
-    completed = {row["id"] for row in previous.values() if not row.get("error")
-                 and ("wav" not in row or Path(row["wav"]).is_file())}
+    completed = {row["id"] for row in previous.values() if resumable_wave(row)}
     started = time.perf_counter()
     model, voice, identity = load_start(args.assets, args.device, "reference")
     apply_weights(model, args.checkpoint, identity)
@@ -305,6 +317,7 @@ def render_batch(args):
                     path = evidence_dir / f"{row['id']}.wav"
                     write_wav(path, waveform, SR)
                     item["wav"] = str(path.absolute())
+                    item["wav_sha256"] = file_revision(path)
                 item.update(seconds=len(waveform)/SR, peak=peak, gain=gain, compute_s=time.perf_counter()-start,
                             rms=float(np.sqrt(np.mean(waveform.astype(np.float64)**2))))
                 if "wav" in item:
@@ -333,13 +346,15 @@ def recognize(args):
     from evaluate import Recognizer, clean, edit_count
 
     frontend = {row["id"]: row for row in read_rows(args.out / "phones.jsonl")}
-    recognizer = Recognizer(args.assets / "asr", args.device)
     fields = Counter()
     waveforms = {row["id"]: row for row in read_rows(args.out / "waveforms.jsonl")}
+    evidence = [row for row in waveforms.values() if "wav" in row and not row.get("error")]
+    for row in evidence:
+        if not resumable_wave(row):
+            raise ValueError(f"unverified waveform for {row['id']}; run the audio stage again")
+    recognizer = Recognizer(args.assets / "asr", args.device)
     with (args.out / "recognition.jsonl").open("w", encoding="utf-8") as stream:
-        for row in waveforms.values():
-            if "wav" not in row or row.get("error"):
-                continue
+        for row in evidence:
             expected = frontend[row["id"]]
             transcript = recognizer(read_audio(row["wav"], SR))
             ref, hyp = clean(expected["normalized"]).split(), clean(transcript).split()
