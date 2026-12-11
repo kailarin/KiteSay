@@ -1,0 +1,991 @@
+{
+  "status": "unreviewed",
+  "source": "frozen frontend output",
+  "candidates": [
+    {
+      "id": "persian_spoken_regression-verb-01",
+      "text": "کردم.",
+      "spoken_reference_candidate": "کردم."
+    },
+    {
+      "id": "persian_spoken_regression-verb-02",
+      "text": "کرده.",
+      "spoken_reference_candidate": "کرده."
+    },
+    {
+      "id": "persian_spoken_regression-verb-03",
+      "text": "کرده‌ام.",
+      "spoken_reference_candidate": "کرده‌ام."
+    },
+    {
+      "id": "persian_spoken_regression-verb-04",
+      "text": "من این کار رو کردم.",
+      "spoken_reference_candidate": "من این کار رو کردم."
+    },
+    {
+      "id": "persian_spoken_regression-verb-05",
+      "text": "نگاه کردم و چیزی نگفتم.",
+      "spoken_reference_candidate": "نگاه کردم و چیزی نگفتم."
+    },
+    {
+      "id": "persian_spoken_regression-verb-06",
+      "text": "کردم، ولی جواب نداد.",
+      "spoken_reference_candidate": "کردم، ولی جواب نداد."
+    },
+    {
+      "id": "persian_spoken_regression-verb-07",
+      "text": "دیروز خودم این کار را انجام دادم.",
+      "spoken_reference_candidate": "دیروز خودم این کار را انجام دادم."
+    },
+    {
+      "id": "persian_spoken_regression-verb-08",
+      "text": "خواهش کردم برگه‌ها رو روی همین میز بذاری!",
+      "spoken_reference_candidate": "خواهش کردم برگه‌ها رو روی همین میز بذاری!"
+    },
+    {
+      "id": "persian_spoken_regression-verb-09",
+      "text": "وقتی صدای زنگ رو شنیدم، از پنجره نگاه کردم.",
+      "spoken_reference_candidate": "وقتی صدای زنگ رو شنیدم، از پنجره نگاه کردم."
+    },
+    {
+      "id": "persian_spoken_regression-verb-10",
+      "text": "دیروز خودم رفتم و باهاش حرف زدم.",
+      "spoken_reference_candidate": "دیروز خودم رفتم و باهاش حرف زدم."
+    },
+    {
+      "id": "persian_spoken_regression-verb-11",
+      "text": "من هنوز نرفتم، صبر کن.",
+      "spoken_reference_candidate": "من هنوز نرفتم، صبر کن."
+    },
+    {
+      "id": "persian_spoken_regression-verb-12",
+      "text": "آخر فیلم رو دیدم ولی خوابم نبرد.",
+      "spoken_reference_candidate": "آخر فیلم رو دیدم ولی خوابم نبرد."
+    },
+    {
+      "id": "persian_spoken_regression-verb-13",
+      "text": "ببخشید، حرفتون رو درست نشنیدم.",
+      "spoken_reference_candidate": "ببخشید، حرفتون رو درست نشنیدم."
+    },
+    {
+      "id": "persian_spoken_regression-verb-14",
+      "text": "دیروز دو بار امتحان کردم.",
+      "spoken_reference_candidate": "دیروز دو بار امتحان کردم."
+    },
+    {
+      "id": "persian_spoken_regression-verb-15",
+      "text": "تا دیروز با همین روش کار می‌کردم.",
+      "spoken_reference_candidate": "تا دیروز با همین روش کار می‌کردم."
+    },
+    {
+      "id": "persian_spoken_regression-verb-16",
+      "text": "خودش گفت هنوز کارش را تمام نکرده است.",
+      "spoken_reference_candidate": "خودش گفت هنوز کارش را تمام نکرده است."
+    },
+    {
+      "id": "persian_spoken_regression-verb-17",
+      "text": "از دور دیدمش ولی اسمش رو صدا نزدم.",
+      "spoken_reference_candidate": "از دور دیدمش ولی اسمش رو صدا نزدم."
+    },
+    {
+      "id": "persian_spoken_regression-verb-18",
+      "text": "وقتی رسیدم، دیدم هنوز چراغ روشنه.",
+      "spoken_reference_candidate": "وقتی رسیدم، دیدم هنوز چراغ روشنه."
+    },
+    {
+      "id": "persian_spoken_regression-verb-19",
+      "text": "من قبل از ظهر گفتم که کار را انجام می‌دم.",
+      "spoken_reference_candidate": "من قبل از ظهر گفتم که کار را انجام می‌دم."
+    },
+    {
+      "id": "persian_spoken_regression-verb-20",
+      "text": "ازش یک سؤال پرسیدم و جوابش رو نوشتم.",
+      "spoken_reference_candidate": "ازش یک سؤال پرسیدم و جوابش رو نوشتم."
+    },
+    {
+      "id": "persian_spoken_regression-verb-21",
+      "text": "تا کوچه باهاش رفتم و بعد برگشتم.",
+      "spoken_reference_candidate": "تا کوچه باهاش رفتم و بعد برگشتم."
+    },
+    {
+      "id": "persian_spoken_regression-verb-22",
+      "text": "من اشتباه کردم؟",
+      "spoken_reference_candidate": "من اشتباه کردم؟"
+    },
+    {
+      "id": "persian_spoken_regression-verb-23",
+      "text": "این کاغذ را مچاله کردم، ولی هنوز نگهش داشتم.",
+      "spoken_reference_candidate": "این کاغذ را مچاله کردم، ولی هنوز نگهش داشتم."
+    },
+    {
+      "id": "persian_spoken_regression-verb-24",
+      "text": "دیدی چی شد؟ نگفتم صبر کن؟",
+      "spoken_reference_candidate": "دیدی چی شد؟ نگفتم صبر کن؟"
+    },
+    {
+      "id": "persian_spoken_regression-join-01",
+      "text": "خودم این کار رو انجام دادم.",
+      "spoken_reference_candidate": "خودم این کار رو انجام دادم."
+    },
+    {
+      "id": "persian_spoken_regression-join-02",
+      "text": "گفتم اول اینجا بنشین.",
+      "spoken_reference_candidate": "گفتم اول اینجا بنشین."
+    },
+    {
+      "id": "persian_spoken_regression-join-03",
+      "text": "اگه دیدم اومد، خبرت می‌کنم.",
+      "spoken_reference_candidate": "اگه دیدم اومد، خبرت می‌کنم."
+    },
+    {
+      "id": "persian_spoken_regression-join-04",
+      "text": "دیشب فهمیدم او این کار رو کرده.",
+      "spoken_reference_candidate": "دیشب فهمیدم او این کار رو کرده."
+    },
+    {
+      "id": "persian_spoken_regression-join-05",
+      "text": "با عجله رفتم اون طرف خیابون.",
+      "spoken_reference_candidate": "با عجله رفتم اون طرف خیابون."
+    },
+    {
+      "id": "persian_spoken_regression-join-06",
+      "text": "گفتم از همون راه برگرد.",
+      "spoken_reference_candidate": "گفتم از همون راه برگرد."
+    },
+    {
+      "id": "persian_spoken_regression-hom-01",
+      "text": "گربه شیر خورد.",
+      "spoken_reference_candidate": "گربه شیر خورد."
+    },
+    {
+      "id": "persian_spoken_regression-hom-02",
+      "text": "پرنده از سرما مُرد.",
+      "spoken_reference_candidate": "پرنده از سرما مُرد."
+    },
+    {
+      "id": "persian_spoken_regression-hom-03",
+      "text": "مَرد از خانه بیرون آمد.",
+      "spoken_reference_candidate": "مَرد از خانه بیرون آمد."
+    },
+    {
+      "id": "persian_spoken_regression-hom-04",
+      "text": "برای پوست خشکم کرم خریدم.",
+      "spoken_reference_candidate": "برای پوست خشکم کرم خریدم."
+    },
+    {
+      "id": "persian_spoken_regression-hom-05",
+      "text": "روی برگه دو خط نوشت.",
+      "spoken_reference_candidate": "روی برگه دو خط نوشت."
+    },
+    {
+      "id": "persian_spoken_regression-hom-06",
+      "text": "درِ ماشین رو بستم.",
+      "spoken_reference_candidate": "درِ ماشین رو بستم."
+    },
+    {
+      "id": "persian_spoken_regression-mark-01",
+      "text": "نگفتم، ولی هنوز نظرم همونه.",
+      "spoken_reference_candidate": "نگفتم، ولی هنوز نظرم همونه."
+    },
+    {
+      "id": "persian_spoken_regression-mark-02",
+      "text": "یه لحظه صبر کن؛ خودم برمی‌گردم.",
+      "spoken_reference_candidate": "یه لحظه صبر کن؛ خودم برمی‌گردم."
+    },
+    {
+      "id": "persian_spoken_regression-mark-03",
+      "text": "چند دقیقه داشتم فکر می‌کردم، بعد راه افتادم.",
+      "spoken_reference_candidate": "چند دقیقه داشتم فکر می‌کردم، بعد راه افتادم."
+    },
+    {
+      "id": "persian_spoken_regression-mark-04",
+      "text": "تا سر کوچه رفتم؛ دیدم مغازه بسته‌ست.",
+      "spoken_reference_candidate": "تا سر کوچه رفتم؛ دیدم مغازه بسته‌ست."
+    },
+    {
+      "id": "persian_spoken_regression-document-01",
+      "text": "صبح که از خانه بیرون آمدم، هوا آفتابی بود. چترم را برنداشتم و پیاده به سمت ایستگاه رفتم. وسط راه باران گرفت. زیر سایه‌بان یک مغازه ایستادم تا دوستم برسد. وقتی رسید، هر دو خندیدیم و راه افتادیم.",
+      "spoken_reference_candidate": "صبح که از خانه بیرون آمدم، هوا آفتابی بود. چترم را برنداشتم و پیاده به سمت ایستگاه رفتم. وسط راه باران گرفت. زیر سایه‌بان یک مغازه ایستادم تا دوستم برسد. وقتی رسید، هر دو خندیدیم و راه افتادیم."
+    },
+    {
+      "id": "persian_spoken_regression-document-02",
+      "text": "گزارش دیروز هنوز آماده نیست. اول نتایج آزمایش صبح را مرور کنید. اگر عددی با جدول اصلی فرق دارد، کنار آن یادداشت بگذارید. نسخهٔ نهایی را قبل از ساعت سه بفرستید تا برای جلسه آماده باشیم.",
+      "spoken_reference_candidate": "گزارش دیروز هنوز آماده نیست. اول نتایج آزمایش صبح را مرور کنید. اگر عددی با جدول اصلی فرق دارد، کنار آن یادداشت بگذارید. نسخهٔ نهایی را قبل از ساعت سه بفرستید تا برای جلسه آماده باشیم."
+    },
+    {
+      "id": "persian_spoken_regression-document-03",
+      "text": "نگار گفت «کلید رو کنار پنجره گذاشتی؟» گفتم «نه، روی میز آشپزخونه‌ست.» وقتی برگشت، کلید را توی جیب خودش پیدا کرده بود. هیچ‌کدام چیزی نگفتیم، ولی هر دو خندیدیم.",
+      "spoken_reference_candidate": "نگار گفت کلید رو کنار پنجره گذاشتی؟ گفتم نه، روی میز آشپزخونه‌ست. وقتی برگشت، کلید را توی جیب خودش پیدا کرده بود. هیچ‌کدام چیزی نگفتیم، ولی هر دو خندیدیم."
+    },
+    {
+      "id": "persian_spoken_regression-document-04",
+      "text": "امروز بازار شلوغ بود. از نانوایی دو نان تازه خریدم و از کنار دکهٔ روزنامه‌فروشی رد شدم. توی راه برگشت چشمم به یک گلدان کوچک افتاد. یاد مادربزرگم افتادم و گلدان را برای او بردم.",
+      "spoken_reference_candidate": "امروز بازار شلوغ بود. از نانوایی دو نان تازه خریدم و از کنار دکهٔ روزنامه‌فروشی رد شدم. توی راه برگشت چشمم به یک گلدان کوچک افتاد. یاد مادربزرگم افتادم و گلدان را برای او بردم."
+    },
+    {
+      "id": "persian_spoken_regression-document-05",
+      "text": "برای باز کردن پنجره اول دستگیره را آرام بچرخانید. اگر درزگیر گیر کرده، فشار ندهید. به‌آرامی لبهٔ پنجره را کمی به داخل بکشید و دوباره دستگیره را امتحان کنید. در آخر مطمئن شوید که پنجره کامل بسته شده است.",
+      "spoken_reference_candidate": "برای باز کردن پنجره اول دستگیره را آرام بچرخانید. اگر درزگیر گیر کرده، فشار ندهید. به‌آرامی لبهٔ پنجره را کمی به داخل بکشید و دوباره دستگیره را امتحان کنید. در آخر مطمئن شوید که پنجره کامل بسته شده است."
+    },
+    {
+      "id": "persian_spoken_regression-document-06",
+      "text": "پیامت رو شنیدم و آدرس رو دوباره نگاه کردم. به نظرم ورودی اصلی از خیابون پشتیه. اگه زودتر رسیدی، یه لحظه صبر کن تا منم برسم. بعد با هم می‌ریم داخل و برگه‌ها رو تحویل می‌دیم.",
+      "spoken_reference_candidate": "پیامت رو شنیدم و آدرس رو دوباره نگاه کردم. به نظرم ورودی اصلی از خیابون پشتیه. اگه زودتر رسیدی، یه لحظه صبر کن تا منم برسم. بعد با هم می‌ریم داخل و برگه‌ها رو تحویل می‌دیم."
+    },
+    {
+      "id": "persian_spoken_regression-document-07",
+      "text": "وقتی کودک بودم، حیاط خانهٔ ما باغچهٔ کوچکی داشت. هر بهار مادرم کنار دیوار چند بذر می‌کاشت. یک‌بار تصمیم گرفتم خودم به باغچه آب بدهم. ته شلنگ سوراخ بود و قبل از گل‌ها، کفش‌های خودم خیس شدند.",
+      "spoken_reference_candidate": "وقتی کودک بودم، حیاط خانهٔ ما باغچهٔ کوچکی داشت. هر بهار مادرم کنار دیوار چند بذر می‌کاشت. یک‌بار تصمیم گرفتم خودم به باغچه آب بدهم. ته شلنگ سوراخ بود و قبل از گل‌ها، کفش‌های خودم خیس شدند."
+    },
+    {
+      "id": "persian_spoken_regression-document-08",
+      "text": "فکر کردم فرصت کافی دارم، ولی اشتباه کردم. قطار اول از ایستگاه خارج شده بود. رفتم کنار تابلو و ساعت حرکت قطار بعدی را نگاه کردم. تا آن موقع نیم ساعت وقت داشتم و تصمیم گرفتم قهوه بگیرم.",
+      "spoken_reference_candidate": "فکر کردم فرصت کافی دارم، ولی اشتباه کردم. قطار اول از ایستگاه خارج شده بود. رفتم کنار تابلو و ساعت حرکت قطار بعدی را نگاه کردم. تا آن موقع نیم ساعت وقت داشتم و تصمیم گرفتم قهوه بگیرم."
+    },
+    {
+      "id": "persian_spoken_regression-document-09",
+      "text": "مغازه‌دار پرسید «دفتر خط‌دار می‌خوای یا بدون خط؟» اول جواب ندادم و هر دو دفتر را ورق زدم. برای یادداشت‌های کلاس همان دفتر خط‌دار بهتر بود. پولش را دادم و در کیفم گذاشتم.",
+      "spoken_reference_candidate": "مغازه‌دار پرسید دفتر خط‌دار می‌خوای یا بدون خط؟ اول جواب ندادم و هر دو دفتر را ورق زدم. برای یادداشت‌های کلاس همان دفتر خط‌دار بهتر بود. پولش را دادم و در کیفم گذاشتم."
+    },
+    {
+      "id": "persian_spoken_regression-document-10",
+      "text": "این مسیر در زمستان گاهی یخ می‌زند. از کنار رودخانه که رد شدید، از راه باریک سمت راست بالا بروید. قبل از تاریک شدن هوا به پناهگاه برسید. اگر مه زیاد شد، ادامه ندهید و از همان راه برگردید.",
+      "spoken_reference_candidate": "این مسیر در زمستان گاهی یخ می‌زند. از کنار رودخانه که رد شدید، از راه باریک سمت راست بالا بروید. قبل از تاریک شدن هوا به پناهگاه برسید. اگر مه زیاد شد، ادامه ندهید و از همان راه برگردید."
+    },
+    {
+      "id": "persian_spoken_regression-mixed-01",
+      "text": "سارا گفت [[en-US:Hello]]. سپس گفت [[fr-FR:Bonjour]].",
+      "spoken_reference_candidate": "سارا گفت Hello. سپس گفت Bonjour"
+    },
+    {
+      "id": "persian_pronunciation-d01",
+      "text": "او مُرد.",
+      "spoken_reference_candidate": "او مُرد."
+    },
+    {
+      "id": "persian_pronunciation-d02",
+      "text": "او مَرد است.",
+      "spoken_reference_candidate": "او مَرد است."
+    },
+    {
+      "id": "persian_pronunciation-d03",
+      "text": "کرم ضدآفتاب",
+      "spoken_reference_candidate": "کرم ضدآفتاب"
+    },
+    {
+      "id": "persian_pronunciation-d04",
+      "text": "کرم خاکی",
+      "spoken_reference_candidate": "کرم خاکی"
+    },
+    {
+      "id": "persian_pronunciation-d05",
+      "text": "درِ خانهٔ بزرگ",
+      "spoken_reference_candidate": "درِ خانهٔ بزرگ"
+    },
+    {
+      "id": "persian_pronunciation-d06",
+      "text": "خب، فردا میای خونه؟",
+      "spoken_reference_candidate": "خب، فردا میای خونه؟"
+    },
+    {
+      "id": "persian_pronunciation-d07",
+      "text": "ژاله ساعت ۷:۱۵ می‌رسد؟",
+      "spoken_reference_candidate": "ژاله ساعت هفت و پانزده دقیقه می‌رسد؟"
+    },
+    {
+      "id": "persian_pronunciation-d08",
+      "text": "نمی‌دانم می‌خواهی برگردی یا نه.",
+      "spoken_reference_candidate": "نمی‌دونم می‌خوای برگردی یا نه."
+    },
+    {
+      "id": "persian_pronunciation-t01",
+      "text": "مَرد همان‌جا ایستاد؛ پرنده مُرد.",
+      "spoken_reference_candidate": "مَرد همان‌جا ایستاد؛ پرنده مُرد."
+    },
+    {
+      "id": "persian_pronunciation-t02",
+      "text": "سُر خورد و روی نردبان خم شد.",
+      "spoken_reference_candidate": "سُر خورد و روی نردبان خم شد."
+    },
+    {
+      "id": "persian_pronunciation-t03",
+      "text": "او مرد بزرگواری بود.",
+      "spoken_reference_candidate": "او مرد بزرگواری بود."
+    },
+    {
+      "id": "persian_pronunciation-t04",
+      "text": "بچه با دیدن کرم ابریشم خندید.",
+      "spoken_reference_candidate": "بچه با دیدن کرم ابریشم خندید."
+    },
+    {
+      "id": "persian_pronunciation-t05",
+      "text": "رنگِ آن پرده کرم بود.",
+      "spoken_reference_candidate": "رنگِ آن پرده کرم بود."
+    },
+    {
+      "id": "persian_pronunciation-t06",
+      "text": "روی لبهٔ درِ انبار گرد نشسته بود.",
+      "spoken_reference_candidate": "روی لبهٔ درِ انبار گرد نشسته بود."
+    },
+    {
+      "id": "persian_pronunciation-t07",
+      "text": "ژوبین ۲۴ مداد برای ژینا آورد.",
+      "spoken_reference_candidate": "ژوبین بیست و چهار مداد برای ژینا آورد."
+    },
+    {
+      "id": "persian_pronunciation-t08",
+      "text": "ساعت ۶:۴۵ راه می‌افتیم؟",
+      "spoken_reference_candidate": "ساعت شش و چهل و پنج دقیقه راه می‌افتیم؟"
+    },
+    {
+      "id": "persian_pronunciation-t09",
+      "text": "ببین، می‌خوای امروز بری خونه؟",
+      "spoken_reference_candidate": "ببین، می‌خوای امروز بری خونه؟"
+    },
+    {
+      "id": "persian_pronunciation-t10",
+      "text": "صبر کن؛ دارم چراغ رو خاموش می‌کنم.",
+      "spoken_reference_candidate": "صبر کن؛ دارم چراغ رو خاموش می‌کنم."
+    },
+    {
+      "id": "persian_pronunciation-t11",
+      "text": "مهتاب رسید؟",
+      "spoken_reference_candidate": "مهتاب رسید؟"
+    },
+    {
+      "id": "persian_pronunciation-t12",
+      "text": "چرا پنجره بازه؟",
+      "spoken_reference_candidate": "چرا پنجره بازه؟"
+    },
+    {
+      "id": "persian_context-c01",
+      "text": "پرنده مُرد.",
+      "spoken_reference_candidate": "پرنده مُرد."
+    },
+    {
+      "id": "persian_context-c02",
+      "text": "همسایه رسید.",
+      "spoken_reference_candidate": "همسایه رسید."
+    },
+    {
+      "id": "persian_context-c03",
+      "text": "پردۀ آبیِ اتاق سوخت.",
+      "spoken_reference_candidate": "پردهٔ آبیِ اتاق سوخت."
+    },
+    {
+      "id": "persian_context-c04",
+      "text": "با خاله ساعت هشت قرار دارم.",
+      "spoken_reference_candidate": "با خاله ساعت هشت قرار دارم."
+    },
+    {
+      "id": "persian_context-c05",
+      "text": "حوالی ساعت هشت باران آمد.",
+      "spoken_reference_candidate": "حوالی ساعت هشت باران آمد."
+    },
+    {
+      "id": "persian_context-c06",
+      "text": "دیوار کرم بود.",
+      "spoken_reference_candidate": "دیوار کرم بود."
+    },
+    {
+      "id": "persian_context-c07",
+      "text": "پاکت نخودی بود.",
+      "spoken_reference_candidate": "پاکت نخودی بود."
+    },
+    {
+      "id": "persian_context-c08",
+      "text": "رنگش کرم بود.",
+      "spoken_reference_candidate": "رنگش کرم بود."
+    },
+    {
+      "id": "persian_context-c09",
+      "text": "درِ آبی بسته شد.",
+      "spoken_reference_candidate": "درِ آبی بسته شد."
+    },
+    {
+      "id": "persian_context-c10",
+      "text": "سارا ساعت ۰۸:۰۵ برگشت.",
+      "spoken_reference_candidate": "سارا ساعت هشت و پنج دقیقه برگشت."
+    },
+    {
+      "id": "persian_context-c11",
+      "text": "گفت «فردا میای؟» بعد رفت.",
+      "spoken_reference_candidate": "گفت فردا میای؟ بعد رفت."
+    },
+    {
+      "id": "persian_context-c12",
+      "text": "«کجا رفتی؟» مادر پرسید.",
+      "spoken_reference_candidate": "کجا رفتی؟ مادر پرسید."
+    },
+    {
+      "id": "persian_context-c13",
+      "text": "او پرسید: «کی میای؟»",
+      "spoken_reference_candidate": "او پرسید: کی میای؟"
+    },
+    {
+      "id": "persian_context-c14",
+      "text": "اول برسیم، بعد با هم حرف می‌زنیم.",
+      "spoken_reference_candidate": "اول برسیم، بعد با هم حرف می‌زنیم."
+    },
+    {
+      "id": "persian_context-c15",
+      "text": "بلوز سبز بود.",
+      "spoken_reference_candidate": "بلوز سبز بود."
+    },
+    {
+      "id": "persian_context-c16",
+      "text": "درِ کیسهٔ برنج بسته بود.",
+      "spoken_reference_candidate": "درِ کیسهٔ برنج بسته بود."
+    },
+    {
+      "id": "persian_context-x01",
+      "text": "دخترِ همسایه پرید.",
+      "spoken_reference_candidate": "دخترِ همسایه پرید."
+    },
+    {
+      "id": "persian_context-x02",
+      "text": "تختهٔ کلاس افتاد.",
+      "spoken_reference_candidate": "تختهٔ کلاس افتاد."
+    },
+    {
+      "id": "persian_context-x03",
+      "text": "امروز زنگِ ساعت هفت به صدا درآمد.",
+      "spoken_reference_candidate": "امروز زنگِ ساعت هفت به صدا درآمد."
+    },
+    {
+      "id": "persian_context-x04",
+      "text": "شهلا ساعت نه رفت.",
+      "spoken_reference_candidate": "شهلا ساعت نه رفت."
+    },
+    {
+      "id": "persian_context-x05",
+      "text": "عینکِ بنفش افتاد.",
+      "spoken_reference_candidate": "عینکِ بنفش افتاد."
+    },
+    {
+      "id": "persian_context-x06",
+      "text": "پیراهن زرد بود.",
+      "spoken_reference_candidate": "پیراهن زرد بود."
+    },
+    {
+      "id": "persian_context-x07",
+      "text": "پرسید «کدوم بهتره؟» و دوباره نشست.",
+      "spoken_reference_candidate": "پرسید کدوم بهتره؟ و دوباره نشست."
+    },
+    {
+      "id": "persian_context-x08",
+      "text": "آن‌طرفِ میدان بایست.",
+      "spoken_reference_candidate": "آن‌طرفِ میدان بایست."
+    },
+    {
+      "id": "persian_release-release-01-001",
+      "text": "ترانسفورماتور را از مدار بیرون بردیم تا شینه را آزمایش کنیم.",
+      "spoken_reference_candidate": "ترانسفورماتور را از مدار بیرون بردیم تا شینه را آزمایش کنیم."
+    },
+    {
+      "id": "persian_release-release-01-002",
+      "text": "در تابلو برق، CT نزدیک رله است و PT را سمت دیگر نصب کرده‌اند.",
+      "spoken_reference_candidate": "در تابلو برق، ترانسِ جریان نزدیک رله است و ترانسِ ولتاژ را سمت دیگر نصب کرده‌اند."
+    },
+    {
+      "id": "persian_release-release-01-003",
+      "text": "قبل از تحویل قطعه، نقشهٔ CAD را با اندازه‌های روی میز تطبیق بده.",
+      "spoken_reference_candidate": "قبل از تحویل قطعه، نقشهٔ طراحیِ به کمکِ رایانه را با اندازه‌های روی میز تطبیق بده."
+    },
+    {
+      "id": "persian_release-release-01-004",
+      "text": "دربارهٔ آرایهٔ آنتن گفت که دور از شینه قرار دارد.",
+      "spoken_reference_candidate": "دربارهٔ آرایهٔ آنتن گفت که دور از شینه قرار دارد."
+    },
+    {
+      "id": "persian_release-release-01-005",
+      "text": "تو مخابرات، SNR پایین بود، برای همین دوباره گیرنده رو تنظیم کردیم.",
+      "spoken_reference_candidate": "تو مخابرات، نسبتِ سیگنال به نویز پایین بود، برای همین دوباره گیرنده رو تنظیم کردیم."
+    },
+    {
+      "id": "persian_release-release-01-006",
+      "text": "سرعت خودرو ۲۵ km/h بود و فشار در هر دو سوی مبدل ثبت شد.",
+      "spoken_reference_candidate": "سرعت خودرو بیست و پنج کیلو متر بر ساعت بود و فشار در هر دو سوی مبدل ثبت شد."
+    },
+    {
+      "id": "persian_release-release-02-001",
+      "text": "در برنامهٔ پایتون برای بررسی نتیجه از JSON و یک حلقه استفاده کردیم.",
+      "spoken_reference_candidate": "در برنامهٔ پایتون برای بررسی نتیجه از جِیسون و یک حلقه استفاده کردیم."
+    },
+    {
+      "id": "persian_release-release-02-002",
+      "text": "مستند Node.js می‌گه قدم اول اینه که نسخهٔ v2.10.1 رو بررسی کنی.",
+      "spoken_reference_candidate": "مستند نود جِی اِس می‌گه قدم اول اینه که نسخهٔ دو نقطه ده نقطه یک رو بررسی کنی."
+    },
+    {
+      "id": "persian_release-release-02-003",
+      "text": "قبل از اجرای دستور، شرط `x != 4` را در مثال کوچک بخوان.",
+      "spoken_reference_candidate": "قبل از اجرای دستور، شرط اِکس مساوی نیست با چهار را در مثال کوچک بخوان."
+    },
+    {
+      "id": "persian_release-release-02-004",
+      "text": "در پایگاه داده، سطح جداسازی بر نتیجهٔ خواندن تراکنش اثر داشت.",
+      "spoken_reference_candidate": "در پایگاه داده، سطحِ جداسازی بر نتیجهٔ خواندن تراکنش اثر داشت."
+    },
+    {
+      "id": "persian_release-release-02-005",
+      "text": "در طبقه‌بندی، AUC را از گزارش بردار و کنار نتیجهٔ نمونهٔ دوم بگذار.",
+      "spoken_reference_candidate": "در طبقه‌بندی، مساحتِ زیرِ منحنی را از گزارش بردار و کنار نتیجهٔ نمونهٔ دوم بگذار."
+    },
+    {
+      "id": "persian_release-release-02-006",
+      "text": "گزارش گفت بازشناسی موجودیت‌های نامدار هنوز چند اسم را جا می‌اندازد.",
+      "spoken_reference_candidate": "گزارش گفت بازشناسیِ موجودیت‌های نامدار هنوز چند اسم را جا می‌اندازد."
+    },
+    {
+      "id": "persian_release-release-03-001",
+      "text": "از روی نمودار، جواب جذر ۹ را حدس بزن و بعد حساب کن.",
+      "spoken_reference_candidate": "از روی نمودار، جواب جذر نه را حدس بزن و بعد حساب کن."
+    },
+    {
+      "id": "persian_release-release-03-002",
+      "text": "در جزوه، انتگرال و رادیکال را کنار رابطهٔ $x = \\sqrt{25}$ آورده‌اند.",
+      "spoken_reference_candidate": "در جزوه، انتگرال و رادیکال را کنار رابطهٔ اِکس مساوی جذرِ بیست و پنج آورده‌اند."
+    },
+    {
+      "id": "persian_release-release-03-003",
+      "text": "آیا برای توضیح این منحنی، دامنهٔ جزر و مد کافی است؟",
+      "spoken_reference_candidate": "آیا برای توضیح این منحنی، دامنهٔ جَزر و مَدّ کافی است؟"
+    },
+    {
+      "id": "persian_release-release-03-004",
+      "text": "در شیمی تجزیه، IR را همراه طیف جذبی نشان دادند.",
+      "spoken_reference_candidate": "در شیمی تجزیه، طیف‌سنجیِ فروسرخ را همراه طیف جذبی نشان دادند."
+    },
+    {
+      "id": "persian_release-release-03-005",
+      "text": "تناظر یک‌به‌یک را توضیح بده و بعد نتیجهٔ ۱۲−۱۸ را بخوان.",
+      "spoken_reference_candidate": "تناظُرِ یک‌به‌یک را توضیح بده و بعد نتیجهٔ دوازده منهای هجده را بخوان."
+    },
+    {
+      "id": "persian_release-release-03-006",
+      "text": "در کلاس نجوم مسیر دایرةالبروج را روی نقشه دیدیم.",
+      "spoken_reference_candidate": "در کلاس نجوم مسیر دایِرَتُ‌البُروج را روی نقشه دیدیم."
+    },
+    {
+      "id": "persian_release-release-04-001",
+      "text": "برای مرور پرونده، پزشک معاینه و لمس بالینی را در گزارش از هم جدا کرد.",
+      "spoken_reference_candidate": "برای مرور پرونده، پزشک معاینه و لَمسِ بالینی را در گزارش از هم جدا کرد."
+    },
+    {
+      "id": "persian_release-release-04-002",
+      "text": "در تصویربرداری، CT را در بخش مربوط به برش محوری ثبت کردند.",
+      "spoken_reference_candidate": "در تصویربرداری، سی تی اِسکَن را در بخش مربوط به برش محوری ثبت کردند."
+    },
+    {
+      "id": "persian_release-release-04-003",
+      "text": "هنگام مرور آزمایش خون، PT را در بخش انعقاد نوشتند.",
+      "spoken_reference_candidate": "هنگام مرور آزمایش خون، زمانِ پروترومبین را در بخش انعقاد نوشتند."
+    },
+    {
+      "id": "persian_release-release-04-004",
+      "text": "در جلسهٔ اپیدمیولوژی، خطر منتسب را با مثال توضیح دادند.",
+      "spoken_reference_candidate": "در جلسهٔ اپیدمیولوژی، خطرِ مُنتَسَب را با مثال توضیح دادند."
+    },
+    {
+      "id": "persian_release-release-04-005",
+      "text": "متخصص دربارهٔ رادیولوژی مداخله‌ای حرف زد و تعریف را روی تخته نوشت.",
+      "spoken_reference_candidate": "متخصص دربارهٔ رادیولوژیِ مداخله‌ای حرف زد و تعریف را روی تخته نوشت."
+    },
+    {
+      "id": "persian_release-release-04-006",
+      "text": "در پروندهٔ قلب، HR کنار نبض ثبت شده است.",
+      "spoken_reference_candidate": "در پروندهٔ قلب، ضربانِ قلب کنار نبض ثبت شده است."
+    },
+    {
+      "id": "persian_release-release-05-001",
+      "text": "در فهرست کتابخانه واژهٔ «واج» کنار «دگرواج» آمده است.",
+      "spoken_reference_candidate": "در فهرست کتابخانه واژهٔ واج کنار دگرواج آمده است."
+    },
+    {
+      "id": "persian_release-release-05-002",
+      "text": "پژوهشگر پیش از بررسی اسناد، چارچوب دوره‌بندی تاریخی را توضیح داد.",
+      "spoken_reference_candidate": "پژوهشگر پیش از بررسی اسناد، چارچوب دوره‌بندیِ تاریخی را توضیح داد."
+    },
+    {
+      "id": "persian_release-release-05-003",
+      "text": "دربارهٔ ترجمه، مدیریت واژگان را با یک یادداشت کوتاه معرفی کرد.",
+      "spoken_reference_candidate": "دربارهٔ ترجمه، مدیریتِ واژگان را با یک یادداشت کوتاه معرفی کرد."
+    },
+    {
+      "id": "persian_release-release-05-004",
+      "text": "سارا اول هایکو را خواند و بعد سراغ غزل رفت.",
+      "spoken_reference_candidate": "سارا اول هایکو را خواند و بعد سراغ غزل رفت."
+    },
+    {
+      "id": "persian_release-release-05-005",
+      "text": "فهرست نسخه‌های خطی را دیدم، ولی هنوز یادداشت مربوط به زبان‌شناسی رو پیدا نکردم.",
+      "spoken_reference_candidate": "فهرست نسخه‌های خطی را دیدم، ولی هنوز یادداشت مربوط به زبان‌شناسی رو پیدا نکردم."
+    },
+    {
+      "id": "persian_release-release-05-006",
+      "text": "استاد پرسید «این مصراع در کدام غزل آمده؟» و کتاب را باز کرد.",
+      "spoken_reference_candidate": "استاد پرسید این مصراع در کدام غزل آمده؟ و کتاب را باز کرد."
+    },
+    {
+      "id": "persian_release-release-06-001",
+      "text": "دیروز در درس روابط بین‌الملل دربارهٔ دیپلماسی صحبت کردیم.",
+      "spoken_reference_candidate": "دیروز در درس روابطِ بین‌المِلَل دربارهٔ دیپلماسی صحبت کردیم."
+    },
+    {
+      "id": "persian_release-release-06-002",
+      "text": "IR را در جدول سیاست خارجی گذاشتند تا با بخش‌های دیگر اشتباه نشود.",
+      "spoken_reference_candidate": "روابطِ بین‌المِلَل را در جدول سیاست خارجی گذاشتند تا با بخش‌های دیگر اشتباه نشود."
+    },
+    {
+      "id": "persian_release-release-06-003",
+      "text": "پژوهشگر برای پرسش‌نامه از نمونه‌گیری گلوله‌برفی استفاده کرد.",
+      "spoken_reference_candidate": "پژوهشگر برای پرسش‌نامه از نمونه‌گیریِ گُلوله‌بَرفی استفاده کرد."
+    },
+    {
+      "id": "persian_release-release-06-004",
+      "text": "در گزارش مصاحبهٔ انگیزشی، بخش مربوط به تنظیم هیجان را خواندیم.",
+      "spoken_reference_candidate": "در گزارش مُصاحَبهٔ اَنگیزِشی، بخش مربوط به تَنظیمِ هیجان را خواندیم."
+    },
+    {
+      "id": "persian_release-release-06-005",
+      "text": "معلم گفت تنظیم هیجان را توی مثالِ داستان تمرین کنیم.",
+      "spoken_reference_candidate": "معلم گفت تَنظیمِ هیجان را توی مثالِ داستان تمرین کنیم."
+    },
+    {
+      "id": "persian_release-release-06-006",
+      "text": "مگر روابط بین‌الملل هم در برنامهٔ این ترم نیست؟",
+      "spoken_reference_candidate": "مگر روابطِ بین‌المِلَل هم در برنامهٔ این ترم نیست؟"
+    },
+    {
+      "id": "persian_release-release-07-001",
+      "text": "بهرهٔ تسهیلات −.50٪ ثبت شد.",
+      "spoken_reference_candidate": "بهرهٔ تسهیلات منفی صفر ممیز پنج صفر درصد ثبت شد."
+    },
+    {
+      "id": "persian_release-release-07-002",
+      "text": "مهلت پرداختِ تسهیلات تا آخر ماه تمدید شده است.",
+      "spoken_reference_candidate": "مهلت پرداختِ تسهیلات تا آخر ماه تمدید شده است."
+    },
+    {
+      "id": "persian_release-release-07-003",
+      "text": "تسهیلاتشان را طبق شمارهٔ پروندهٔ ۰۱۲۳۰ بررسی کردند.",
+      "spoken_reference_candidate": "تسهیلاتشان را طبق شمارهٔ پروندهٔ صفر یک دو سه صفر بررسی کردند."
+    },
+    {
+      "id": "persian_release-release-07-004",
+      "text": "کارمزد تسهیلاتِ غیرجاری را ۲٫۵–۳٫۷٪ نوشته‌اند.",
+      "spoken_reference_candidate": "کارمزد تَسهیلاتِ غیرِجاری را دو ممیز پنج تا سه ممیز هفت درصد نوشته‌اند."
+    },
+    {
+      "id": "persian_release-release-07-005",
+      "text": "تو گزارش حسابرسی، ماندهٔ حساب €1.250,05 ثبت شده است.",
+      "spoken_reference_candidate": "تو گزارش حسابرسی، ماندهٔ حساب هزار و دویست و پنجاه ممیز صفر پنج یورو ثبت شده است."
+    },
+    {
+      "id": "persian_release-release-07-006",
+      "text": "ردیف تدارکات دولتی را ببین، اختلاف نرخ فقط ۲٫۵‰ بود.",
+      "spoken_reference_candidate": "ردیف تَدارُکاتِ دُولَتی را ببین، اختلاف نرخ فقط دو ممیز پنج در هزار بود."
+    },
+    {
+      "id": "persian_release-release-07-007",
+      "text": "نرخ 25 bps برای بازده اوراق اعلام شده و در یادداشت حسابرس آمده است.",
+      "spoken_reference_candidate": "نرخ بیست و پنج واحد پایه برای بازده اوراق اعلام شده و در یادداشت حسابرس آمده است."
+    },
+    {
+      "id": "persian_release-release-08-001",
+      "text": "در قرارداد نوشته‌اند حق شفعه را کارشناس بررسی کند.",
+      "spoken_reference_candidate": "در قرارداد نوشته‌اند حَقِّ شُفعه را کارشناس بررسی کند."
+    },
+    {
+      "id": "persian_release-release-08-002",
+      "text": "قاضی در رسیدگی به پرونده از اجرت المثل سخن گفت.",
+      "spoken_reference_candidate": "قاضی در رسیدگی به پرونده از اُجرَت‌المِثل سخن گفت."
+    },
+    {
+      "id": "persian_release-release-08-003",
+      "text": "در معامله، خیار غبن در بند دوم آمده است.",
+      "spoken_reference_candidate": "در معامله، خِیارِ غَبن در بند دوم آمده است."
+    },
+    {
+      "id": "persian_release-release-08-004",
+      "text": "وکیل گفت نسخهٔ رأی را به سردفتر تحویل بده.",
+      "spoken_reference_candidate": "وکیل گفت نسخهٔ رأی را به سردفتر تحویل بده."
+    },
+    {
+      "id": "persian_release-release-08-005",
+      "text": "کارشناس در متن سند به حقّ شُفعه اشاره کرده بود.",
+      "spoken_reference_candidate": "کارشناس در متن سند به حقّ شُفعه اشاره کرده بود."
+    },
+    {
+      "id": "persian_release-release-08-006",
+      "text": "قرار دادیم فردا اصلِ قرارداد را به کارشناس رسمی نشان بدهیم.",
+      "spoken_reference_candidate": "قرار دادیم فردا اصلِ قرارداد را به کارشناس رسمی نشان بدهیم."
+    },
+    {
+      "id": "persian_release-release-09-001",
+      "text": "توی تمرین موسیقی گفتند این قسمت را لگاتو بخوان.",
+      "spoken_reference_candidate": "توی تمرین موسیقی گفتند این قسمت را لگاتو بخوان."
+    },
+    {
+      "id": "persian_release-release-09-002",
+      "text": "در دوبله، صدای فولی را کمی عقب‌تر از تصویر شنیدم.",
+      "spoken_reference_candidate": "در دوبله، صدای فولی را کمی عقب‌تر از تصویر شنیدم."
+    },
+    {
+      "id": "persian_release-release-09-003",
+      "text": "استاد خوشنویسی کرسی خط را با مداد روی کاغذ نشان داد.",
+      "spoken_reference_candidate": "استاد خوشنویسی کُرسیِ خَطّ را با مداد روی کاغذ نشان داد."
+    },
+    {
+      "id": "persian_release-release-09-004",
+      "text": "فیلم‌بردار گفت میزانسن این صحنه عوض شده است.",
+      "spoken_reference_candidate": "فیلم‌بردار گفت میزانسن این صحنه عوض شده است."
+    },
+    {
+      "id": "persian_release-release-09-005",
+      "text": "در پوستر نمایشگاه، شکسته‌نستعلیق را روی یک زمینهٔ روشن گذاشته‌اند.",
+      "spoken_reference_candidate": "در پوستر نمایشگاه، شِکَسته‌نَستَعلیق را روی یک زمینهٔ روشن گذاشته‌اند."
+    },
+    {
+      "id": "persian_release-release-09-006",
+      "text": "ما هم طراحی صدا را دیدیم، هم وقت شد دربارهٔ تدوین فیلم حرف بزنیم.",
+      "spoken_reference_candidate": "ما هم طراحی صدا را دیدیم، هم وقت شد دربارهٔ تدوین فیلم حرف بزنیم."
+    },
+    {
+      "id": "persian_release-release-10-001",
+      "text": "در گزارش مزرعه، آبیاری قطره‌ای و زهکشی را جدا بنویس.",
+      "spoken_reference_candidate": "در گزارش مزرعه، آبیاریِ قَطره‌ای و زهکشی را جدا بنویس."
+    },
+    {
+      "id": "persian_release-release-10-002",
+      "text": "پیش از برداشت، کارشناس کمبود آب را کنار جهت باد یادداشت کرد.",
+      "spoken_reference_candidate": "پیش از برداشت، کارشناس کمبود آب را کنار جهت باد یادداشت کرد."
+    },
+    {
+      "id": "persian_release-release-10-003",
+      "text": "گفت فعلاً نمونهٔ خاک کنار گلخانه را برای آزمایش جدا بگذار.",
+      "spoken_reference_candidate": "گفت فعلاً نمونهٔ خاک کنار گلخانه را برای آزمایش جدا بگذار."
+    },
+    {
+      "id": "persian_release-release-10-004",
+      "text": "پرورش‌دهنده از نشاکاری و زمان مناسب برای آبیاری صحبت کرد.",
+      "spoken_reference_candidate": "پرورش‌دهنده از نشاکاری و زمان مناسب برای آبیاری صحبت کرد."
+    },
+    {
+      "id": "persian_release-release-10-005",
+      "text": "وقتی دامپزشک رسید، نمونهٔ خوراک دام را تحویلش دادیم.",
+      "spoken_reference_candidate": "وقتی دامپزشک رسید، نمونهٔ خوراک دام را تحویلش دادیم."
+    },
+    {
+      "id": "persian_release-release-10-006",
+      "text": "کارشناس برای کنترل آفت از پایش و مدیریت تلفیقی آفات نام برد.",
+      "spoken_reference_candidate": "کارشناس برای کنترل آفت از پایش و مدیریت تلفیقی آفات نام برد."
+    },
+    {
+      "id": "persian_release-release-11-001",
+      "text": "مربی در توضیح تمرین از دوره‌بندیِ تمرین حرف زد.",
+      "spoken_reference_candidate": "مربی در توضیح تمرین از دوره‌بَندیِ تَمرین حرف زد."
+    },
+    {
+      "id": "persian_release-release-11-002",
+      "text": "مربی گفت در تمرین، periodization رو رعایت می‌کنیم.",
+      "spoken_reference_candidate": "مربی گفت در تمرین، دوره‌بَندیِ تَمرین رو رعایت می‌کنیم."
+    },
+    {
+      "id": "persian_release-release-11-003",
+      "text": "تدارکات باشگاه مدیریت اماکن ورزشی را به گروه دیگری سپرد.",
+      "spoken_reference_candidate": "تدارکات باشگاه مدیریتِ اَماکِنِ وَرزِشی را به گروه دیگری سپرد."
+    },
+    {
+      "id": "persian_release-release-11-004",
+      "text": "امروز شدت تمرین کمتره و آخر کلاس با حرکات اصلاحی جمعش می‌کنیم.",
+      "spoken_reference_candidate": "امروز شِدَّتِ تَمرین کمتره و آخر کلاس با حرکات اصلاحی جمعش می‌کنیم."
+    },
+    {
+      "id": "persian_release-release-11-005",
+      "text": "داور پس از گرفتن وقت استراحت، از کنار نیمکت به زمین برگشت.",
+      "spoken_reference_candidate": "داور پس از گرفتن وقت استراحت، از کنار نیمکت به زمین برگشت."
+    },
+    {
+      "id": "persian_release-release-11-006",
+      "text": "مسابقه ساعت ۱۹:۴۵ شروع می‌شه، می‌خوای زودتر بریم؟",
+      "spoken_reference_candidate": "مسابقه ساعت نوزده و چهل و پنج دقیقه شروع می‌شه، می‌خوای زودتر بریم؟"
+    },
+    {
+      "id": "persian_release-release-12-001",
+      "text": "پیش از ضبط پادکست، تنظیم گین مرحله‌ای را با هم مرور کردیم.",
+      "spoken_reference_candidate": "پیش از ضبط پادکست، تَنظیمِ گِینِ مَرحَله‌ای را با هم مرور کردیم."
+    },
+    {
+      "id": "persian_release-release-12-002",
+      "text": "در خبر صبحگاهی دربارهٔ پخش زنده و تدوین گزارش حرف زدیم.",
+      "spoken_reference_candidate": "در خبر صبحگاهی دربارهٔ پَخشِ زِنده و تدوین گزارش حرف زدیم."
+    },
+    {
+      "id": "persian_release-release-12-003",
+      "text": "وقتی پژوهش کلیدواژه تمام شد، تیتر و متن کوتاه را به سردبیر دادم.",
+      "spoken_reference_candidate": "وقتی پِژوهِشِ کَلیدواژه تمام شد، تیتر و متن کوتاه را به سردبیر دادم."
+    },
+    {
+      "id": "persian_release-release-12-004",
+      "text": "گفت اول قسمت تازهٔ پادکست را منتشر کن و بعد یادداشت روابط عمومی رو بفرست.",
+      "spoken_reference_candidate": "گفت اول قسمت تازهٔ پادکست را منتشر کن و بعد یادداشت روابط عمومی رو بفرست."
+    },
+    {
+      "id": "persian_release-release-12-005",
+      "text": "در برنامهٔ رادیویی، FM را برای پخش زنده انتخاب کردند.",
+      "spoken_reference_candidate": "در برنامهٔ رادیویی، اِف اِم را برای پَخشِ زِنده انتخاب کردند."
+    },
+    {
+      "id": "persian_release-release-12-006",
+      "text": "گوینده قبل از خواندن تیتر گفت «آماده‌ای؟» و یک مکث کرد.",
+      "spoken_reference_candidate": "گوینده قبل از خواندن تیتر گفت آماده‌ای؟ و یک مکث کرد."
+    },
+    {
+      "id": "persian_release-release-13-001",
+      "text": "برای سس، roux را با آرد و کره در کارگاه آشپزی توضیح دادند.",
+      "spoken_reference_candidate": "برای سس، رو را با آرد و کره در کارگاه آشپزی توضیح دادند."
+    },
+    {
+      "id": "persian_release-release-13-002",
+      "text": "کاشی‌کار گفت درز انبساط را با بند میان کاشی‌ها اشتباه نکن.",
+      "spoken_reference_candidate": "کاشی‌کار گفت دَرزِ اِنْبِساط را با بند میان کاشی‌ها اشتباه نکن."
+    },
+    {
+      "id": "persian_release-release-13-003",
+      "text": "ناخدا پیش از حرکت، جدول جزر و مد را دوباره دید.",
+      "spoken_reference_candidate": "ناخدا پیش از حرکت، جَدوَلِ جَزر و مَدّ را دوباره دید."
+    },
+    {
+      "id": "persian_release-release-13-004",
+      "text": "تکنسین در بازرسی هواپیما، موردی را در ستون FOD ثبت کرد.",
+      "spoken_reference_candidate": "تکنسین در بازرسی هواپیما، موردی را در ستون جِسمِ خارجیِ ناخواسته ثبت کرد."
+    },
+    {
+      "id": "persian_release-release-13-005",
+      "text": "تعمیرکار خودرو گفت OBD را وصل کردی ولی هنوز گزارش را ندیدی.",
+      "spoken_reference_candidate": "تعمیرکار خودرو گفت اُ بی دی را وصل کردی ولی هنوز گزارش را ندیدی."
+    },
+    {
+      "id": "persian_release-release-13-006",
+      "text": "در کلاس شیرینی‌پزی، ganache را برای لایهٔ دوم آماده کردند.",
+      "spoken_reference_candidate": "در کلاس شیرینی‌پزی، گاناش را برای لایهٔ دوم آماده کردند."
+    },
+    {
+      "id": "persian_release-release-14-001",
+      "text": "مترجم از یکنواختی واژگان در نسخهٔ جدید گزارش حرف زد.",
+      "spoken_reference_candidate": "مترجم از یَکنَواختیِ واژگان در نسخهٔ جدید گزارش حرف زد."
+    },
+    {
+      "id": "persian_release-release-14-002",
+      "text": "راهنمای تور گفت نقطهٔ ملاقات جلوی ورودی اصلی است.",
+      "spoken_reference_candidate": "راهنمای تور گفت نقطهٔ ملاقات جلوی ورودی اصلی است."
+    },
+    {
+      "id": "persian_release-release-14-003",
+      "text": "معلم معیارنامهٔ نمره‌دهی را روی میز گذاشت و خودش رفت.",
+      "spoken_reference_candidate": "معلم مِعیارنامهٔ نُمره‌دهی را روی میز گذاشت و خودش رفت."
+    },
+    {
+      "id": "persian_release-release-14-004",
+      "text": "کارشناس سنجش گفت شناسهٔ پروندهٔ ۰۰۷۸۱ را رقم‌به‌رقم بخوانم.",
+      "spoken_reference_candidate": "کارشناس سنجش گفت شناسهٔ پروندهٔ صفر صفر هفت هشت یک را رقم‌به‌رقم بخوانم."
+    },
+    {
+      "id": "persian_release-release-14-005",
+      "text": "فروشنده گفت نقطهٔ فروش امروز تا ساعت ۲۰:۱۵ بازه.",
+      "spoken_reference_candidate": "فروشنده گفت نُقطهٔ فُروش امروز تا ساعت بیست و پانزده دقیقه بازه."
+    },
+    {
+      "id": "persian_release-release-14-006",
+      "text": "گوینده گفت نام مهمان را روی برگه بنویس تا قبل از شروع برنامه بررسی کنم.",
+      "spoken_reference_candidate": "گوینده گفت نام مهمان را روی برگه بنویس تا قبل از شروع برنامه بررسی کنم."
+    },
+    {
+      "id": "persian_release-release-15-001",
+      "text": "نمی‌دانم، می‌خواهی خودم برم بپرسم؟",
+      "spoken_reference_candidate": "نمی‌دونم، می‌خوای خودم برم بپرسم؟"
+    },
+    {
+      "id": "persian_release-release-15-002",
+      "text": "من دیگه از این داستان خسته شدم، می‌شه فردا صحبت کنیم؟",
+      "spoken_reference_candidate": "من دیگه از این داستان خسته شدم، می‌شه فردا صحبت کنیم؟"
+    },
+    {
+      "id": "persian_release-release-15-003",
+      "text": "یادت باشه ساعت سه بهم زنگ بزنی، من اون موقع خونه‌ام.",
+      "spoken_reference_candidate": "یادت باشه ساعت سه بهم زنگ بزنی، من اون موقع خونه‌ام."
+    },
+    {
+      "id": "persian_release-release-15-004",
+      "text": "او مَرد را صدا زد، ولی پرنده همان موقع مُرد.",
+      "spoken_reference_candidate": "او مَرد را صدا زد، ولی پرنده همان موقع مُرد."
+    },
+    {
+      "id": "persian_release-release-15-005",
+      "text": "این کرم ضدآفتاب مال منه، کرم ابریشم رو به باغ ببر.",
+      "spoken_reference_candidate": "این کرم ضدآفتاب مال منه، کرم ابریشم رو به باغ ببر."
+    },
+    {
+      "id": "persian_release-release-15-006",
+      "text": "خیلی خب، نمی‌دونم باز فردا دیر می‌رسی یا امروز؟",
+      "spoken_reference_candidate": "خیلی خب، نمی‌دونم باز فردا دیر می‌رسی یا امروز؟"
+    },
+    {
+      "id": "persian_release-release-15-007",
+      "text": "درِ خانهٔ همسایه باز بود و زنگ از کار افتاده بود.",
+      "spoken_reference_candidate": "درِ خانهٔ همسایه باز بود و زنگ از کار افتاده بود."
+    },
+    {
+      "id": "persian_release-release-15-008",
+      "text": "نه، اون یکی رو نمی‌خوام، لطفاً همین‌جا بذارش.",
+      "spoken_reference_candidate": "نه، اون یکی رو نمی‌خوام، لطفاً همین‌جا بذارش."
+    },
+    {
+      "id": "persian_release-release-15-009",
+      "text": "سارا گفت «چرا جواب ندادی؟» و بعد سراغ کارش رفت.",
+      "spoken_reference_candidate": "سارا گفت چرا جواب ندادی؟ و بعد سراغ کارش رفت."
+    },
+    {
+      "id": "persian_release-release-15-010",
+      "text": "وقتی صدای زنگ رو شنیدم، از پنجره نگاه کردم.",
+      "spoken_reference_candidate": "وقتی صدای زنگ رو شنیدم، از پنجره نگاه کردم."
+    },
+    {
+      "id": "persian_release-release-15-011",
+      "text": "شمارهٔ پیگیری ۰۹۰۰۷ رو یادداشت کن، فردا بهم بگو.",
+      "spoken_reference_candidate": "شمارهٔ پیگیری صفر نُه صفر صفر هفت رو یادداشت کن، فردا بهم بگو."
+    },
+    {
+      "id": "persian_release-release-15-012",
+      "text": "یادم رفت بگم، فردا صبح ساعت ۰۸:۰۵ راه می‌افتیم.",
+      "spoken_reference_candidate": "یادم رفت بگم، فردا صبح ساعت هشت و پنج دقیقه راه می‌افتیم."
+    },
+    {
+      "id": "persian_release-release-15-013",
+      "text": "براش نوشتم «باشه!» و گوشی رو گذاشتم کنار.",
+      "spoken_reference_candidate": "براش نوشتم باشه! و گوشی رو گذاشتم کنار."
+    },
+    {
+      "id": "persian_release-release-15-014",
+      "text": "لباسِ آبیِ خواهرم کنار درِ ورودی بود.",
+      "spoken_reference_candidate": "لباسِ آبیِ خواهرم کنار درِ ورودی بود."
+    },
+    {
+      "id": "persian_release-release-15-015",
+      "text": "هنوز نرفتم خونه؛ اگه کاری داری، پنج دقیقه صبر کن.",
+      "spoken_reference_candidate": "هنوز نرفتم خونه؛ اگه کاری داری، پنج دقیقه صبر کن."
+    },
+    {
+      "id": "persian_release-release-15-016",
+      "text": "شمارهٔ نمونه رو ۰۰۵۲ بنویس، صفرهای اولش لازمه.",
+      "spoken_reference_candidate": "شمارهٔ نمونه رو صفر صفر پنج دو بنویس، صفرهای اولش لازمه."
+    },
+    {
+      "id": "persian_release-release-07-008",
+      "text": "تَسْهیلات را تا آخر ماه تمدید کردند.",
+      "spoken_reference_candidate": "تَسْهیلات را تا آخر ماه تمدید کردند."
+    }
+  ]
+}

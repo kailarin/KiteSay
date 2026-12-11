@@ -133,13 +133,14 @@ class RecognitionAudit:
                                   executable_sha256=digest(engine.executable), beams=args.asr_beams, device=args.device)
 
     def score_pcm(self, record, pcm, cardinal):
-        text = record["normalized"]
+        text = record.get("spoken_reference", record["normalized"])
         language = recognition_language(text)
         tokens = DOCUMENT_RECOGNITION_TOKENS if record.get("document") else 96
         sections = np.array_split(pcm, math.ceil(len(pcm) / RECOGNITION_WINDOW))
         recognized = " ".join(self.decode(part, language, tokens) for part in sections)
         return dict(recognition_scope="complete" if len(sections) == 1 else "by-window",
                     recognition_language=language or "automatic",
+                    reference_source="approved" if "spoken_reference" in record else "frontend",
                     **recognition_scores(text, recognized, cardinal=cardinal))
 
 
@@ -237,6 +238,29 @@ def fixture_digest(cases):
     return hashlib.sha256(json.dumps(cases, sort_keys=True).encode()).hexdigest()
 
 
+def approved_references(path, cases):
+    pack = load_json(path)
+    if not isinstance(pack, dict) or pack.get("status") != "approved" or not isinstance(pack.get("references"), list):
+        raise ValueError("spoken references require an approved reference file")
+    entries = {}
+    for entry in pack["references"]:
+        if not isinstance(entry, dict) or not all(isinstance(entry.get(field), str) and entry[field].strip()
+                                                  for field in ("id", "text", "spoken_reference")):
+            raise ValueError("each reference requires id, text, and spoken_reference")
+        if entry["id"] in entries:
+            raise ValueError(f"duplicate spoken reference: {entry['id']}")
+        entries[entry["id"]] = entry
+    references = {}
+    for case in cases:
+        key = case["key"]
+        if key not in entries:
+            raise ValueError(f"missing approved spoken reference: {key}")
+        if entries[key]["text"] != case["text"]:
+            raise ValueError(f"spoken reference source text differs: {key}")
+        references[key] = entries[key]["spoken_reference"].strip()
+    return references
+
+
 def reuse_record(record, source, out, recognition, cardinal):
     old = record["audio"]
     name = Path(old["wav"])
@@ -255,10 +279,14 @@ def reuse_record(record, source, out, recognition, cardinal):
 def run(args):
     torch.set_num_threads(4)
     profile = load_json(args.profile)
-    args.out.mkdir(parents=True, exist_ok=True)
-    recognition = None if args.text_only else RecognitionAudit(args)
     cases = list(fixtures(args.development_only))
     cases_sha256 = fixture_digest(cases)
+    references = approved_references(args.spoken_references, cases) if args.spoken_references else {}
+    references_sha256 = fixture_digest(references) if references else None
+    if references:
+        cases = [dict(case, spoken_reference=references[case["key"]]) for case in cases]
+    args.out.mkdir(parents=True, exist_ok=True)
+    recognition = None if args.text_only else RecognitionAudit(args)
     profile_sha256 = digest(args.profile)
     if args.reuse_audio:
         saved = load_json(args.reuse_audio)
@@ -275,6 +303,9 @@ def run(args):
 
         records = []
         for i, record in enumerate(saved["records"], 1):
+            record = {key: value for key, value in record.items() if key != "spoken_reference"}
+            if references:
+                record["spoken_reference"] = references[record["key"]]
             records.append(reuse_record(record, args.reuse_audio.resolve().parent, args.out, recognition,
                                         number_to_words))
             if i % 25 == 0:
@@ -283,6 +314,7 @@ def run(args):
         records = render_cases(args, cases, profile, recognition)
 
     report = dict(profile_sha256=profile_sha256, cases_sha256=cases_sha256, scoring_version=SCORING_VERSION,
+                  references_sha256=references_sha256,
                   asr=recognition.signature if recognition is not None else None,
                   summary=summarize(records), records=records)
     overall = report["summary"]["all"]
@@ -296,6 +328,8 @@ def run(args):
         if args.strict and not args.text_only:
             if previous.get("scoring_version") != report["scoring_version"] or previous.get("asr") != report["asr"]:
                 raise ValueError("strict audio comparison requires the same scoring version and recognizer")
+            if previous.get("references_sha256") != references_sha256:
+                raise ValueError("strict audio comparison requires the same spoken references")
             old = previous["summary"]["all"]
             if old["audio_cases"] != overall["cases"]:
                 raise ValueError("strict audio comparison requires a baseline with audio for every case")
@@ -351,6 +385,7 @@ if __name__ == "__main__":
     parser.add_argument("--asr-model", type=Path, help="local Transformers model directory or whisper.cpp model file")
     parser.add_argument("--asr-cli", type=Path, help="local whisper.cpp executable")
     parser.add_argument("--asr-beams", type=int, help="recognizer beam width (default: 3)")
+    parser.add_argument("--spoken-references", type=Path, help="approved spoken references for the selected cases")
     parser.add_argument("--device", default="cuda")
     parser.add_argument("--foreign-python", type=Path, default=ROOT / ".venv/bin/python")
     parser.add_argument("--text-only", action="store_true")
@@ -367,7 +402,8 @@ if __name__ == "__main__":
            for value in (args.max_phone_error_rate, args.max_wer, args.max_cer, args.max_spacing_wer) if value is not None):
         parser.error("error rate limits must be finite and nonnegative")
     if args.text_only and any(value is not None for value in (
-        args.max_wer, args.max_cer, args.max_spacing_wer, args.reuse_audio, args.asr_model, args.asr_cli, args.asr_beams
+        args.max_wer, args.max_cer, args.max_spacing_wer, args.reuse_audio, args.asr_model, args.asr_cli, args.asr_beams,
+        args.spoken_references,
     )):
         parser.error("recognizer settings and audio limits require audio")
     if args.asr_cli is not None and args.asr_model is None:

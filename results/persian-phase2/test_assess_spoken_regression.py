@@ -18,7 +18,7 @@ class EvaluationExitTests(TestCase):
             args = SimpleNamespace(profile=profile, out=root / "result", text_only=False,
                                    development_only=False, reuse_audio=None, baseline=None,
                                    max_phone_error_rate=0, max_wer=None, max_cer=None,
-                                   max_spacing_wer=None, strict=False, report_only=report_only)
+                                   max_spacing_wer=None, strict=False, report_only=report_only, spoken_references=None)
             record = dict(key="example", split="development", source="fixture", error="audio unavailable")
             with patch.object(audit, "RecognitionAudit", return_value=SimpleNamespace(signature={})), \
                     patch.object(audit, "fixtures", return_value=[record]), \
@@ -33,3 +33,29 @@ class EvaluationExitTests(TestCase):
 
     def test_report_only_preserves_report_and_success_exit(self):
         self.assertFalse(self.run_incomplete(report_only=True))
+
+
+class SpokenReferenceTests(TestCase):
+    def test_score_sees_omission_from_generated_reading(self):
+        engine = audit.RecognitionAudit.__new__(audit.RecognitionAudit)
+        engine.decode = lambda *args: "آب"
+        result = engine.score_pcm({"normalized": "آب", "spoken_reference": "آب را بیاور"},
+                                  audit.np.zeros(audit.SR), None)
+        self.assertEqual(result["spacing_word_edits"], 2)
+        self.assertEqual(result["reference_source"], "approved")
+
+    def test_rejects_unreviewed_candidates_and_changed_source_text(self):
+        cases = [{"key": "one", "text": "آب را بیاور."}]
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "references.json"
+            audit.save_json(path, {"status": "unreviewed", "candidates": [
+                {"id": "one", "text": "آب را بیاور.", "spoken_reference_candidate": "آب را بیاور."}]})
+            with self.assertRaisesRegex(ValueError, "approved"):
+                audit.approved_references(path, cases)
+            audit.save_json(path, {"status": "approved", "references": [
+                {"id": "one", "text": "متن دیگر", "spoken_reference": "آب را بیاور."}]})
+            with self.assertRaisesRegex(ValueError, "source text"):
+                audit.approved_references(path, cases)
+            audit.save_json(path, {"status": "approved", "references": [
+                {"id": "one", "text": "آب را بیاور.", "spoken_reference": "آب را بیاور."}]})
+            self.assertEqual(audit.approved_references(path, cases), {"one": "آب را بیاور."})
