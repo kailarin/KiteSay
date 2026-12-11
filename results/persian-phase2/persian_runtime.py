@@ -1,3 +1,5 @@
+from io import BytesIO
+
 import torch
 from kokoro import KModel
 
@@ -24,7 +26,11 @@ def load_start(assets, device, source):
             raise ValueError(f"unexpected reference artifact: {name}")
 
     checkpoint = REFERENCE / "model.pth"
-    model = KModel(repo_id="hexgrad/Kokoro-82M", config=str(REFERENCE / "config.json"), model=str(checkpoint))
+    # Let Kokoro construct the network, then load and verify the reference key format below.
+    empty_weights = BytesIO()
+    torch.save({}, empty_weights)
+    empty_weights.seek(0)
+    model = KModel(repo_id="hexgrad/Kokoro-82M", config=str(REFERENCE / "config.json"), model=empty_weights)
     groups = torch.load(checkpoint, map_location="cpu", weights_only=True)
     if set(groups) != {"bert", "bert_encoder", "predictor", "text_encoder", "decoder"}:
         raise ValueError("reference checkpoint did not provide all inference modules")
