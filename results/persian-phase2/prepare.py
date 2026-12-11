@@ -333,7 +333,8 @@ def tokenize_phones(ipa, vocab):
     return tokens, positions, dict(substitutions)
 
 
-def force_align(log_probs, labels, blank):
+def force_align(log_probs, labels, blank, *, return_hits=True):
+    """Return the CTC score and, when requested, the frames for each phone."""
     labels = np.asarray(labels, dtype=np.int64)
     states = np.full(labels.size * 2 + 1, blank, dtype=np.int64)
     states[1::2] = labels
@@ -341,7 +342,7 @@ def force_align(log_probs, labels, blank):
     skip[2:] = (states[2:] != states[:-2]) & (states[2:] != blank)
     old = np.full(states.size, -np.inf, dtype=np.float32)
     old[0] = 0
-    moves = np.empty((len(log_probs), states.size), dtype=np.uint8)
+    moves = np.empty((len(log_probs), states.size), dtype=np.uint8) if return_hits else None
     selected = log_probs[:, states]
     scores = np.empty((3, states.size), dtype=np.float32)
     for index, emission in enumerate(selected):
@@ -350,12 +351,15 @@ def force_align(log_probs, labels, blank):
         scores[1, 1:] = old[:-1]
         scores[2, :2] = -np.inf
         scores[2, 2:] = np.where(skip[2:], old[:-2], -np.inf)
-        moves[index] = scores.argmax(axis=0)
+        if moves is not None:
+            moves[index] = scores.argmax(axis=0)
         old = scores.max(axis=0) + emission
     state = states.size - 2 + int(old[-1] > old[-2])
     if not np.isfinite(old[state]):
         raise ValueError("CTC path has no finite score")
     score = float(old[state]) / len(log_probs)
+    if moves is None:
+        return None, score
     path = np.empty(len(log_probs), dtype=np.int32)
     for index in range(len(log_probs) - 1, -1, -1):
         path[index] = state
@@ -421,7 +425,7 @@ class AcousticAligner:
                 phones = rows[index]["ipa"]
                 tokens, positions, aliases = tokenize_phones(phones, self.vocab)
                 hits, score = force_align(scores, tokens, self.blank)
-                _, reversed_score = force_align(scores, tokens[::-1], self.blank)
+                _, reversed_score = force_align(scores, tokens[::-1], self.blank, return_hits=False)
                 means = [float(scores[hit, token].mean()) for hit, token in zip(hits, tokens)]
                 durations = duration_targets(hits, positions, phones, frames)
                 result.update(durations=durations, ctc_frames=n, ctc_score=score, reverse_margin=score-reversed_score,
