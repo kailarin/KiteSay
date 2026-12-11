@@ -1,5 +1,6 @@
 """Plan and render local language switches in Persian speech."""
 
+from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeout
 from dataclasses import dataclass
 from functools import lru_cache
@@ -10,6 +11,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+from tempfile import TemporaryDirectory
 import unicodedata
 
 import numpy as np
@@ -343,32 +345,75 @@ def spoken_letter(locale, text):
     return name + letter[2]
 
 
+FOREIGN_CACHE_ENTRY_LIMIT = 96
+DEFAULT_FOREIGN_CACHE_BYTES = 16 * 1024 * 1024
+
+
 class ForeignSpeech:
-    def __init__(self, manifest, python):
+    def __init__(self, manifest, python, *, cache_bytes=DEFAULT_FOREIGN_CACHE_BYTES, cache_directory=None):
+        if cache_bytes < 0:
+            raise ValueError("foreign audio cache budget cannot be negative")
         command = [str(python), str(Path(__file__).with_name("foreign_voice_worker.py")), str(manifest)]
         self.worker = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, encoding="utf-8")
         self.reader = ThreadPoolExecutor(max_workers=1)
-        self.render = lru_cache(maxsize=96)(self._render)
+        self._cache_budget = cache_bytes
+        self._cache_directory = cache_directory
+        self._segments = OrderedDict()
+        self._retained_bytes = 0
+        self._spill = None
+        self._next_file = 0
 
     def __enter__(self):
         return self
 
     def close(self):
-        self.render.cache_clear()
         try:
-            self.worker.stdin.close()
-        except BrokenPipeError:
-            pass
-        try:
-            self.worker.wait(timeout=3)
-        except subprocess.TimeoutExpired:
-            self.worker.kill()
-            self.worker.wait()
-        self.reader.shutdown(wait=True)
-        self.worker.stdout.close()
+            try:
+                self.worker.stdin.close()
+            except BrokenPipeError:
+                pass
+            try:
+                self.worker.wait(timeout=3)
+            except subprocess.TimeoutExpired:
+                self.worker.kill()
+                self.worker.wait()
+            self.reader.shutdown(wait=True)
+            self.worker.stdout.close()
+        finally:
+            self._segments.clear()
+            self._retained_bytes = 0
+            if self._spill is not None:
+                self._spill.cleanup()
 
     def __exit__(self, *exc):
         self.close()
+
+    def render(self, locale, text, speed):
+        key = (locale, text, speed)
+        if key in self._segments:
+            cached = self._segments[key]
+            self._segments.move_to_end(key)
+            return np.load(cached, allow_pickle=False) if isinstance(cached, Path) else cached
+
+        signal = self._render(locale, text, speed)
+        if len(self._segments) == FOREIGN_CACHE_ENTRY_LIMIT:
+            _, discarded = self._segments.popitem(last=False)
+            if isinstance(discarded, Path):
+                discarded.unlink()
+            else:
+                self._retained_bytes -= discarded.nbytes
+        if self._retained_bytes + signal.nbytes <= self._cache_budget:
+            self._segments[key] = signal
+            self._retained_bytes += signal.nbytes
+        else:
+            # Retain the original waveform on disk without changing the logical LRU.
+            if self._spill is None:
+                self._spill = TemporaryDirectory(prefix=".foreign-segments-", dir=self._cache_directory)
+            path = Path(self._spill.name) / f"{self._next_file}.npy"
+            self._next_file += 1
+            np.save(path, signal, allow_pickle=False)
+            self._segments[key] = path
+        return signal
 
     def _render(self, locale, text, speed):
         text = spoken_letter(locale, text)

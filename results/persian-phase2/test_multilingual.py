@@ -4,7 +4,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import numpy as np
 
@@ -86,6 +86,46 @@ class MultilingualChecks(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "timed out"):
                     speech.render("en-US", "Hello", 1.0)
             popen.return_value.kill.assert_called_once()
+
+    def test_foreign_cache_spills_exact_samples_without_rendering_again(self):
+        first = np.linspace(-0.2, 0.2, 100, dtype=np.float32)
+        second = first[::-1].copy()
+        render = Mock(side_effect=[first, second])
+        with patch("multilingual.subprocess.Popen"), patch.object(ForeignSpeech, "_render", render):
+            with ForeignSpeech(self.manifest, "python", cache_bytes=first.nbytes,
+                               cache_directory=self.root) as speech:
+                speech.render("fr-FR", "Bonjour", 1.0)
+                speech.render("fr-FR", "Bonsoir", 1.0)
+                self.assertEqual(speech._retained_bytes, first.nbytes)
+                spill = list(self.root.glob(".foreign-segments-*/*.npy"))
+                self.assertEqual(len(spill), 1)
+                recovered = speech.render("fr-FR", "Bonsoir", 1.0)
+                np.testing.assert_array_equal(recovered, second)
+                self.assertEqual(recovered.dtype, second.dtype)
+                self.assertEqual(render.call_count, 2)
+        self.assertFalse(list(self.root.glob(".foreign-segments-*")))
+
+    def test_foreign_cache_keeps_the_existing_least_recently_used_policy_on_disk(self):
+        signal = np.linspace(-0.2, 0.2, 100, dtype=np.float32)
+        with patch("multilingual.subprocess.Popen"), patch("multilingual.FOREIGN_CACHE_ENTRY_LIMIT", 2), \
+                patch.object(ForeignSpeech, "_render", return_value=signal) as render:
+            with ForeignSpeech(self.manifest, "python", cache_bytes=0, cache_directory=self.root) as speech:
+                speech.render("fr-FR", "Bonjour", 1.0)
+                speech.render("fr-FR", "Bonjour", 0.9)
+                speech.render("fr-FR", "Bonjour", 1.0)
+                speech.render("en-US", "Bonjour", 1.0)
+                self.assertEqual(speech._retained_bytes, 0)
+                self.assertEqual(len(list(self.root.glob(".foreign-segments-*/*.npy"))), 2)
+                speech.render("fr-FR", "Bonjour", 1.0)
+                self.assertEqual(render.call_count, 3)
+                speech.render("fr-FR", "Bonjour", 0.9)
+                self.assertEqual(render.call_count, 4)
+
+    def test_foreign_cache_rejects_a_negative_budget_before_launching_the_worker(self):
+        with patch("multilingual.subprocess.Popen") as popen:
+            with self.assertRaisesRegex(ValueError, "budget cannot be negative"):
+                ForeignSpeech(self.manifest, "python", cache_bytes=-1)
+        popen.assert_not_called()
 
     def test_code_and_urls_keep_literal_inline_tags(self):
         text = "کد `[[fr-FR:Bonjour]]` و آدرس https://example.com/[[fr-FR:bonjour]] را ثبت کن. بعد بگو hola."

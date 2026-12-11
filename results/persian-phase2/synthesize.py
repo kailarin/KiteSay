@@ -14,7 +14,7 @@ from audio_io import match_speech_level, speech_level, write_sequence
 from learned_delivery import load_accent
 from learned_timing import load_timing
 from math_reading import DELIMITED_MATH, SYMBOL_NAMES
-from multilingual import ForeignSpeech, LANGUAGE_TAG, VoiceRouter, spoken_letter, tag_spans
+from multilingual import DEFAULT_FOREIGN_CACHE_BYTES, ForeignSpeech, LANGUAGE_TAG, VoiceRouter, spoken_letter, tag_spans
 from persian_runtime import REFERENCE, REFERENCE_HASHES, apply_weights, load_start, mix_voice
 from prepare import PersianFrontend, ROOT, SR
 from programming_reading import code_line_markup, code_regions
@@ -399,7 +399,8 @@ def separate_voice_rows(args, turn, spans, frontend):
             yield span, row
 
 
-def render_multilingual(args, router, routed, frontend, model, voice, accent, timing):
+def render_multilingual(args, router, routed, frontend, model, voice, accent, timing, *,
+                        cache_bytes=DEFAULT_FOREIGN_CACHE_BYTES):
     styles, metadata, normalized, ipa = [], [], [], []
     clipped = 0
 
@@ -459,7 +460,8 @@ def render_multilingual(args, router, routed, frontend, model, voice, accent, ti
             styles.append(style)
             yield phrase, style, text
 
-    with ForeignSpeech(router.manifest, args.foreign_python) as foreign:
+    with ForeignSpeech(router.manifest, args.foreign_python, cache_bytes=cache_bytes,
+                       cache_directory=args.out.parent) as foreign:
         count, peak, gain = write_sequence(args.out, utterance_blocks(phrases(foreign), delivery=args.delivery), SR)
     return dict(normalized=" ".join(normalized), ipa=" ".join(ipa), language_spans=metadata,
                 speed=args.speed, styles=styles, delivery=args.delivery, register=args.register,
@@ -496,6 +498,8 @@ def main():
     parser.add_argument("--foreign-python", type=Path,
                         default=Path(__file__).resolve().parents[2] / ".venv/bin/python",
                         help="Python executable with the local ONNX voice runtime")
+    parser.add_argument("--foreign-cache-bytes", type=int, default=DEFAULT_FOREIGN_CACHE_BYTES,
+                        help="RAM budget for reused foreign audio segments (default: 16 MiB, 0: spill all to disk)")
     parser.add_argument("--device", choices=("cpu","cuda"), default="cpu")
     parser.add_argument("--speed", type=float, default=1.0,
                         help="speech rate from 0.5 to 2.0; 1.0 uses the model's default timing")
@@ -554,6 +558,8 @@ def main():
         parser.error("--voice-mix values must be between zero and one")
     if args.voice_file and not any(args.voice_mix):
         parser.error("--voice-file requires a nonzero --voice-mix")
+    if args.foreign_cache_bytes < 0:
+        parser.error("--foreign-cache-bytes cannot be negative")
     if expected_checkpoint:
         try:
             if digest(args.checkpoint) != expected_checkpoint:
@@ -572,7 +578,8 @@ def main():
 
     if router and not all(shared for _, _, shared in routed):
         try:
-            result = render_multilingual(args, router, routed, frontend, model, voice, accent, timing)
+            result = render_multilingual(args, router, routed, frontend, model, voice, accent, timing,
+                                         cache_bytes=args.foreign_cache_bytes)
         except (ValueError, OSError) as error:
             parser.error(str(error))
         print(json.dumps(result, ensure_ascii=False))
