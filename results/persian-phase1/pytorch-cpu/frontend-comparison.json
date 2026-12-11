@@ -1,0 +1,140 @@
+{
+  "baseline_contextual": {
+    "mana_001_534-5": {
+      "seconds": 5.05,
+      "generated_s": 0.8506124829998498,
+      "rtf": 0.16843811544551482,
+      "peak": 0.3888585567474365,
+      "rms_dbfs": -26.680418065473134,
+      "samples_at_or_over_full_scale": 0,
+      "reference_seconds": 4.65,
+      "spectral_distance": 0.2115458846092224,
+      "recognized": "با تلاش و پشت کاربه، مدار جدالی از آمی و تجد ماری دستیافت.",
+      "character_edits": 7,
+      "characters": 43,
+      "phonemes": "bɒ tælɒʃ væ poʃtekɒɾ be mædɒɾeʤeʔɒlijeʔelmi væ ʔeʤtemɒʔi dæst jɒft"
+    },
+    "mana_040_62-159": {
+      "seconds": 5.0,
+      "generated_s": 0.7841407070000059,
+      "rtf": 0.15682814140000118,
+      "peak": 0.3350076675415039,
+      "rms_dbfs": -26.793338459391013,
+      "samples_at_or_over_full_scale": 0,
+      "reference_seconds": 4.491,
+      "spectral_distance": 0.2395656704902649,
+      "recognized": "شما دربارهی همکاری برهی، تساطی در دانشگاه سو بک کردید.",
+      "character_edits": 8,
+      "characters": 43,
+      "phonemes": "ʃomɒ dæɾbɒɾejejehæmkɒɾijebæɾxi ʔæsɒtid dæɾ dɒneʃɡɒ sohbæt kæɾdid"
+    },
+    "mana_077_706-31": {
+      "seconds": 5.725,
+      "generated_s": 0.9132931589999771,
+      "rtf": 0.15952718934497417,
+      "peak": 0.42693382501602173,
+      "rms_dbfs": -26.55207709340205,
+      "samples_at_or_over_full_scale": 0,
+      "reference_seconds": 5.38,
+      "spectral_distance": 0.22903411090373993,
+      "recognized": "تینکار واگتا متلگ به شماست تنها به تین دلیا که من دارای مدولیت هستم.",
+      "character_edits": 9,
+      "characters": 56,
+      "phonemes": "ʔin kɒɾ vɒɣeʔæn moteʔælleɣ be ʃomɒstʔ tænhɒ be ʔin dælil ke mæn dɒɾɒjemæʔlulijjæt hæstæm"
+    },
+    "new-1": {
+      "seconds": 4.375,
+      "generated_s": 0.6231924670000808,
+      "rtf": 0.14244399245716133,
+      "peak": 0.35901176929473877,
+      "rms_dbfs": -27.149390129205283,
+      "samples_at_or_over_full_scale": 0,
+      "recognized": "پژوهش کرپس تزباران به اکتابانه رفت و چوی تازه نوشید.",
+      "character_edits": 5,
+      "characters": 42,
+      "phonemes": "pæʒuheʃɡæɾ pæs ʔæz bɒɾɒn be ketɒbxɒne ɾæft væ ʧɒjetɒze nuʃid"
+    },
+    "new-2": {
+      "seconds": 4.25,
+      "generated_s": 0.6154156610000427,
+      "rtf": 0.14480368494118653,
+      "peak": 0.3611910045146942,
+      "rms_dbfs": -26.99134278562078,
+      "samples_at_or_over_full_scale": 0,
+      "recognized": "ساطت چهار تاسی؟ دهیگه تصلطفاً پنج ری را ببند؟",
+      "character_edits": 9,
+      "characters": 34,
+      "phonemes": "sɒʔæteʧæhɒɾ ʔo si dæɣiɣe ʔæst lotfæn pænʤæɾe ɾɒ bebænd"
+    },
+    "cer": 0.1743119266055046
+  },
+  "pilot_contextual": {
+    "mana_001_534-5": {
+      "seconds": 4.95,
+      "generated_s": 0.7089443760000904,
+      "rtf": 0.1432210860606243,
+      "peak": 0.5087113976478577,
+      "rms_dbfs": -25.84480531894121,
+      "samples_at_or_over_full_scale": 0,
+      "reference_seconds": 4.65,
+      "spectral_distance": 0.19341261684894562,
+      "recognized": "با تلاش و پشت کاربه، مدار جدالی از همی و تجد ماری دست یافت.",
+      "character_edits": 7,
+      "characters": 43,
+      "phonemes": "bɒ tælɒʃ væ poʃtekɒɾ be mædɒɾeʤeʔɒlijeʔelmi væ ʔeʤtemɒʔi dæst jɒft"
+    },
+    "mana_040_62-159": {
+      "seconds": 4.875,
+      "generated_s": 0.6987309850001111,
+      "rtf": 0.14332943282053562,
+      "peak": 0.38673239946365356,
+      "rms_dbfs": -26.013137864645365,
+      "samples_at_or_over_full_scale": 0,
+      "reference_seconds": 4.491,
+      "spectral_distance": 0.2183329164981842,
+      "recognized": "شما دربارهی همکاری برهی، تساطی در دانشگاه سو بک کردید.",
+      "character_edits": 8,
+      "characters": 43,
+      "phonemes": "ʃomɒ dæɾbɒɾejejehæmkɒɾijebæɾxi ʔæsɒtid dæɾ dɒneʃɡɒ sohbæt kæɾdid"
+    },
+    "mana_077_706-31": {
+      "seconds": 5.675,
+      "generated_s": 0.9046560130000216,
+      "rtf": 0.15941075118943113,
+      "peak": 0.5206182599067688,
+      "rms_dbfs": -25.730936625546494,
+      "samples_at_or_over_full_scale": 0,
+      "reference_seconds": 5.38,
+      "spectral_distance": 0.20546182990074158,
+      "recognized": "تینکار واگتا متطلق به شماست تنها بتین دلیا که من دارای مدولیت هستم.",
+      "character_edits": 9,
+      "characters": 56,
+      "phonemes": "ʔin kɒɾ vɒɣeʔæn moteʔælleɣ be ʃomɒstʔ tænhɒ be ʔin dælil ke mæn dɒɾɒjemæʔlulijjæt hæstæm"
+    },
+    "new-1": {
+      "seconds": 4.175,
+      "generated_s": 0.5992466519999198,
+      "rtf": 0.14353213221554964,
+      "peak": 0.4296138286590576,
+      "rms_dbfs": -26.295566833071003,
+      "samples_at_or_over_full_scale": 0,
+      "recognized": "پژوهش کردپس تزباران بکد و پانه رفت و چایت و زنوشید.",
+      "character_edits": 10,
+      "characters": 42,
+      "phonemes": "pæʒuheʃɡæɾ pæs ʔæz bɒɾɒn be ketɒbxɒne ɾæft væ ʧɒjetɒze nuʃid"
+    },
+    "new-2": {
+      "seconds": 4.1,
+      "generated_s": 0.5790302709999651,
+      "rtf": 0.14122689536584515,
+      "peak": 0.40405046939849854,
+      "rms_dbfs": -26.187032181958777,
+      "samples_at_or_over_full_scale": 0,
+      "recognized": "ساتط چهار تاسی؟ دهیگه تصلاقفن پنج ره را ببند.",
+      "character_edits": 12,
+      "characters": 34,
+      "phonemes": "sɒʔæteʧæhɒɾ ʔo si dæɣiɣe ʔæst lotfæn pænʤæɾe ɾɒ bebænd"
+    },
+    "cer": 0.21100917431192662
+  }
+}

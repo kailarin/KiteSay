@@ -1,0 +1,828 @@
+{
+  "python": "3.10.22",
+  "torch": "2.10.0+cu128",
+  "cuda_build": "12.8",
+  "cuda_available": true,
+  "device": "cuda",
+  "threads": 4,
+  "parameters": 81810022,
+  "base_sha256": "496dba118d1a58f5f3db2efc88dbdc216e0483fc89fe6e47ee1f2c53f18ad1e4",
+  "gpu": "NVIDIA GeForce RTX 5060 Ti",
+  "capability": [
+    12,
+    0
+  ],
+  "official_weight_match": {
+    "bert": {
+      "matched": 25,
+      "default_identity": [],
+      "unexpected": [],
+      "value_mismatches": []
+    },
+    "bert_encoder": {
+      "matched": 2,
+      "default_identity": [],
+      "unexpected": [],
+      "value_mismatches": []
+    },
+    "predictor": {
+      "matched": 122,
+      "default_identity": [
+        "F0.0.norm1.norm.bias",
+        "F0.0.norm1.norm.weight",
+        "F0.0.norm2.norm.bias",
+        "F0.0.norm2.norm.weight",
+        "F0.1.norm1.norm.bias",
+        "F0.1.norm1.norm.weight",
+        "F0.1.norm2.norm.bias",
+        "F0.1.norm2.norm.weight",
+        "F0.2.norm1.norm.bias",
+        "F0.2.norm1.norm.weight",
+        "F0.2.norm2.norm.bias",
+        "F0.2.norm2.norm.weight",
+        "N.0.norm1.norm.bias",
+        "N.0.norm1.norm.weight",
+        "N.0.norm2.norm.bias",
+        "N.0.norm2.norm.weight",
+        "N.1.norm1.norm.bias",
+        "N.1.norm1.norm.weight",
+        "N.1.norm2.norm.bias",
+        "N.1.norm2.norm.weight",
+        "N.2.norm1.norm.bias",
+        "N.2.norm1.norm.weight",
+        "N.2.norm2.norm.bias",
+        "N.2.norm2.norm.weight"
+      ],
+      "unexpected": [],
+      "value_mismatches": []
+    },
+    "decoder": {
+      "matched": 375,
+      "default_identity": [
+        "decode.0.norm1.norm.bias",
+        "decode.0.norm1.norm.weight",
+        "decode.0.norm2.norm.bias",
+        "decode.0.norm2.norm.weight",
+        "decode.1.norm1.norm.bias",
+        "decode.1.norm1.norm.weight",
+        "decode.1.norm2.norm.bias",
+        "decode.1.norm2.norm.weight",
+        "decode.2.norm1.norm.bias",
+        "decode.2.norm1.norm.weight",
+        "decode.2.norm2.norm.bias",
+        "decode.2.norm2.norm.weight",
+        "decode.3.norm1.norm.bias",
+        "decode.3.norm1.norm.weight",
+        "decode.3.norm2.norm.bias",
+        "decode.3.norm2.norm.weight",
+        "encode.norm1.norm.bias",
+        "encode.norm1.norm.weight",
+        "encode.norm2.norm.bias",
+        "encode.norm2.norm.weight",
+        "generator.noise_res.0.adain1.0.norm.bias",
+        "generator.noise_res.0.adain1.0.norm.weight",
+        "generator.noise_res.0.adain1.1.norm.bias",
+        "generator.noise_res.0.adain1.1.norm.weight",
+        "generator.noise_res.0.adain1.2.norm.bias",
+        "generator.noise_res.0.adain1.2.norm.weight",
+        "generator.noise_res.0.adain2.0.norm.bias",
+        "generator.noise_res.0.adain2.0.norm.weight",
+        "generator.noise_res.0.adain2.1.norm.bias",
+        "generator.noise_res.0.adain2.1.norm.weight",
+        "generator.noise_res.0.adain2.2.norm.bias",
+        "generator.noise_res.0.adain2.2.norm.weight",
+        "generator.noise_res.1.adain1.0.norm.bias",
+        "generator.noise_res.1.adain1.0.norm.weight",
+        "generator.noise_res.1.adain1.1.norm.bias",
+        "generator.noise_res.1.adain1.1.norm.weight",
+        "generator.noise_res.1.adain1.2.norm.bias",
+        "generator.noise_res.1.adain1.2.norm.weight",
+        "generator.noise_res.1.adain2.0.norm.bias",
+        "generator.noise_res.1.adain2.0.norm.weight",
+        "generator.noise_res.1.adain2.1.norm.bias",
+        "generator.noise_res.1.adain2.1.norm.weight",
+        "generator.noise_res.1.adain2.2.norm.bias",
+        "generator.noise_res.1.adain2.2.norm.weight",
+        "generator.resblocks.0.adain1.0.norm.bias",
+        "generator.resblocks.0.adain1.0.norm.weight",
+        "generator.resblocks.0.adain1.1.norm.bias",
+        "generator.resblocks.0.adain1.1.norm.weight",
+        "generator.resblocks.0.adain1.2.norm.bias",
+        "generator.resblocks.0.adain1.2.norm.weight",
+        "generator.resblocks.0.adain2.0.norm.bias",
+        "generator.resblocks.0.adain2.0.norm.weight",
+        "generator.resblocks.0.adain2.1.norm.bias",
+        "generator.resblocks.0.adain2.1.norm.weight",
+        "generator.resblocks.0.adain2.2.norm.bias",
+        "generator.resblocks.0.adain2.2.norm.weight",
+        "generator.resblocks.1.adain1.0.norm.bias",
+        "generator.resblocks.1.adain1.0.norm.weight",
+        "generator.resblocks.1.adain1.1.norm.bias",
+        "generator.resblocks.1.adain1.1.norm.weight",
+        "generator.resblocks.1.adain1.2.norm.bias",
+        "generator.resblocks.1.adain1.2.norm.weight",
+        "generator.resblocks.1.adain2.0.norm.bias",
+        "generator.resblocks.1.adain2.0.norm.weight",
+        "generator.resblocks.1.adain2.1.norm.bias",
+        "generator.resblocks.1.adain2.1.norm.weight",
+        "generator.resblocks.1.adain2.2.norm.bias",
+        "generator.resblocks.1.adain2.2.norm.weight",
+        "generator.resblocks.2.adain1.0.norm.bias",
+        "generator.resblocks.2.adain1.0.norm.weight",
+        "generator.resblocks.2.adain1.1.norm.bias",
+        "generator.resblocks.2.adain1.1.norm.weight",
+        "generator.resblocks.2.adain1.2.norm.bias",
+        "generator.resblocks.2.adain1.2.norm.weight",
+        "generator.resblocks.2.adain2.0.norm.bias",
+        "generator.resblocks.2.adain2.0.norm.weight",
+        "generator.resblocks.2.adain2.1.norm.bias",
+        "generator.resblocks.2.adain2.1.norm.weight",
+        "generator.resblocks.2.adain2.2.norm.bias",
+        "generator.resblocks.2.adain2.2.norm.weight",
+        "generator.resblocks.3.adain1.0.norm.bias",
+        "generator.resblocks.3.adain1.0.norm.weight",
+        "generator.resblocks.3.adain1.1.norm.bias",
+        "generator.resblocks.3.adain1.1.norm.weight",
+        "generator.resblocks.3.adain1.2.norm.bias",
+        "generator.resblocks.3.adain1.2.norm.weight",
+        "generator.resblocks.3.adain2.0.norm.bias",
+        "generator.resblocks.3.adain2.0.norm.weight",
+        "generator.resblocks.3.adain2.1.norm.bias",
+        "generator.resblocks.3.adain2.1.norm.weight",
+        "generator.resblocks.3.adain2.2.norm.bias",
+        "generator.resblocks.3.adain2.2.norm.weight",
+        "generator.resblocks.4.adain1.0.norm.bias",
+        "generator.resblocks.4.adain1.0.norm.weight",
+        "generator.resblocks.4.adain1.1.norm.bias",
+        "generator.resblocks.4.adain1.1.norm.weight",
+        "generator.resblocks.4.adain1.2.norm.bias",
+        "generator.resblocks.4.adain1.2.norm.weight",
+        "generator.resblocks.4.adain2.0.norm.bias",
+        "generator.resblocks.4.adain2.0.norm.weight",
+        "generator.resblocks.4.adain2.1.norm.bias",
+        "generator.resblocks.4.adain2.1.norm.weight",
+        "generator.resblocks.4.adain2.2.norm.bias",
+        "generator.resblocks.4.adain2.2.norm.weight",
+        "generator.resblocks.5.adain1.0.norm.bias",
+        "generator.resblocks.5.adain1.0.norm.weight",
+        "generator.resblocks.5.adain1.1.norm.bias",
+        "generator.resblocks.5.adain1.1.norm.weight",
+        "generator.resblocks.5.adain1.2.norm.bias",
+        "generator.resblocks.5.adain1.2.norm.weight",
+        "generator.resblocks.5.adain2.0.norm.bias",
+        "generator.resblocks.5.adain2.0.norm.weight",
+        "generator.resblocks.5.adain2.1.norm.bias",
+        "generator.resblocks.5.adain2.1.norm.weight",
+        "generator.resblocks.5.adain2.2.norm.bias",
+        "generator.resblocks.5.adain2.2.norm.weight"
+      ],
+      "unexpected": [],
+      "value_mismatches": []
+    },
+    "text_encoder": {
+      "matched": 24,
+      "default_identity": [],
+      "unexpected": [],
+      "value_mismatches": []
+    }
+  },
+  "english": {
+    "text": "Hello, this is a short test of the speech engine.",
+    "phonemes": "həlˈO, ðɪs ɪz ɐ ʃˈɔɹt tˈɛst ʌv ðə spˈiʧ ˈɛnʤən.",
+    "voice": "af_heart",
+    "voice_table_exact_ids": [
+      3
+    ],
+    "onnx_speaker": 3,
+    "voice_shape": [
+      510,
+      1,
+      256
+    ],
+    "measured_s": [
+      0.0346361629999592,
+      0.03223920100003852,
+      0.03271344900008444
+    ],
+    "seconds": 3.275,
+    "generated_s": 0.03223920100003852,
+    "rtf": 0.009844030839706419,
+    "peak": 0.41247665882110596,
+    "rms_dbfs": -26.43071833726133,
+    "samples_at_or_over_full_scale": 0
+  },
+  "training_voice": {
+    "name": "af_heart",
+    "sha256": "0ab5709b8ffab19bfd849cd11d98f75b60af7733253ad0d67b12382a102cb4ff",
+    "shape": [
+      510,
+      1,
+      256
+    ]
+  },
+  "untrained": {
+    "mana_001_534-5": {
+      "seconds": 4.8,
+      "generated_s": 0.04621643499990569,
+      "rtf": 0.009628423958313686,
+      "peak": 0.28197088837623596,
+      "rms_dbfs": -26.926187119837586,
+      "samples_at_or_over_full_scale": 0,
+      "reference_seconds": 4.65,
+      "spectral_distance": 0.22246244549751282
+    },
+    "mana_040_62-159": {
+      "seconds": 4.95,
+      "generated_s": 0.0442302890000974,
+      "rtf": 0.008935411919211596,
+      "peak": 0.3776203989982605,
+      "rms_dbfs": -26.878933213046963,
+      "samples_at_or_over_full_scale": 0,
+      "reference_seconds": 4.491,
+      "spectral_distance": 0.2518481910228729
+    },
+    "mana_077_706-31": {
+      "seconds": 6.975,
+      "generated_s": 0.061326515000018844,
+      "rtf": 0.00879233189964428,
+      "peak": 0.3385809361934662,
+      "rms_dbfs": -26.190854987641057,
+      "samples_at_or_over_full_scale": 0,
+      "reference_seconds": 5.38,
+      "spectral_distance": 0.20116980373859406
+    },
+    "new-1": {
+      "seconds": 4.975,
+      "generated_s": 0.04599257499990017,
+      "rtf": 0.00924473869344727,
+      "peak": 0.3734213709831238,
+      "rms_dbfs": -26.977194709931204,
+      "samples_at_or_over_full_scale": 0
+    },
+    "new-2": {
+      "seconds": 4.45,
+      "generated_s": 0.04205227699981151,
+      "rtf": 0.009449949887598091,
+      "peak": 0.3598230183124542,
+      "rms_dbfs": -26.78385282306422,
+      "samples_at_or_over_full_scale": 0
+    }
+  },
+  "train-6": {
+    "samples": 6,
+    "updates": 12,
+    "train_s": 0.7000033940000776,
+    "weight_max_change": {
+      "predictor.duration_proj": {
+        "linear_layer.weight": 0.002395421266555786,
+        "linear_layer.bias": 0.0023665130138397217
+      },
+      "decoder.generator.conv_post": {
+        "bias": 0.002400331199169159,
+        "weight_g": 0.002377539873123169,
+        "weight_v": 0.002442881464958191
+      }
+    },
+    "checkpoint_sha256": "1ebf29c63ce867fc184a580d17923d329ac5272cd1c16bc9144c5dba6d47850e",
+    "reloaded_wave_max_abs_difference": 0.0,
+    "wav": {
+      "mana_001_534-5": {
+        "seconds": 4.8,
+        "generated_s": 0.03982132699979957,
+        "rtf": 0.008296109791624911,
+        "peak": 0.311472088098526,
+        "rms_dbfs": -26.505299289301043,
+        "samples_at_or_over_full_scale": 0,
+        "reference_seconds": 4.65,
+        "spectral_distance": 0.21402981877326965
+      },
+      "mana_040_62-159": {
+        "seconds": 4.875,
+        "generated_s": 0.04519760099992709,
+        "rtf": 0.009271302769215813,
+        "peak": 0.33506056666374207,
+        "rms_dbfs": -26.498153431698416,
+        "samples_at_or_over_full_scale": 0,
+        "reference_seconds": 4.491,
+        "spectral_distance": 0.23652344942092896
+      },
+      "mana_077_706-31": {
+        "seconds": 6.85,
+        "generated_s": 0.060814485000037166,
+        "rtf": 0.008878027007304697,
+        "peak": 0.37060511112213135,
+        "rms_dbfs": -25.85763708928274,
+        "samples_at_or_over_full_scale": 0,
+        "reference_seconds": 5.38,
+        "spectral_distance": 0.19347994029521942
+      },
+      "new-1": {
+        "seconds": 4.925,
+        "generated_s": 0.04484233800008042,
+        "rtf": 0.009105043248747294,
+        "peak": 0.39577165246009827,
+        "rms_dbfs": -26.54719242822603,
+        "samples_at_or_over_full_scale": 0
+      },
+      "new-2": {
+        "seconds": 4.4,
+        "generated_s": 0.04175915699988764,
+        "rtf": 0.009490717499974462,
+        "peak": 0.4055527448654175,
+        "rms_dbfs": -26.394066196820056,
+        "samples_at_or_over_full_scale": 0
+      }
+    },
+    "history": [
+      {
+        "epoch": 1,
+        "id": "mana_040_441-62",
+        "duration_loss": 0.021437877789139748,
+        "spectral_loss": 0.1766413450241089,
+        "gradient_norm": 0.14415594935417175
+      },
+      {
+        "epoch": 1,
+        "id": "mana_040_105-48",
+        "duration_loss": 0.01812097057700157,
+        "spectral_loss": 0.17374101281166077,
+        "gradient_norm": 0.3576633930206299
+      },
+      {
+        "epoch": 1,
+        "id": "mana_001_339-100",
+        "duration_loss": 0.018506785854697227,
+        "spectral_loss": 0.19508908689022064,
+        "gradient_norm": 0.1822165548801422
+      },
+      {
+        "epoch": 1,
+        "id": "mana_001_401-62",
+        "duration_loss": 0.020956536754965782,
+        "spectral_loss": 0.1977289319038391,
+        "gradient_norm": 0.2390221655368805
+      },
+      {
+        "epoch": 1,
+        "id": "mana_001_318-5",
+        "duration_loss": 0.016177043318748474,
+        "spectral_loss": 0.21258750557899475,
+        "gradient_norm": 0.29606738686561584
+      },
+      {
+        "epoch": 1,
+        "id": "mana_077_745-83",
+        "duration_loss": 0.015964291989803314,
+        "spectral_loss": 0.164869487285614,
+        "gradient_norm": 0.31423258781433105
+      },
+      {
+        "epoch": 2,
+        "id": "mana_077_745-83",
+        "duration_loss": 0.01583360694348812,
+        "spectral_loss": 0.1638462245464325,
+        "gradient_norm": 0.3369767963886261
+      },
+      {
+        "epoch": 2,
+        "id": "mana_001_339-100",
+        "duration_loss": 0.017720269039273262,
+        "spectral_loss": 0.19147557020187378,
+        "gradient_norm": 0.18782956898212433
+      },
+      {
+        "epoch": 2,
+        "id": "mana_001_401-62",
+        "duration_loss": 0.02009754069149494,
+        "spectral_loss": 0.19386062026023865,
+        "gradient_norm": 0.18058696389198303
+      },
+      {
+        "epoch": 2,
+        "id": "mana_040_105-48",
+        "duration_loss": 0.017047736793756485,
+        "spectral_loss": 0.16250063478946686,
+        "gradient_norm": 0.4032496511936188
+      },
+      {
+        "epoch": 2,
+        "id": "mana_040_441-62",
+        "duration_loss": 0.019712885841727257,
+        "spectral_loss": 0.16854190826416016,
+        "gradient_norm": 0.14026641845703125
+      },
+      {
+        "epoch": 2,
+        "id": "mana_001_318-5",
+        "duration_loss": 0.015347356908023357,
+        "spectral_loss": 0.2078303098678589,
+        "gradient_norm": 0.25582578778266907
+      }
+    ]
+  },
+  "train-24": {
+    "samples": 24,
+    "updates": 48,
+    "train_s": 2.065349572000059,
+    "weight_max_change": {
+      "predictor.duration_proj": {
+        "linear_layer.weight": 0.009314663708209991,
+        "linear_layer.bias": 0.008885681629180908
+      },
+      "decoder.generator.conv_post": {
+        "bias": 0.00983041524887085,
+        "weight_g": 0.008465409278869629,
+        "weight_v": 0.011135339736938477
+      }
+    },
+    "checkpoint_sha256": "055e56d77cbf6aafd2095e6fa41e40e2403da418b3c886ccb77d1c5b04b04b8f",
+    "reloaded_wave_max_abs_difference": 0.0,
+    "wav": {
+      "mana_001_534-5": {
+        "seconds": 4.7,
+        "generated_s": 0.03973005400007423,
+        "rtf": 0.008453202978739199,
+        "peak": 0.44675150513648987,
+        "rms_dbfs": -26.095701548011654,
+        "samples_at_or_over_full_scale": 0,
+        "reference_seconds": 4.65,
+        "spectral_distance": 0.20814451575279236
+      },
+      "mana_040_62-159": {
+        "seconds": 4.925,
+        "generated_s": 0.041334020000022065,
+        "rtf": 0.008392694416248136,
+        "peak": 0.35782021284103394,
+        "rms_dbfs": -26.078388065402493,
+        "samples_at_or_over_full_scale": 0,
+        "reference_seconds": 4.491,
+        "spectral_distance": 0.22385329008102417
+      },
+      "mana_077_706-31": {
+        "seconds": 6.825,
+        "generated_s": 0.06037502499998482,
+        "rtf": 0.008846157509155284,
+        "peak": 0.41323718428611755,
+        "rms_dbfs": -25.43254122201011,
+        "samples_at_or_over_full_scale": 0,
+        "reference_seconds": 5.38,
+        "spectral_distance": 0.17340436577796936
+      },
+      "new-1": {
+        "seconds": 4.825,
+        "generated_s": 0.04526641600000403,
+        "rtf": 0.009381640621762492,
+        "peak": 0.45438310503959656,
+        "rms_dbfs": -26.094309638579855,
+        "samples_at_or_over_full_scale": 0
+      },
+      "new-2": {
+        "seconds": 4.4,
+        "generated_s": 0.03833408100013003,
+        "rtf": 0.008712291136393187,
+        "peak": 0.4013568162918091,
+        "rms_dbfs": -25.893632970892625,
+        "samples_at_or_over_full_scale": 0
+      }
+    },
+    "history": [
+      {
+        "epoch": 1,
+        "id": "mana_001_292-44",
+        "duration_loss": 0.013250462710857391,
+        "spectral_loss": 0.1899804323911667,
+        "gradient_norm": 0.18167045712471008
+      },
+      {
+        "epoch": 1,
+        "id": "mana_001_36-38",
+        "duration_loss": 0.01958395540714264,
+        "spectral_loss": 0.22940486669540405,
+        "gradient_norm": 0.3732868731021881
+      },
+      {
+        "epoch": 1,
+        "id": "mana_077_707-19",
+        "duration_loss": 0.014761502854526043,
+        "spectral_loss": 0.2317286729812622,
+        "gradient_norm": 0.3694985806941986
+      },
+      {
+        "epoch": 1,
+        "id": "mana_040_154-41",
+        "duration_loss": 0.011900616809725761,
+        "spectral_loss": 0.19992995262145996,
+        "gradient_norm": 0.26905903220176697
+      },
+      {
+        "epoch": 1,
+        "id": "mana_001_401-62",
+        "duration_loss": 0.021078892052173615,
+        "spectral_loss": 0.19879746437072754,
+        "gradient_norm": 0.18851794302463531
+      },
+      {
+        "epoch": 1,
+        "id": "mana_077_757-51",
+        "duration_loss": 0.016098450869321823,
+        "spectral_loss": 0.20149198174476624,
+        "gradient_norm": 0.3531396985054016
+      },
+      {
+        "epoch": 1,
+        "id": "mana_077_757-59",
+        "duration_loss": 0.02090611681342125,
+        "spectral_loss": 0.17660930752754211,
+        "gradient_norm": 0.45387738943099976
+      },
+      {
+        "epoch": 1,
+        "id": "mana_040_441-62",
+        "duration_loss": 0.02061576582491398,
+        "spectral_loss": 0.17219242453575134,
+        "gradient_norm": 0.13271242380142212
+      },
+      {
+        "epoch": 1,
+        "id": "mana_077_748-8",
+        "duration_loss": 0.01140819862484932,
+        "spectral_loss": 0.2417670488357544,
+        "gradient_norm": 0.43329140543937683
+      },
+      {
+        "epoch": 1,
+        "id": "mana_040_146-66",
+        "duration_loss": 0.020741211250424385,
+        "spectral_loss": 0.1722577065229416,
+        "gradient_norm": 0.3834570050239563
+      },
+      {
+        "epoch": 1,
+        "id": "mana_001_419-74",
+        "duration_loss": 0.020005226135253906,
+        "spectral_loss": 0.16574960947036743,
+        "gradient_norm": 0.1992347538471222
+      },
+      {
+        "epoch": 1,
+        "id": "mana_040_105-48",
+        "duration_loss": 0.017033634707331657,
+        "spectral_loss": 0.1584359109401703,
+        "gradient_norm": 0.3663097023963928
+      },
+      {
+        "epoch": 1,
+        "id": "mana_040_224-66",
+        "duration_loss": 0.01814735308289528,
+        "spectral_loss": 0.17695723474025726,
+        "gradient_norm": 0.19504070281982422
+      },
+      {
+        "epoch": 1,
+        "id": "mana_077_745-83",
+        "duration_loss": 0.015163359232246876,
+        "spectral_loss": 0.15396374464035034,
+        "gradient_norm": 0.2693982422351837
+      },
+      {
+        "epoch": 1,
+        "id": "mana_001_328-41",
+        "duration_loss": 0.019431501626968384,
+        "spectral_loss": 0.17206931114196777,
+        "gradient_norm": 0.23040522634983063
+      },
+      {
+        "epoch": 1,
+        "id": "mana_001_488-41",
+        "duration_loss": 0.015477198176085949,
+        "spectral_loss": 0.14838245511054993,
+        "gradient_norm": 0.298174649477005
+      },
+      {
+        "epoch": 1,
+        "id": "mana_077_745-68",
+        "duration_loss": 0.009960208088159561,
+        "spectral_loss": 0.20149996876716614,
+        "gradient_norm": 0.15317142009735107
+      },
+      {
+        "epoch": 1,
+        "id": "mana_040_336-32",
+        "duration_loss": 0.03182569518685341,
+        "spectral_loss": 0.17106623947620392,
+        "gradient_norm": 0.3114289939403534
+      },
+      {
+        "epoch": 1,
+        "id": "mana_077_732-39",
+        "duration_loss": 0.021283583715558052,
+        "spectral_loss": 0.24574822187423706,
+        "gradient_norm": 0.28979378938674927
+      },
+      {
+        "epoch": 1,
+        "id": "mana_001_339-100",
+        "duration_loss": 0.01648564450442791,
+        "spectral_loss": 0.1925562024116516,
+        "gradient_norm": 0.19892625510692596
+      },
+      {
+        "epoch": 1,
+        "id": "mana_077_707-4",
+        "duration_loss": 0.010390447452664375,
+        "spectral_loss": 0.1877787560224533,
+        "gradient_norm": 0.4543646574020386
+      },
+      {
+        "epoch": 1,
+        "id": "mana_040_184-23",
+        "duration_loss": 0.010920019820332527,
+        "spectral_loss": 0.20493312180042267,
+        "gradient_norm": 0.22504867613315582
+      },
+      {
+        "epoch": 1,
+        "id": "mana_001_318-5",
+        "duration_loss": 0.014658317901194096,
+        "spectral_loss": 0.21202793717384338,
+        "gradient_norm": 0.3332515358924866
+      },
+      {
+        "epoch": 1,
+        "id": "mana_040_155-30",
+        "duration_loss": 0.012980492785573006,
+        "spectral_loss": 0.15921472012996674,
+        "gradient_norm": 0.38305866718292236
+      },
+      {
+        "epoch": 2,
+        "id": "mana_001_36-38",
+        "duration_loss": 0.016523079946637154,
+        "spectral_loss": 0.21280193328857422,
+        "gradient_norm": 0.16968567669391632
+      },
+      {
+        "epoch": 2,
+        "id": "mana_040_155-30",
+        "duration_loss": 0.012813745066523552,
+        "spectral_loss": 0.15816856920719147,
+        "gradient_norm": 0.38136953115463257
+      },
+      {
+        "epoch": 2,
+        "id": "mana_077_745-83",
+        "duration_loss": 0.01373143307864666,
+        "spectral_loss": 0.14663982391357422,
+        "gradient_norm": 0.239114910364151
+      },
+      {
+        "epoch": 2,
+        "id": "mana_040_184-23",
+        "duration_loss": 0.010424381121993065,
+        "spectral_loss": 0.20294582843780518,
+        "gradient_norm": 0.2256096601486206
+      },
+      {
+        "epoch": 2,
+        "id": "mana_040_224-66",
+        "duration_loss": 0.01608899049460888,
+        "spectral_loss": 0.17288818955421448,
+        "gradient_norm": 0.20519641041755676
+      },
+      {
+        "epoch": 2,
+        "id": "mana_040_105-48",
+        "duration_loss": 0.015019024722278118,
+        "spectral_loss": 0.1442531943321228,
+        "gradient_norm": 0.30371513962745667
+      },
+      {
+        "epoch": 2,
+        "id": "mana_001_328-41",
+        "duration_loss": 0.017141908407211304,
+        "spectral_loss": 0.167448952794075,
+        "gradient_norm": 0.2069595456123352
+      },
+      {
+        "epoch": 2,
+        "id": "mana_001_488-41",
+        "duration_loss": 0.013789978809654713,
+        "spectral_loss": 0.14120757579803467,
+        "gradient_norm": 0.30314868688583374
+      },
+      {
+        "epoch": 2,
+        "id": "mana_001_318-5",
+        "duration_loss": 0.013767843134701252,
+        "spectral_loss": 0.20763233304023743,
+        "gradient_norm": 0.31098413467407227
+      },
+      {
+        "epoch": 2,
+        "id": "mana_001_292-44",
+        "duration_loss": 0.010477608069777489,
+        "spectral_loss": 0.17501264810562134,
+        "gradient_norm": 0.12355240434408188
+      },
+      {
+        "epoch": 2,
+        "id": "mana_077_732-39",
+        "duration_loss": 0.01916956529021263,
+        "spectral_loss": 0.23841354250907898,
+        "gradient_norm": 0.2959883511066437
+      },
+      {
+        "epoch": 2,
+        "id": "mana_001_419-74",
+        "duration_loss": 0.01667630858719349,
+        "spectral_loss": 0.1568443328142166,
+        "gradient_norm": 0.20682066679000854
+      },
+      {
+        "epoch": 2,
+        "id": "mana_001_339-100",
+        "duration_loss": 0.014546106569468975,
+        "spectral_loss": 0.1879459023475647,
+        "gradient_norm": 0.16518615186214447
+      },
+      {
+        "epoch": 2,
+        "id": "mana_077_707-4",
+        "duration_loss": 0.009342114441096783,
+        "spectral_loss": 0.18347522616386414,
+        "gradient_norm": 0.4823288917541504
+      },
+      {
+        "epoch": 2,
+        "id": "mana_040_441-62",
+        "duration_loss": 0.016366932541131973,
+        "spectral_loss": 0.163503497838974,
+        "gradient_norm": 0.18604826927185059
+      },
+      {
+        "epoch": 2,
+        "id": "mana_040_154-41",
+        "duration_loss": 0.009284446947276592,
+        "spectral_loss": 0.19683519005775452,
+        "gradient_norm": 0.3007519245147705
+      },
+      {
+        "epoch": 2,
+        "id": "mana_040_146-66",
+        "duration_loss": 0.01684633083641529,
+        "spectral_loss": 0.1518470048904419,
+        "gradient_norm": 0.32349181175231934
+      },
+      {
+        "epoch": 2,
+        "id": "mana_001_401-62",
+        "duration_loss": 0.016000879928469658,
+        "spectral_loss": 0.18263573944568634,
+        "gradient_norm": 0.19974076747894287
+      },
+      {
+        "epoch": 2,
+        "id": "mana_077_757-59",
+        "duration_loss": 0.016246773302555084,
+        "spectral_loss": 0.1468638777732849,
+        "gradient_norm": 0.39377734065055847
+      },
+      {
+        "epoch": 2,
+        "id": "mana_077_707-19",
+        "duration_loss": 0.01309224497526884,
+        "spectral_loss": 0.20712795853614807,
+        "gradient_norm": 0.293933629989624
+      },
+      {
+        "epoch": 2,
+        "id": "mana_077_745-68",
+        "duration_loss": 0.009040948003530502,
+        "spectral_loss": 0.19517193734645844,
+        "gradient_norm": 0.16226419806480408
+      },
+      {
+        "epoch": 2,
+        "id": "mana_040_336-32",
+        "duration_loss": 0.028423821553587914,
+        "spectral_loss": 0.1601305454969406,
+        "gradient_norm": 0.2988004684448242
+      },
+      {
+        "epoch": 2,
+        "id": "mana_077_757-51",
+        "duration_loss": 0.011552766896784306,
+        "spectral_loss": 0.17473627626895905,
+        "gradient_norm": 0.222648024559021
+      },
+      {
+        "epoch": 2,
+        "id": "mana_077_748-8",
+        "duration_loss": 0.008388111367821693,
+        "spectral_loss": 0.22053182125091553,
+        "gradient_norm": 0.3839920163154602
+      }
+    ]
+  },
+  "peak_allocated_mib": 1235.181640625
+}

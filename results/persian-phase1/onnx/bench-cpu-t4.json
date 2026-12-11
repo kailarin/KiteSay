@@ -1,0 +1,33 @@
+[
+  {
+    "model": "kokoro-en",
+    "provider": "cpu",
+    "threads": 4,
+    "sample_rate": 24000,
+    "load_s": 0.97,
+    "rss_delta_mb": 904,
+    "runs": [
+      {
+        "prompt": 0,
+        "chars": 49,
+        "audio_s": 2.62,
+        "gen_s": 0.476,
+        "rtf": 0.1818
+      },
+      {
+        "prompt": 1,
+        "chars": 91,
+        "audio_s": 5.88,
+        "gen_s": 1.042,
+        "rtf": 0.1773
+      },
+      {
+        "prompt": 2,
+        "chars": 202,
+        "audio_s": 11.36,
+        "gen_s": 2.04,
+        "rtf": 0.1796
+      }
+    ]
+  }
+]

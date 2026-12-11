@@ -34,6 +34,7 @@ class PersianAssetTests(unittest.TestCase):
         required=repo/"bench/persian-assets-required.json"
         required.parent.mkdir()
         required.write_text(json.dumps([alignment]),encoding="utf8")
+        (required.parent / "persian-phase1-assets.json").write_text("{}", encoding="utf8")
         manifest=bundle/tools.MANIFEST
         manifest.write_text(json.dumps(dict(profile=tools.digest(file),files=files)),encoding="utf8")
         return repo,assets,bundle,tools.digest(manifest)
@@ -50,3 +51,12 @@ class PersianAssetTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,"assets/align/pytorch_model.bin"):
                 tools.install_bundle(*args)
             self.assertFalse((args[1]/"base/config.json").exists())
+
+    def test_bundle_requires_the_frozen_phase_one_recordings(self):
+        with TemporaryDirectory() as folder:
+            args = self.make_bundle(Path(folder), complete=True)
+            inventory = args[0] / "bench/persian-phase1-assets.json"
+            historical = "project/data/prepared/manatts-24k/wavs/frozen.wav"
+            inventory.write_text(json.dumps({historical: "0" * 64}), encoding="utf8")
+            with self.assertRaisesRegex(ValueError, historical):
+                tools.install_bundle(*args)

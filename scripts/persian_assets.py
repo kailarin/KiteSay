@@ -19,6 +19,7 @@ PROJECT_DIRS = (
 )
 MANIFEST = "manifest.json"
 REQUIREMENTS = "bench/persian-assets-required.json"
+PHASE1_ASSETS = "bench/persian-phase1-assets.json"
 
 
 def digest(path):
@@ -28,6 +29,7 @@ def digest(path):
 
 def require_assets(repo, profile, files):
     required = set(json.loads((repo / REQUIREMENTS).read_text(encoding="utf-8")))
+    required.update(phase1_assets(repo))
     required.update(f"project/{profile[key]}" for key in (*PROFILE_FILES, "foreign_voices"))
     required.update(("assets/base/kokoro-v1_0.pth", "assets/base/af_heart.pt", "assets/base/config.json",
                      "assets/ava/pronunciations.json"))
@@ -35,6 +37,16 @@ def require_assets(repo, profile, files):
     if missing:
         raise ValueError(f"bundle is missing {len(missing)} required narrator assets: {', '.join(missing[:8])}")
     return required
+
+
+def phase1_assets(repo):
+    return json.loads((repo / PHASE1_ASSETS).read_text(encoding="utf-8"))
+
+
+def verify_phase1_assets(repo, fingerprints):
+    for name, expected in phase1_assets(repo).items():
+        if fingerprints.get(name) != expected:
+            raise ValueError(f"frozen phase-one content differs: {name}")
 
 
 def entries(repo, assets):
@@ -53,6 +65,8 @@ def entries(repo, assets):
                 raise ValueError(f"missing narrator assets: {path}")
             for file in files:
                 yield f"{prefix}/{file.relative_to(directory).as_posix()}", file
+    for path in phase1_assets(repo):
+        yield path, repo / Path(path).relative_to("project")
 
 
 def export_bundle(repo, assets, bundle):
@@ -73,6 +87,7 @@ def export_bundle(repo, assets, bundle):
             target.parent.mkdir(parents=True, exist_ok=True)
             copyfile(source, target)
             files[relative] = digest(target)
+        verify_phase1_assets(repo, files)
         manifest = payload / MANIFEST
         manifest.write_text(json.dumps({"profile": digest(profile_path), "files": files}, indent=2) + "\n",
                             encoding="utf-8")
@@ -90,6 +105,7 @@ def install_bundle(repo, assets, bundle, checksum):
         raise ValueError("bundle was prepared for a different narrator profile")
     profile = json.loads((repo / PROFILE).read_text(encoding="utf-8"))
     required = require_assets(repo, profile, payload["files"])
+    verify_phase1_assets(repo, payload["files"])
     copies = []
     for name, expected in payload["files"].items():
         relative = Path(name)

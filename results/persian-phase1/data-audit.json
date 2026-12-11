@@ -1,0 +1,76 @@
+{
+  "total_rows": 1574,
+  "total_wavs": 1574,
+  "total_hours": 2.206125844907407,
+  "corpus_audio_errors": [],
+  "orphan_wavs": [],
+  "prepared_metadata_sha256": "e240481b629d7b03163552c797951f3edd1dcdd4c6bec0633f7936ecabef7918",
+  "original_shards": 77,
+  "train_articles": [
+    "105",
+    "146",
+    "154",
+    "155",
+    "184",
+    "224",
+    "292",
+    "318",
+    "328",
+    "336",
+    "339",
+    "36",
+    "401",
+    "419",
+    "441",
+    "488",
+    "707",
+    "732",
+    "745",
+    "748",
+    "757"
+  ],
+  "test_articles": [
+    "62",
+    "706",
+    "534"
+  ],
+  "train_rows": 24,
+  "test_rows": 12,
+  "source_transcript_match": 36,
+  "source_pcm_exact": 36,
+  "unknown_letters": {},
+  "unknown_raw_phones": {
+    "1": 552
+  },
+  "unknown_mapped_phones": {},
+  "count_unit": "rows containing each character",
+  "examples": {
+    "1": "mana_001_302-27"
+  },
+  "too_short_phonemes": 0,
+  "phoneme_map": {
+    "tʃ": "ʧ",
+    "dʒ": "ʤ",
+    "g": "ɡ",
+    "q|1": "ɣ",
+    "ˑ": "ː",
+    "ɢ": "ɣ"
+  },
+  "phonemizer": "eSpeak NG 1.52.0 fa",
+  "selected_raw_issues": {
+    "1": 14
+  },
+  "full_source_footer_rows": 87017,
+  "full_source_footer_shards": 77,
+  "legacy_parquet": {
+    "bytes": 17686528,
+    "readable": false,
+    "error": "Parquet magic bytes not found in footer. Either the file is corrupted or this is not a parquet file."
+  },
+  "candidate_training_rows": 1518,
+  "candidate_training_hours": 2.099419722222222,
+  "excluded_article_rows": 56,
+  "training_manifest_rows": 36,
+  "pilot_train_seconds": 146.117,
+  "pilot_test_seconds": 61.807
+}
