@@ -1,6 +1,7 @@
 """Capture or check fixed synthesis outputs using the selected narrator profile."""
 
 import argparse
+from array import array
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -50,21 +51,41 @@ def snapshot_existing(path):
                 summary=report["after"]["all"], records=records)
 
 
+def inspect_wave(wav, key, *, smoke):
+    with wave.open(str(wav), "rb") as clip:
+        sample_rate, samples = clip.getframerate(), clip.getnframes()
+        if smoke:
+            if clip.getnchannels() != 1 or clip.getsampwidth() != 2:
+                raise ValueError(f"{key}: expected mono PCM 16-bit audio")
+            signal = array("h", clip.readframes(samples))
+            if sys.byteorder != "little":
+                signal.byteswap()
+            if not signal or len(signal) != samples:
+                raise ValueError(f"{key}: expected a complete audio signal")
+            low, high = min(signal), max(signal)
+            if low == high or low <= -32768 or high >= 32767:
+                raise ValueError(f"{key}: output is flat or reaches the clipping limit")
+    return sample_rate, samples
+
+
 def render_cases(args):
-    import torch
-    from assess_spoken_regression import RecognitionAudit, SCORING_VERSION
-    from audio_io import read_audio
+    report = {"records": []}
+    if not (args.audio_only or args.smoke):
+        import torch
+        from assess_spoken_regression import RecognitionAudit, SCORING_VERSION
+        from audio_io import read_audio
 
-    torch.set_num_threads(4)
-    sys.path.insert(0, str(args.assets / "ava/package"))
-    from ava_tts.text import number_to_words
+        torch.set_num_threads(4)
+        sys.path.insert(0, str(args.assets / "ava/package"))
+        from ava_tts.text import number_to_words
 
-    args.asr_beams = 3
-    args.device = "cpu"
-    recognition = RecognitionAudit(args)
-    rows = []
+        args.asr_beams = 3
+        args.device = "cpu"
+        recognition = RecognitionAudit(args)
+        report.update(asr=recognition.signature, scoring_version=SCORING_VERSION)
+    registers = REGISTERS[:1] if args.smoke else REGISTERS
     for lang, written in CASES.items():
-        for register in REGISTERS:
+        for register in registers:
             key = f"{lang}-{register}"
             wav = args.out / f"{key}.wav"
             run = subprocess.run(
@@ -73,31 +94,45 @@ def render_cases(args):
                 cwd=ROOT, check=True, stdout=subprocess.PIPE, text=True, encoding="utf-8",
             )
             generated = json.loads(run.stdout)
-            with wave.open(str(wav), "rb") as clip:
-                sample_rate, samples = clip.getframerate(), clip.getnframes()
+            sample_rate, samples = inspect_wave(wav, key, smoke=args.smoke)
             row = dict(id=key, text=written, normalized=generated["normalized"], sample_rate=sample_rate,
                        samples=samples, wav_sha256=digest(wav))
-            row.update(recognition.score_pcm(row, read_audio(wav, sample_rate), number_to_words))
-            rows.append(row)
+            if "asr" in report:
+                row.update(recognition.score_pcm(row, read_audio(wav, sample_rate), number_to_words))
+            report["records"].append(row)
             print(key, row["wav_sha256"], flush=True)
-    return dict(asr=recognition.signature, scoring_version=SCORING_VERSION, records=rows)
+    return report
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--assets", required=True, type=Path)
-    parser.add_argument("--asr-cli", required=True, type=Path)
-    parser.add_argument("--asr-model", required=True, type=Path)
+    parser.add_argument("--asr-cli", type=Path)
+    parser.add_argument("--asr-model", type=Path)
     parser.add_argument("--out", required=True, type=Path)
     parser.add_argument("--baseline", default=ROOT / "bench/synthesis-baseline.json", type=Path)
-    parser.add_argument("--capture-suite", type=Path, help="complete archived report used to create the baseline")
-    parser.add_argument("--audio-only", action="store_true", help="compare audio when the scoring contract changed")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--capture-suite", type=Path, help="complete archived report used to create the baseline")
+    mode.add_argument("--audio-only", action="store_true", help="require exact audio without running ASR")
+    mode.add_argument("--smoke", action="store_true", help="render one short clip per language mix without ASR")
     args = parser.parse_args()
+    if not (args.audio_only or args.smoke) and not (args.asr_cli and args.asr_model):
+        parser.error("comparison with recognition requires --asr-cli and --asr-model")
     if args.capture_suite and args.baseline.exists():
         parser.error("the baseline already exists")
     args.out.mkdir(parents=True, exist_ok=True)
     report = render_cases(args)
+    if args.smoke:
+        baseline = {row["id"]: row for row in load(args.baseline)["records"]}
+        for row in report["records"]:
+            before = baseline[row["id"]]
+            for field in ("text", "normalized", "sample_rate"):
+                if before[field] != row[field]:
+                    raise ValueError(f"{row['id']}: changed {field}")
+            row["audio_matches_baseline"] = all(before[field] == row[field] for field in ("samples", "wav_sha256"))
     (args.out / "report.json").write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    if args.smoke:
+        return
     if args.capture_suite:
         report["archived_suite"] = snapshot_existing(args.capture_suite)
         args.baseline.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

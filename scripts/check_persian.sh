@@ -13,3 +13,5 @@ export PERSIAN_TTS_ASSETS="$assets"
 "$python" -B "$root/results/persian-phase2/assess_spoken_regression.py" \
   --assets "$assets" --profile "$root/results/persian-phase2/evaluation-selected-voice-confirmation/voice-one.json" \
   --out "$report" --device cpu --text-only --strict
+"$python" -B "$root/bench/check_synthesis_baseline.py" \
+  --assets "$assets" --out "$report/audio-smoke" --smoke
