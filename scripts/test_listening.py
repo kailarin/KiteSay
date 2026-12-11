@@ -31,3 +31,14 @@ class ListeningTests(unittest.TestCase):
             self.assertEqual(speaker.status(), "first.wav")
             process.poll.return_value = 0
             self.assertIsNone(speaker.status())
+
+    def test_a_player_that_starts_and_then_fails_reports_an_error(self):
+        process = Mock()
+        process.poll.return_value = None
+        process.wait.side_effect = LISTENING["subprocess"].TimeoutExpired("player", .2)
+        speaker = LISTENING["Speaker"]()
+        with patch.object(LISTENING["subprocess"], "Popen", return_value=process):
+            speaker.play("first.wav", Path("/first.wav"))
+            process.poll.return_value = 4
+            self.assertIsNone(speaker.status())
+            self.assertEqual(getattr(speaker, "error", None), "پخش از خروجی سیستم ناموفق بود.")

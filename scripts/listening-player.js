@@ -24,6 +24,7 @@
 
   const buttons = [];
   let nativeSample = null;
+  let nativeError = null;
   let availableSamples;
   let pending = false;
   let refreshing = false;
@@ -70,7 +71,12 @@
       const state = await response.json();
       if (pending) return;
       availableSamples = new Set(state.samples);
-      if (state.sample !== nativeSample) {
+      const newFailure = state.error && state.error !== nativeError;
+      nativeError = state.error || null;
+      if (newFailure) {
+        nativeSample = null;
+        status.textContent = nativeError;
+      } else if (state.sample !== nativeSample) {
         nativeSample = state.sample;
         const active = buttons.find(([, player]) => samplePath(player) === nativeSample);
         status.textContent = active ? `در حال پخش از خروجی سیستم — ${active[2]}`
@@ -92,6 +98,7 @@
       const sample = samplePath(player);
       const result = await request('/local-playback', {sample});
       nativeSample = result.sample;
+      nativeError = null;
       status.textContent = nativeSample === sample ? `در حال پخش از خروجی سیستم — ${title}`
         : 'پخش نمونه پایان یافت.';
     } catch {
@@ -106,6 +113,7 @@
     if (!nativeSample) return;
     await request('/local-playback/stop', {});
     nativeSample = null;
+    nativeError = null;
   }
 
   async function stopPlayback() {

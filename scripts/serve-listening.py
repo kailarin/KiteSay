@@ -19,6 +19,7 @@ DEFAULT_PAGE = Path(__file__).resolve().parents[1] / 'results/persian-phase2/eva
 BENCHMARK_AUDIO = DEFAULT_PAGE.parents[2] / 'audio'
 PLAYER_SCRIPT = Path(__file__).with_name('listening-player.js')
 RANGE = re.compile(r'bytes=(\d{0,20})-(\d{0,20})')
+PLAYBACK_FAILURE = 'پخش از خروجی سیستم ناموفق بود.'
 
 
 class SampleList(HTMLParser):
@@ -99,6 +100,7 @@ class Speaker:
     def __init__(self):
         self.job = None
         self.sample = None
+        self.error = None
         self.lock = Lock()
 
     def _stop(self):
@@ -115,16 +117,24 @@ class Speaker:
     def stop(self):
         with self.lock:
             self._stop()
+            self.error = None
 
     def status(self):
+        return self.snapshot()['sample']
+
+    def snapshot(self):
         with self.lock:
-            if self.job is not None and self.job.poll() is not None:
-                self._stop()
-            return self.sample
+            if self.job is not None:
+                result = self.job.poll()
+                if result is not None:
+                    self.error = PLAYBACK_FAILURE if result else None
+                    self._stop()
+            return {'sample': self.sample, 'error': self.error}
 
     def play(self, sample, path):
         with self.lock:
             self._stop()
+            self.error = None
             self.job = subprocess.Popen(['pw-play', str(path)],
                                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL)
             try:
@@ -133,6 +143,8 @@ class Speaker:
                 self.sample = sample
                 return
             if code:
+                self.error = PLAYBACK_FAILURE
+                self._stop()
                 raise OSError('system output player did not start')
 
 
@@ -192,7 +204,7 @@ def handler_for(address, page, samples, speaker):
             elif path == '/listening-player.js':
                 self._body(200, 'text/javascript; charset=utf-8', PLAYER_SCRIPT.read_bytes())
             elif path == '/local-playback/status':
-                self._json(200, {'sample': speaker.status(), 'samples': list(samples)})
+                self._json(200, {**speaker.snapshot(), 'samples': list(samples)})
             elif path[1:] in samples:
                 self._audio(samples[path[1:]][0])
             else:
