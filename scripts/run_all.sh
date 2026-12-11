@@ -20,15 +20,28 @@ for provider in cpu cuda; do
     exit 1
   fi
 done
-mkdir -p results/summary || exit 1
-stage=$(mktemp -d results/summary/.run.XXXXXX) || exit 1
-trap 'rm -rf -- "$stage"' EXIT
+mkdir -p results || exit 1
+exec {publish_lock}>results/.benchmark.lock || exit 1
+flock -x "$publish_lock" || exit 1
+stage=$(mktemp -d results/.benchmark-XXXXXX) || exit 1
+link="$stage.link"
+trap 'rm -f -- "$link"; if [[ ! -L results/benchmark || $(readlink results/benchmark) != "${stage##*/}" ]]; then rm -rf -- "$stage"; fi' EXIT
+previous=results
+if [[ -d results/benchmark ]]; then
+  previous=results/benchmark
+fi
+for kind in audio summary; do
+  mkdir -p "$stage/$kind" || exit 1
+  if [[ -d "$previous/$kind" ]]; then
+    cp -al -- "$previous/$kind/." "$stage/$kind/" || exit 1
+  fi
+done
 
 run_model() {
   local report=$1
   shift
   if "$@" > "$stage/$report" && [[ -s "$stage/$report" ]]; then
-    mv -f -- "$stage/$report" "results/summary/$report"
+    mv -f -- "$stage/$report" "$stage/summary/$report"
   else
     cat -- "$stage/$report" >&2
     return 1
@@ -40,12 +53,13 @@ for m in "${models[@]}"; do
   if [[ "$device" != cuda ]]; then
     for t in 1 4; do
       run_model "cpu-t$t-$m.jsonl" .venv/bin/python -I bench/run_bench.py --provider cpu \
-        --threads "$t" --repeats 3 --only "$m" --out results/audio --no-report || status=1
+        --threads "$t" --repeats 3 --only "$m" --out "$stage/audio" --no-report || status=1
     done
   fi
   if [[ "$device" != cpu ]]; then
     run_model "cuda-$m.jsonl" scripts/gpu-python.sh -I bench/run_bench.py --provider cuda \
-      --repeats 3 --only "$m" --out results/audio --no-report || status=1
+      --repeats 3 --only "$m" --out "$stage/audio" --no-report || status=1
   fi
 done
-exit "$status"
+(( status == 0 )) || exit "$status"
+ln -s -- "${stage##*/}" "$link" && mv -fT -- "$link" results/benchmark

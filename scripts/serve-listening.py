@@ -17,6 +17,7 @@ import wave
 
 DEFAULT_PAGE = Path(__file__).resolve().parents[1] / 'results/persian-phase2/evaluation-multilingual/index.html'
 BENCHMARK_AUDIO = DEFAULT_PAGE.parents[2] / 'audio'
+PUBLISHED_BENCHMARK_AUDIO = BENCHMARK_AUDIO.parent / 'benchmark/audio'
 PLAYER_SCRIPT = Path(__file__).with_name('listening-player.js')
 RANGE = re.compile(r'bytes=(\d{0,20})-(\d{0,20})')
 PLAYBACK_FAILURE = 'پخش از خروجی سیستم ناموفق بود.'
@@ -255,20 +256,21 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--port', type=int, default=8838)
     parser.add_argument('--page', type=Path, help='local HTML page with audio samples')
-    parser.add_argument('--audio-dir', type=Path, default=BENCHMARK_AUDIO,
+    active_audio = PUBLISHED_BENCHMARK_AUDIO if PUBLISHED_BENCHMARK_AUDIO.is_dir() else BENCHMARK_AUDIO
+    parser.add_argument('--audio-dir', type=Path,
                         help='show WAV files from this benchmark directory when the saved page is unavailable')
     args = parser.parse_args()
     try:
         if args.page:
             page, samples = load_page(args.page.resolve())
-        elif args.audio_dir == BENCHMARK_AUDIO and DEFAULT_PAGE.is_file():
+        elif args.audio_dir is None and DEFAULT_PAGE.is_file():
             try:
                 page, samples = load_page(DEFAULT_PAGE.resolve())
             except (OSError, ValueError) as error:
                 print(error, file=sys.stderr)
-                page, samples = benchmark_page(args.audio_dir.resolve())
+                page, samples = benchmark_page(active_audio.resolve())
         else:
-            page, samples = benchmark_page(args.audio_dir.resolve())
+            page, samples = benchmark_page((args.audio_dir or active_audio).resolve())
     except (OSError, ValueError, wave.Error) as error:
         parser.error(str(error))
     speaker = Speaker()

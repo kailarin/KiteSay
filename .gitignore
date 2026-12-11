@@ -12,6 +12,8 @@ __pycache__/
 
 # Generated benchmark and training artifacts
 /results/audio/
+/results/benchmark
+/results/.benchmark*
 /results/persian-phase1/*
 !/results/persian-phase1/*.py
 /results/persian-phase2/*
