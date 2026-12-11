@@ -18,11 +18,23 @@ PROJECT_DIRS = (
     "models/piper/vits-piper-en_US-lessac-medium/espeak-ng-data",
 )
 MANIFEST = "manifest.json"
+REQUIREMENTS = "bench/persian-assets-required.json"
 
 
 def digest(path):
     with path.open("rb") as stream:
         return file_digest(stream, "sha256").hexdigest()
+
+
+def require_assets(repo, profile, files):
+    required = set(json.loads((repo / REQUIREMENTS).read_text(encoding="utf-8")))
+    required.update(f"project/{profile[key]}" for key in (*PROFILE_FILES, "foreign_voices"))
+    required.update(("assets/base/kokoro-v1_0.pth", "assets/base/af_heart.pt", "assets/base/config.json",
+                     "assets/ava/pronunciations.json"))
+    missing = sorted(required.difference(files))
+    if missing:
+        raise ValueError(f"bundle is missing {len(missing)} required narrator assets: {', '.join(missing[:8])}")
+    return required
 
 
 def entries(repo, assets):
@@ -50,11 +62,13 @@ def export_bundle(repo, assets, bundle):
     profile = json.loads(profile_path.read_text(encoding="utf-8"))
     if digest(repo / profile["checkpoint"]) != profile["checkpoint_sha256"]:
         raise ValueError("narrator checkpoint differs from the selected profile")
+    sources = dict(entries(repo, assets))
+    require_assets(repo, profile, sources)
     bundle.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=bundle.parent) as temporary:
         payload = Path(temporary) / "bundle"
         files = {}
-        for relative, source in entries(repo, assets):
+        for relative, source in sources.items():
             target = payload / relative
             target.parent.mkdir(parents=True, exist_ok=True)
             copyfile(source, target)
@@ -75,16 +89,7 @@ def install_bundle(repo, assets, bundle, checksum):
     if payload["profile"] != digest(repo / PROFILE):
         raise ValueError("bundle was prepared for a different narrator profile")
     profile = json.loads((repo / PROFILE).read_text(encoding="utf-8"))
-    required = {
-        *(f"project/{profile[key]}" for key in PROFILE_FILES),
-        f"project/{profile['foreign_voices']}",
-        "assets/base/kokoro-v1_0.pth",
-        "assets/base/af_heart.pt",
-        "assets/base/config.json",
-        "assets/ava/pronunciations.json",
-    }
-    if not required <= payload["files"].keys():
-        raise ValueError("bundle is missing required narrator assets")
+    required = require_assets(repo, profile, payload["files"])
     copies = []
     for name, expected in payload["files"].items():
         relative = Path(name)
