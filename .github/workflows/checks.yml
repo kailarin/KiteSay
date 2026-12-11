@@ -1,0 +1,100 @@
+name: Project checks
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      narrator:
+        description: Run the full suite with the local narrator assets on main
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  unit:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Benchmark and tools
+            python: '3.14'
+            requirements: requirements-cpu.txt
+            directories: bench scripts
+          - name: Data preparation
+            python: '3.14'
+            requirements: requirements-data.txt
+            directories: prep
+          - name: Persian synthesis
+            python: '3.10'
+            requirements: requirements-persian.txt
+            directories: results/persian-phase2
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: ${{ matrix.requirements }}
+      - name: Install the CPU inference runtime
+        if: matrix.requirements == 'requirements-persian.txt'
+        run: python -m pip install torch==2.10.0 torchaudio==2.10.0 --index-url https://download.pytorch.org/whl/cpu
+      - name: Install test dependencies
+        env:
+          REQUIREMENTS: ${{ matrix.requirements }}
+        run: python -m pip install -r "$REQUIREMENTS"
+      - name: Run unit tests
+        env:
+          TEST_DIRECTORIES: ${{ matrix.directories }}
+        run: |
+          read -r -a directories <<< "$TEST_DIRECTORIES"
+          for directory in "${directories[@]}"; do
+            python -B -m unittest discover -s "$directory"
+          done
+
+  narrator:
+    name: Full evaluation with narrator assets
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.narrator
+    needs: unit
+    runs-on: [self-hosted, linux, tts-assets]
+    timeout-minutes: 20
+    env:
+      TTS_BENCH_PYTHON: ${{ vars.TTS_BENCH_PYTHON }}
+      TTS_DATA_PYTHON: ${{ vars.TTS_DATA_PYTHON }}
+      TTS_PERSIAN_PYTHON: ${{ vars.TTS_PERSIAN_PYTHON }}
+      TTS_CI_BUNDLE: ${{ vars.TTS_CI_BUNDLE }}
+      TTS_CI_BUNDLE_SHA256: ${{ vars.TTS_CI_BUNDLE_SHA256 }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Install verified assets and run the full suite
+        run: |
+          : "${TTS_BENCH_PYTHON:?Set TTS_BENCH_PYTHON to the benchmark interpreter}"
+          : "${TTS_DATA_PYTHON:?Set TTS_DATA_PYTHON to the data interpreter}"
+          : "${TTS_PERSIAN_PYTHON:?Set TTS_PERSIAN_PYTHON to the Persian interpreter}"
+          : "${TTS_CI_BUNDLE:?Set TTS_CI_BUNDLE to the local narrator bundle}"
+          : "${TTS_CI_BUNDLE_SHA256:?Set TTS_CI_BUNDLE_SHA256 to the exported manifest digest}"
+          for interpreter in "$TTS_BENCH_PYTHON" "$TTS_DATA_PYTHON" "$TTS_PERSIAN_PYTHON"; do
+            test -x "$interpreter"
+          done
+          export PERSIAN_TTS_ASSETS="$RUNNER_TEMP/tts-assets"
+          "$TTS_DATA_PYTHON" -B scripts/persian_assets.py install \
+            --assets "$PERSIAN_TTS_ASSETS" --bundle "$TTS_CI_BUNDLE" \
+            --manifest-sha256 "$TTS_CI_BUNDLE_SHA256"
+          mkdir -p .venv/bin
+          printf '%s\n' '#!/usr/bin/env bash' 'exec "$TTS_BENCH_PYTHON" "$@"' > .venv/bin/python
+          chmod +x .venv/bin/python
+          bash scripts/check_all.sh "$RUNNER_TEMP/tts-report"
