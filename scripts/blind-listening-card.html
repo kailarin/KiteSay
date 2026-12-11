@@ -1,0 +1,8 @@
+<section class="card" data-pair="{{PAIR}}">
+  <h2>نمونهٔ {{PAIR_FA}}</h2>
+  <div class="clips"><div class="clip"><p>صدا الف</p><button type="button" class="play" aria-label="پخش نمونهٔ {{PAIR_FA}}، صدا الف">پخش صدا</button><a class="fallback" href="audio/{{FILE_A}}" download>دریافت همین صدا</a><p class="audio-status" aria-live="polite"></p></div><div class="clip"><p>صدا ب</p><button type="button" class="play" aria-label="پخش نمونهٔ {{PAIR_FA}}، صدا ب">پخش صدا</button><a class="fallback" href="audio/{{FILE_B}}" download>دریافت همین صدا</a><p class="audio-status" aria-live="polite"></p></div></div>
+  <p class="spoken"><strong>متن خوانده‌شده</strong><br>{{SPOKEN}}</p>
+  <fieldset><legend>در کدام صدا ایراد تلفظ می‌شنوید؟</legend><div class="ratings"><label><input type="radio" name="rating-{{PAIR}}" value="فقط الف"> فقط الف</label><label><input type="radio" name="rating-{{PAIR}}" value="فقط ب"> فقط ب</label><label><input type="radio" name="rating-{{PAIR}}" value="هر دو"> هر دو</label><label><input type="radio" name="rating-{{PAIR}}" value="هیچ‌کدام"> هیچ‌کدام</label><label><input type="radio" name="rating-{{PAIR}}" value="مطمئن نیستم"> مطمئن نیستم</label></div></fieldset>
+  <label for="note-{{PAIR}}" class="note">واژه و چیزی که شنیدید</label>
+  <textarea id="note-{{PAIR}}" rows="2" placeholder="برای هر ایراد، الف یا ب و واژهٔ مربوط را بنویسید."></textarea>
+</section>

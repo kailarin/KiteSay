@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>آزمون شنیداری تلفظ فارسی</title>
+<style>
+:root{color-scheme:light;--ink:#192d29;--sub:#455d57;--accent:#125e53;--line:#cddbd5;--bg:#f1f6f3}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.8 Tahoma,Arial,sans-serif}
+main{max-width:56rem;margin:auto;padding:2.25rem 1rem 3rem}
+header{padding:1.65rem 1.65rem 1.45rem;background:#173d35;color:#fff;border-radius:1rem;margin-bottom:1.25rem}
+header h1{margin:0 0 .4rem;font-size:clamp(1.45rem,4.5vw,2rem)}
+header p{margin:0;max-width:44rem;color:#edf5f1}
+.card,.export{border:1px solid var(--line);background:#fff;border-radius:.8rem;padding:1.2rem;margin-bottom:1rem}
+h2{margin:0 0 .65rem;font-size:1.19rem}
+.clips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem}
+.clip{background:#f4f8f6;border-radius:.5rem;padding:.45rem .65rem}
+.clip p{margin:0 .1rem .2rem;font-weight:bold}
+.play{margin-bottom:.4rem}.fallback{font-size:.84rem;color:var(--accent)}.clip .audio-status{color:var(--sub);font-size:.82rem;font-weight:normal}audio{width:100%;display:block;direction:ltr;height:2.9rem}
+details{margin:.65rem 0;color:var(--sub)}
+details p{color:var(--ink);margin:.25rem 0 .5rem}
+summary{width:fit-content;cursor:pointer;color:var(--accent)}
+fieldset{border:0;padding:0;margin:.4rem 0 .6rem}
+legend,.note{font-weight:bold}
+.ratings{display:flex;flex-wrap:wrap;gap:.35rem;margin-top:.3rem}
+.ratings label{border:1px solid var(--line);border-radius:.5rem;padding:.16rem .55rem;cursor:pointer}
+.ratings label:has(:checked){background:#e3f1ea;border-color:var(--accent)}
+input{accent-color:var(--accent)}
+.note{display:block;margin-bottom:.25rem}
+textarea{font:inherit;width:100%;padding:.4rem .65rem;color:var(--ink);border:1px solid var(--line);border-radius:.45rem;resize:vertical;background:#fff}
+textarea::placeholder{color:#657a74}
+button{background:var(--accent);border:0;padding:.45rem .8rem;border-radius:.45rem;color:white;font:inherit;cursor:pointer}
+button.secondary{background:#e5f0ea;color:#183b32}
+:focus-visible{outline:2px solid #097b68;outline-offset:3px}
+#progress{margin:0 0 .6rem;color:var(--sub)}
+#feedback{display:block;color:var(--sub)}
+#response{margin-top:.65rem}
+.output label,.spoken strong{font-weight:bold}
+select{font:inherit;max-width:100%;padding:.35rem;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:.45rem}
+#playback{margin:.4rem 0 0;color:var(--sub)}
+.spoken{border-inline-start:3px solid #3f907b;padding:.65rem .85rem;margin:.8rem 0;background:#f4f8f6}
+.play{display:block;min-width:7rem}
+[hidden]{display:none!important}
+@media(max-width:35rem){.clips{grid-template-columns:1fr}main{padding-top:1rem}}
+</style>
+</head>
+<body data-exam-id="{{EXAM_ID}}"><main>
+<header>
+<h1>آزمون شنیداری تلفظ فارسی</h1>
+<p>در هر نمونه، هر دو صدا را گوش دهید. متن گفتاری کنار هر جفت آمده است. اگر ایرادی شنیدید، واژه و تلفظی را که شنیده‌اید ثبت کنید.</p>
+<p>شناسهٔ آزمون <bdi dir="ltr">{{EXAM_ID}}</bdi></p>
+</header>
+<section class="export output" aria-label="کنترل صدا">
+<label for="device">خروجی صدا</label> <select id="device"><option>در حال دریافت…</option></select>
+<button type="button" id="refresh" class="secondary">تازه‌سازی</button>
+<button type="button" id="stop" class="secondary">توقف پخش</button>
+<p id="playback" role="status"></p>
+</section>
+<div id="pairs">
+
+{{PAIRS}}
+</div>
+<section class="export" aria-labelledby="export-title">
+<h2 id="export-title">ثبت پاسخ‌ها</h2>
+<p id="progress" role="status"></p>
+<button type="button" id="copy">کپی پاسخ‌ها</button>
+<button type="button" id="save" class="secondary">دریافت فایل پاسخ‌ها</button>
+<span id="feedback" role="status"></span>
+<textarea id="response" aria-label="متن پاسخ‌ها" hidden readonly rows="7"></textarea>
+</section>
+</main>
+<script>
+"use strict";
+const sections = [...document.querySelectorAll("[data-pair]")];
+const testId = document.body.dataset.examId;
+const storageKey = `fa-pronunciation-listening-${testId}`;
+const fa = n => String(n).replace(/[0-9]/g, digit => "۰۱۲۳۴۵۶۷۸۹"[digit]);
+const forms = () => sections.map(section => ({
+  pair: Number(section.dataset.pair),
+  rating: section.querySelector("input:checked")?.value ?? "",
+  note: section.querySelector("textarea").value.trim()
+}));
+try {
+  const restored = JSON.parse(localStorage.getItem(storageKey) || "[]");
+  for (const section of sections) {
+    const value = restored.find(item => item.pair === Number(section.dataset.pair));
+    if (!value) continue;
+    const mark = [...section.querySelectorAll("input")].find(input => input.value === value.rating);
+    if (mark) mark.checked = true;
+    section.querySelector("textarea").value = value.note || "";
+  }
+} catch {}
+function update() {
+  const replies = forms();
+  document.querySelector("#progress").textContent = fa(replies.filter(item => item.rating).length) + " از " + fa(sections.length) + " نمونه پاسخ داده شده";
+  try { localStorage.setItem(storageKey, JSON.stringify(replies)); } catch {}
+}
+function serialize() {
+  return "شناسهٔ آزمون: " + testId + "\n\n" + forms().map(item => "نمونهٔ " + fa(item.pair) + " — " + (item.rating || "بی‌پاسخ") +
+    (item.note ? "\n" + item.note : "")).join("\n\n");
+}
+document.querySelector("#pairs").addEventListener("input", update);
+
+const status = document.querySelector("#playback");
+const device = document.querySelector("#device");
+let active = null;
+async function api(path, payload) {
+  const options = payload ? {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)} : {};
+  const res = await fetch(path,options);
+  const data = await res.json();
+  if (!res.ok) throw Error(data.error || "پخش ناموفق بود.");
+  return data;
+}
+async function refresh() {
+  try {
+    const {devices} = await api("/api/outputs");
+    device.replaceChildren(...devices.map(([label, value]) => new Option(label,value)));
+    status.textContent = "خروجی صدا آماده است.";
+  } catch (e) { status.textContent = e.message; }
+}
+document.querySelector("#refresh").addEventListener("click", refresh);
+document.querySelector("#stop").addEventListener("click", async () => {
+  try { await api("/api/stop",{}); active = null; status.textContent = "پخش متوقف شد."; }
+  catch (e) { status.textContent = e.message; }
+});
+for (const button of document.querySelectorAll(".play")) {
+  button.addEventListener("click", async () => {
+    try {
+      const card = button.closest("[data-pair]");
+      const slot = [...card.querySelectorAll(".play")].indexOf(button) + 1;
+      const {token} = await api("/api/play",{pair:Number(card.dataset.pair),slot,device:device.value});
+      active = token;
+      status.textContent = "در حال پخش نمونهٔ " + fa(card.dataset.pair) + "، صدای " + (slot === 1 ? "الف" : "ب");
+      const poll = async () => {
+        if (active !== token) return;
+        try {
+          const state = await api("/api/state");
+          if (active !== token || token !== state.token) return;
+          if (state.playing) setTimeout(poll,350);
+          else { active = null; status.textContent = state.error || "پخش تمام شد."; }
+        } catch (e) { status.textContent = e.message; }
+      };
+      setTimeout(poll,350);
+    } catch (e) { status.textContent = e.message; }
+  });
+}
+refresh();
+document.querySelector("#copy").addEventListener("click", async () => {
+  const feedback = document.querySelector("#feedback");
+  try {
+    await navigator.clipboard.writeText(serialize());
+    feedback.textContent = "پاسخ‌ها کپی شدند.";
+  } catch {
+    const field = document.querySelector("#response");
+    field.hidden = false;
+    field.value = serialize();
+    field.focus();
+    field.select();
+    feedback.textContent = "متن پاسخ‌ها آمادهٔ کپی است.";
+  }
+});
+document.querySelector("#save").addEventListener("click", () => {
+  const href = URL.createObjectURL(new Blob([serialize() + "\n"], {type:"text/plain;charset=utf-8"}));
+  const anchor = document.createElement("a");
+  anchor.href = href;
+  anchor.download = "listening-responses.txt";
+  anchor.click();
+  setTimeout(() => URL.revokeObjectURL(href), 1000);
+});
+update();
+</script>
+</body></html>
