@@ -13,8 +13,24 @@ ManaTTS narrator (single female voice, CC0 per the dataset card, 44.1 kHz). Samp
 
 `prep/prepare_manatts.py` filters by alignment quality and length, normalizes Persian text (Arabic letter forms,
 diacritics, digit forms), trims edge silence, resamples to 24 kHz, normalizes loudness to -23 dBFS RMS, and writes
-`data/prepared/manatts-24k/{wavs,metadata.csv}`. On the sample: 1,574 clips, no length mismatches, all clips at the
-target level, 51 distinct characters, no Latin letters or digits in the HIGH subset.
+`data/prepared/manatts-24k/{wavs,metadata.csv}`. The historical sample contains 1,574 clips with exported durations
+consistent with the WAV files, 51 distinct characters, and no Latin letters or digits in the HIGH subset.
+
+<div dir="rtl" lang="fa">
+
+### حفظ مجموعهٔ تاریخی مانا
+
+مجموعهٔ تاریخی ۱٬۵۷۴تایی با فهرست، صداها و چکیده‌های اصلی در بستهٔ دارایی حفظ می‌شود. بازسازی با ثبت `1ba6206`، چکیدهٔ تمام WAVها و فهرست تاریخی را بازتولید کرد. در آماده‌سازی تازه، اختلاف بیشتر از ۱۵ میلی‌ثانیه میان مدت ثبت‌شده و مدت محاسبه‌شده از شمار نمونه‌های خام، دلیل رد نمونه است. کد تاریخی این بررسی را انجام نمی‌داد و هر سه مورد زیر را پذیرفته بود.
+
+| شناسهٔ نمونه | اختلاف مدت خام با مقدار ثبت‌شده | جایگاه تاریخی |
+|---|---:|---|
+| `mana_077_706-40` | ۲۱۰٫۰۰ میلی‌ثانیه کوتاه‌تر | آزمون |
+| `mana_077_707-11` | ۲۸٫۹۸ میلی‌ثانیه کوتاه‌تر | آموزش |
+| `mana_077_732-37` | ۲۵٫۰۱ میلی‌ثانیه کوتاه‌تر | آموزش |
+
+[چکیده‌های بستهٔ تاریخی](../bench/persian-phase1-assets.json)
+
+</div>
 
 ## Model options
 
