@@ -5,6 +5,7 @@ import base64
 import json
 from pathlib import Path
 import sys
+from types import SimpleNamespace
 
 import numpy as np
 import sherpa_onnx
@@ -14,14 +15,19 @@ VOICES = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
 DEFAULT_DATA = Path(__file__).resolve().parents[2] / "models/piper/vits-piper-en_US-lessac-medium/espeak-ng-data"
 
 
-@lru_cache(maxsize=6)
-def piper(locale):
+def piper_files(locale):
     voice = VOICES[locale]
     model = ROOT / voice["model"]
     tokens = ROOT / voice["tokens"]
     data = ROOT / voice["data_dir"] if voice.get("data_dir") else DEFAULT_DATA
     if not model.is_file() or not tokens.is_file() or not data.is_dir():
         raise ValueError(f"missing local files for the {locale} voice")
+    return model, tokens, data
+
+
+@lru_cache(maxsize=6)
+def piper(locale):
+    model, tokens, data = piper_files(locale)
     lexicon = model.parent / "lexicon.txt"
     vits = sherpa_onnx.OfflineTtsVitsModelConfig(
         model=str(model), tokens=str(tokens), data_dir=str(data),
@@ -32,6 +38,13 @@ def piper(locale):
     if not config.validate():
         raise ValueError(f"invalid local voice files for {locale}")
     return sherpa_onnx.OfflineTts(config)
+
+
+@lru_cache(maxsize=1)
+def french_siwis():
+    from french_voice import FrenchVoice
+
+    return FrenchVoice(*piper_files("fr-FR"))
 
 
 @lru_cache(maxsize=1)
@@ -55,6 +68,9 @@ def supertonic(folder, style):
 def generate(locale, text, speed):
     voice = VOICES[locale]
     if voice["engine"] == "piper":
+        if locale == "fr-FR" and Path(voice["model"]).name == "fr_FR-siwis-medium.onnx":
+            engine = french_siwis()
+            return SimpleNamespace(samples=engine.generate(text, speed), sample_rate=engine.sample_rate)
         return piper(locale).generate(text=text, sid=voice.get("speaker", 0), speed=speed)
     if voice["engine"] == "supertonic":
         model = supertonic((ROOT / voice["model"]).resolve(), (ROOT / voice["style"]).resolve())
@@ -76,7 +92,7 @@ def serve():
             if wave.ndim != 1 or not wave.size or not np.isfinite(wave).all() or np.max(np.abs(wave)) < .0001:
                 raise ValueError(f"empty or invalid output for {request['locale']}")
             result = {"audio": base64.b64encode(wave.tobytes()).decode("ascii"), "rate": audio.sample_rate}
-        except (ValueError, KeyError, TypeError, RuntimeError) as error:
+        except (ValueError, KeyError, TypeError, RuntimeError, ImportError, OSError) as error:
             result = {"error": str(error)}
         print(json.dumps(result), flush=True)
 
