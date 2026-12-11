@@ -9,6 +9,7 @@ from pathlib import Path
 import re
 import statistics
 import sys
+from tempfile import TemporaryDirectory
 import time
 from types import SimpleNamespace
 
@@ -26,6 +27,9 @@ from specialty_lexicon import ARABIC_VARIANTS, VOWELS
 from spoken_text import QUOTE_MARKS, anchor_ipa, verbalize
 from synthesize import colloquial_pronunciation, colloquial_text, phonemize_for_delivery, utterances
 from term_context_cases import term_context_cases
+
+
+DEFAULT_SEGMENT_CACHE_BYTES = 64 * 1024 * 1024
 
 
 def read_rows(path):
@@ -239,6 +243,36 @@ def segment_key(segment):
     return segment["ipa"], segment["style"], segment["intensity"]
 
 
+class SegmentCache:
+    def __init__(self, folder, budget):
+        self.folder = folder
+        self.budget = budget
+        self.retained_bytes = 0
+        self.entries = {}
+        self.next_file = 0
+
+    def get(self, key, *, last):
+        entry = self.entries.pop(key, None) if last else self.entries.get(key)
+        if isinstance(entry, Path):
+            signal = np.load(entry, allow_pickle=False)
+            if last:
+                entry.unlink()
+            return signal
+        if last and entry is not None:
+            self.retained_bytes -= entry.nbytes
+        return entry
+
+    def store(self, key, audio):
+        if self.retained_bytes + audio.nbytes <= self.budget:
+            self.entries[key] = audio
+            self.retained_bytes += audio.nbytes
+        else:
+            path = self.folder / f"{self.next_file}.npy"
+            self.next_file += 1
+            np.save(path, audio, allow_pickle=False)
+            self.entries[key] = path
+
+
 def resumable_wave(row):
     if row.get("error"):
         return False
@@ -282,8 +316,9 @@ def render_batch(args):
     counts = Counter(previous[key]["domain"] for key in completed if "wav" in previous[key])
     remaining = Counter(segment_key(segment) for row in selected if row["id"] not in completed
                         for segment in row["segments"])
-    cache = {}
-    with report.open("a", encoding="utf-8", buffering=1) as stream:
+    with TemporaryDirectory(prefix="segments-", dir=args.out) as temporary, \
+            report.open("a", encoding="utf-8", buffering=1) as stream:
+        cache = SegmentCache(Path(temporary), args.segment_cache_bytes)
         for index, row in enumerate(selected, 1):
             if row["id"] in completed:
                 continue
@@ -294,15 +329,13 @@ def render_batch(args):
                 for segment in row["segments"]:
                     key = segment_key(segment)
                     remaining[key] -= 1
-                    audio = cache.get(key)
+                    audio = cache.get(key, last=not remaining[key])
                     if audio is None:
                         audio, _ = render_expressive(model, voice, {**segment, "id": row["id"]},
                                                      style=segment["style"], speed=.73, intensity=segment["intensity"],
                                                      delivery="dialogue", accent=accent, accent_strength=.6)
                         if remaining[key]:
-                            cache[key] = audio
-                    elif not remaining[key]:
-                        del cache[key]
+                            cache.store(key, audio)
                     waves.append((audio, segment["style"]))
                 waveform = join_utterances(waves, delivery="dialogue",
                     gaps=utterance_gaps([segment["text"] for segment in row["segments"]]))
@@ -381,6 +414,8 @@ def main():
     parser.add_argument("--audio-per-domain", type=int, default=0)
     parser.add_argument("--finance-audio", type=int)
     parser.add_argument("--keep-per-domain", type=int, default=12)
+    parser.add_argument("--segment-cache-bytes", type=int, default=DEFAULT_SEGMENT_CACHE_BYTES,
+                        help="RAM budget for reusable audio segments (default: 64 MiB, 0: spill all to disk)")
     parser.add_argument("--batch-size", type=int, default=32)
     parser.add_argument("--seed", type=int, default=32951)
     parser.add_argument("--report-only", action="store_true", help="report failures without setting a failing exit code")
@@ -389,6 +424,8 @@ def main():
             or args.term_context_total is not None and args.term_context_total < 1
             or args.finance_audio is not None and args.finance_audio < 0):
         parser.error("corpus and batch sizes must be positive and waveform limits cannot be negative")
+    if args.segment_cache_bytes < 0:
+        parser.error("segment cache budget cannot be negative")
     torch.set_num_threads(4)
     torch.set_num_interop_threads(1)
     args.out.mkdir(parents=True, exist_ok=True)
