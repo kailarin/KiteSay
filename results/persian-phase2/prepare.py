@@ -81,8 +81,11 @@ def save_json(path, data):
 
 
 def file_revision(path):
-    info = path.stat()
-    return [info.st_size, info.st_mtime_ns]
+    fingerprint = sha256()
+    with path.open("rb") as stream:
+        for block in iter(lambda: stream.read(1024 * 1024), b""):
+            fingerprint.update(block)
+    return fingerprint.hexdigest()
 
 
 def asset_revision(paths):
