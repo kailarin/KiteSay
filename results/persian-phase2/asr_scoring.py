@@ -1,5 +1,6 @@
 """Score literal and orthographic differences in Persian speech recognition."""
 
+from collections import deque
 import re
 import unicodedata
 
@@ -54,10 +55,10 @@ def joined_words(words):
 def spacing_edits(reference, hypothesis):
     """Ignore exact character matches across up to three adjacent word tokens."""
     expected, observed = joined_words(reference), joined_words(hypothesis)
-    matrix = [list(range(len(hypothesis) + 1))]
+    recent = deque([list(range(len(hypothesis) + 1))], maxlen=3)
     for i, endings in enumerate(expected[1:], 1):
         row = [i]
-        previous = matrix[-1]
+        previous = recent[-1]
         for j, candidates in enumerate(observed[1:], 1):
             score = min(previous[j] + 1, row[j - 1] + 1,
                         previous[j - 1] + (endings[0] != candidates[0]))
@@ -65,10 +66,10 @@ def spacing_edits(reference, hypothesis):
                 for width, letters in enumerate(endings, 1):
                     for other_width, candidate in enumerate(candidates, 1):
                         if width + other_width > 2 and letters == candidate:
-                            score = min(score, matrix[i - width][j - other_width])
+                            score = min(score, recent[-width][j - other_width])
             row.append(score)
-        matrix.append(row)
-    return matrix[-1][-1]
+        recent.append(row)
+    return recent[-1][-1]
 
 
 def recognition_scores(reference, hypothesis, *, cardinal=None):

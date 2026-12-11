@@ -1,3 +1,4 @@
+import tracemalloc
 from unittest import TestCase
 
 from asr_scoring import recognition_scores, spacing_edits
@@ -32,6 +33,17 @@ class RecognitionScoringTests(TestCase):
         score = recognition_scores("آن کتاب‌ها را می‌خوانم", "آن دفترها را میخوانم")
         self.assertEqual(score["spacing_word_edits"], 2)
         self.assertGreater(score["normalized_char_edits"], 0)
+
+    def test_long_spacing_comparison_bounds_working_memory(self):
+        reference = [f"واژه{index}" for index in range(240)]
+        hypothesis = ["".join(reference[index:index + 3]) for index in range(0, len(reference), 3)]
+        tracemalloc.start()
+        try:
+            self.assertEqual(spacing_edits(reference, hypothesis), 0)
+            _, peak = tracemalloc.get_traced_memory()
+        finally:
+            tracemalloc.stop()
+        self.assertLess(peak, 150_000)
 
     def test_digits_and_case_are_normalized_without_losing_a_sign(self):
         words = {12: "دوازده"}
