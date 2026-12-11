@@ -259,11 +259,11 @@ def render_batch(args):
     evidence_dir.mkdir(exist_ok=True)
     report = args.out / "waveforms.jsonl"
     settings_file = args.out / "waveforms-settings.json"
-    settings = dict(phones_sha256=sha256(phone_file.read_bytes()).hexdigest(), device=args.device,
+    settings = dict(phones_sha256=file_revision(phone_file), device=args.device,
                     assets=str(args.assets.resolve()), checkpoint=str(args.checkpoint.resolve()),
-                    checkpoint_sha256=sha256(args.checkpoint.read_bytes()).hexdigest(),
-                    accent_sha256=sha256(args.accent_model.read_bytes()).hexdigest(), voice_mix=[1, 1],
-                    voice_sha256=sha256((args.assets / "base/af_heart.pt").read_bytes()).hexdigest(),
+                    checkpoint_sha256=file_revision(args.checkpoint),
+                    accent_sha256=file_revision(args.accent_model), voice_mix=[1, 1],
+                    voice_sha256=file_revision(args.assets / "base/af_heart.pt"),
                     speed=.73, accent_strength=.6, delivery="dialogue", schema=2,
                     seed=args.seed, audio_per_domain=args.audio_per_domain,
                     finance_audio=args.finance_audio, keep_per_domain=args.keep_per_domain)
