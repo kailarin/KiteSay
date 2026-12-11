@@ -310,8 +310,9 @@ def run(args):
     report["quality_failures"] = quality_failures
     save_json(args.out / "report.json", report)
     print(json.dumps(report["summary"], ensure_ascii=False, indent=2), flush=True)
-    return args.strict and bool(overall["errors"] or overall["target_failures"] or overall["screening_misses"]
-                                or overall.get("raw_clipped", 0) or quality_failures)
+    failed = (overall["errors"] or overall["target_failures"] or overall["screening_misses"]
+              or overall.get("raw_clipped", 0) or quality_failures)
+    return bool(failed) and not args.report_only
 
 
 def render_cases(args, cases, profile, recognition):
@@ -354,8 +355,9 @@ if __name__ == "__main__":
     parser.add_argument("--foreign-python", type=Path, default=ROOT / ".venv/bin/python")
     parser.add_argument("--text-only", action="store_true")
     parser.add_argument("--development-only", action="store_true")
-    parser.add_argument("--strict", action="store_true",
-                        help="fail if an explicit check or a quality limit fails")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--strict", action="store_true", help="require explicit or baseline-derived audio limits")
+    mode.add_argument("--report-only", action="store_true", help="report case failures without a failing exit code")
     parser.add_argument("--max-phone-error-rate", type=float, default=0.0)
     parser.add_argument("--max-wer", type=float)
     parser.add_argument("--max-cer", type=float)
