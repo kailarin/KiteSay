@@ -10,6 +10,18 @@ class RecognitionScoringTests(TestCase):
         self.assertEqual(score["spacing_word_edits"], 0)
         self.assertGreater(recognition_scores("اِکس مساوی دو است", "X-ray مساوی دو است")["spacing_word_edits"], 0)
 
+    def test_punctuation_after_a_marked_letter_preserves_its_equivalence(self):
+        score = recognition_scores("اِکس، سپس برو.", "X، سپس برو.")
+        self.assertEqual(score["word_edits"], 1)
+        self.assertEqual(score["normalized_word_edits"], 0)
+        self.assertEqual(score["spacing_word_edits"], 0)
+
+    def test_matching_transcript_has_zero_errors_with_both_letter_spellings(self):
+        text = "اِکس و x را بخوان."
+        score = recognition_scores(text, text)
+        self.assertEqual(score["normalized_char_edits"], 0)
+        self.assertEqual(score["normalized_word_edits"], 0)
+
     def test_spacing_does_not_count_as_recognition_error(self):
         score = recognition_scores("می‌روم و کتاب‌ها را می‌خوانم", "میروم و کتابها را میخوانم")
         self.assertEqual(score["word_edits"], 6)

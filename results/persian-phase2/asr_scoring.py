@@ -6,11 +6,12 @@ import unicodedata
 from spoken_text import DIGITS, FORMAT_CONTROLS, LETTER_NAMES, scalar_words
 
 
-SCORING_VERSION = 5
+SCORING_VERSION = 6
 
 
 LETTERS = str.maketrans({"ي": "ی", "ى": "ی", "ك": "ک", "ۀ": "ه", "ؤ": "و", "أ": "ا", "إ": "ا", "‌": " "})
 STANDALONE_LATIN_LETTER = re.compile(r"(?<![\w./-])[A-Za-z](?!\w|[./-][A-Za-z0-9])")
+MARKED_WORD = re.compile(r"[\w\u064b-\u065f\u0670\u200c]+")
 NUMBER = re.compile(
     r"(?<![\w‌+−/.:٫٬-])[+−-]?(?:[0-9]{1,3}(?:[,٬][0-9]{3})+|[0-9]+)"
     r"(?:[.٫][0-9]+)?(?:[ \t]*[%٪])?(?![\w‌]|[.,٫٬:+−/-][0-9])"
@@ -72,12 +73,15 @@ def spacing_edits(reference, hypothesis):
 
 def recognition_scores(reference, hypothesis, *, cardinal=None):
     expected, observed = clean(reference), clean(hypothesis)
-    canonical = normalized_text(reference, cardinal)
-    written = set(reference.split())
+    written = set(MARKED_WORD.findall(unicodedata.normalize("NFKC", reference)))
     spelled_letters = {letter: name for letter, name in LETTER_NAMES.items()
                        if name in written and any(unicodedata.combining(char) for char in name)}
-    spelling = STANDALONE_LATIN_LETTER.sub(lambda match: spelled_letters.get(match[0].lower(), match[0]), hypothesis)
-    recognized = normalized_text(spelling, cardinal)
+
+    def letter_name(match):
+        return spelled_letters.get(match[0].lower(), match[0])
+
+    canonical = normalized_text(STANDALONE_LATIN_LETTER.sub(letter_name, reference), cardinal)
+    recognized = normalized_text(STANDALONE_LATIN_LETTER.sub(letter_name, hypothesis), cardinal)
     words, recognized_words = canonical.split(), recognized.split()
     return dict(
         recognized=hypothesis,
