@@ -1,12 +1,61 @@
 {
   "asr": {
+    "beams": 3,
+    "device": "cpu",
+    "input_rate": 24000,
+    "decoder_rate": 16000,
+    "resample_ratio": [
+      2,
+      3
+    ],
+    "sample_window": 648000,
+    "window_policy": {
+      "name": "silence-before-limit-v1",
+      "lookback_samples": 48000,
+      "frame_samples": 480,
+      "min_quiet_frames": 6,
+      "quiet_dbfs": -45
+    },
+    "language_policy": "persian-english-or-auto-v1",
+    "runtime": {
+      "scipy": "1.15.3",
+      "soundfile": "0.14.0"
+    },
     "engine": "whisper.cpp",
     "model_sha256": "394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2",
     "executable_sha256": "f2cc064d600249073d009c563dfdbb7e0943acc19013f3858096a2f7b9c9abea",
-    "beams": 3,
-    "device": "cpu"
+    "linked_libraries": {
+      "libwhisper.so.1": "9a41b142fb1fa65c28e979aaa4db70fafe5c6033ca209dc2fa5a44582b0dda29",
+      "libggml.so.0": "823aa05ad4dd22570a87bced0c7cd74120bd2b7fae16415f459d5cead45752c2",
+      "libstdc++.so.6": "5bb0d21308f123b6ad46c6f35b42cedfcb8d6d439a53aa3dae04d880aaffdde3",
+      "libm.so.6": "5b6e6e88a31ee02d3b4587bdfe7a116a4cb21b941b1b3af09d03ff59b2212cb0",
+      "libgcc_s.so.1": "9d339ecb409578d6a5d587e6c537a8f9589b8a13fefba30d167433a4b5758bee",
+      "libc.so.6": "84039e504775f21108120293af37094656c586ae974c9b9b13aae26463e4a476",
+      "libggml-base.so.0": "781dc8ba19c71db66e8965f0b23ebce03c462ad327186b96991bbcaaa16378dd",
+      "libggml-cpu.so.0": "9a7b504a867d00197ea10c343d0e47438eea039cec8bafef5079a6c81ad228c6",
+      "ld-linux-x86-64.so.2": "8ca1a184ad6a9326fa2a9aca9b21e78ee73b74eaf2970ee92131e17b1ba531df",
+      "libgomp.so.1": "645478cbe100d1465b9d45f7047bca3965358f4d399937e544f55ac7a924d5a3"
+    },
+    "decoder": {
+      "threads": 4,
+      "flags": [
+        "-ng",
+        "-nt",
+        "-otxt",
+        "-nf",
+        "-mc",
+        "0"
+      ],
+      "language_options": {
+        "persian": "fa",
+        "english": "en",
+        "automatic": "auto"
+      },
+      "input_format": "PCM_16",
+      "timeout": 180
+    }
   },
-  "scoring_version": 5,
+  "scoring_version": 6,
   "records": [
     {
       "id": "persian-colloquial",
@@ -26,7 +75,8 @@
       "normalized_char_edits": 3,
       "normalized_words": 7,
       "normalized_word_edits": 4,
-      "spacing_word_edits": 4
+      "spacing_word_edits": 4,
+      "reference_source": "frontend"
     },
     {
       "id": "persian-colloquial-clear",
@@ -46,7 +96,8 @@
       "normalized_char_edits": 0,
       "normalized_words": 7,
       "normalized_word_edits": 0,
-      "spacing_word_edits": 0
+      "spacing_word_edits": 0,
+      "reference_source": "frontend"
     },
     {
       "id": "persian-english-colloquial",
@@ -66,7 +117,8 @@
       "normalized_char_edits": 1,
       "normalized_words": 9,
       "normalized_word_edits": 1,
-      "spacing_word_edits": 1
+      "spacing_word_edits": 1,
+      "reference_source": "frontend"
     },
     {
       "id": "persian-english-colloquial-clear",
@@ -86,15 +138,16 @@
       "normalized_char_edits": 1,
       "normalized_words": 9,
       "normalized_word_edits": 1,
-      "spacing_word_edits": 1
+      "spacing_word_edits": 1,
+      "reference_source": "frontend"
     },
     {
       "id": "persian-french-colloquial",
       "text": "نتیجه را اعلام کن. [[fr-FR:Bonjour]]",
       "normalized": "نتیجه را اعلام کن. Bonjour",
       "sample_rate": 24000,
-      "samples": 66445,
-      "wav_sha256": "0961371d3d1ce7488aa123ac6671f541d362b196e669e3a1d491dbe01937a90e",
+      "samples": 67446,
+      "wav_sha256": "15875438e32e8b9991b92ad713b75ac5ab729e73540f4a9f9668d3539e5f3f13",
       "recognition_scope": "complete",
       "recognition_language": "automatic",
       "recognized": "نتیجه را اعلام کن بونجور",
@@ -106,15 +159,16 @@
       "normalized_char_edits": 7,
       "normalized_words": 5,
       "normalized_word_edits": 1,
-      "spacing_word_edits": 1
+      "spacing_word_edits": 1,
+      "reference_source": "frontend"
     },
     {
       "id": "persian-french-colloquial-clear",
       "text": "نتیجه را اعلام کن. [[fr-FR:Bonjour]]",
       "normalized": "نتیجه را اعلام کن. Bonjour",
       "sample_rate": 24000,
-      "samples": 65266,
-      "wav_sha256": "954d6f6fe5bdb5d9eda33889a60a35aa4f2096bfc3eb13b32539ff96a5809b57",
+      "samples": 67446,
+      "wav_sha256": "15875438e32e8b9991b92ad713b75ac5ab729e73540f4a9f9668d3539e5f3f13",
       "recognition_scope": "complete",
       "recognition_language": "automatic",
       "recognized": "نتیجه را اعلام کن بونجور",
@@ -126,7 +180,8 @@
       "normalized_char_edits": 7,
       "normalized_words": 5,
       "normalized_word_edits": 1,
-      "spacing_word_edits": 1
+      "spacing_word_edits": 1,
+      "reference_source": "frontend"
     }
   ],
   "archived_suite": {
