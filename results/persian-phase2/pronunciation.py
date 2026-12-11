@@ -28,13 +28,27 @@ NOUN_MODIFIERS = {
     "مهربان", "مهربانی", "غریبه", "خوب", "خوبی", "مسن",
 }
 COPULAS = {"است", "بود", "هست", "نیست", "نبود", "باش", "باشد"}
-PREDICATE_ADJECTIVES = {"تشنه", "گرسنه", "خسته", "بیدار", "آماده", "حاضر", "نیازمند", "ممنوع", "خالی"}
+PREDICATE_ADJECTIVES = {"تشنه", "گرسنه", "خسته", "بیدار", "آماده", "حاضر", "نیازمند", "ممنوع", "خالی", "شلوغ"}
+OPEN_CLOSE_STATES = frozenset({"باز", "بسته"})
+CLAUSE_COORDINATORS = frozenset({"و", "یا", "ولی", "اما"})
+LOCATION_PREDICATES = frozenset({"نزدیک", "کنار", "داخل", "جلوی", "پشت", "روبه‌روی"})
+PRONUNCIATION_REPAIRS = {
+    "گزارش": (r"^go/re\$(?=e?1?$)", "gozare$"),
+    "تدارکات": (r"^t/darkat(?=e?1?$)", "t/darokat"),
+    "برای": (r"^b/rayeye1?$", "b/raye1"),
+    "درباره": (r"^d/rbareyeye1?$", "d/rbareye1"),
+    "شروع": (r"^\$oru(?:ye1)?@ye1?$", "$oru@e1"),
+}
 CREAM_MODIFIERS = {"ضدآفتاب", "ضد", "مرطوب‌کننده", "مرطوب", "آرایشی", "ترمیم‌کننده", "دست", "صورت", "پودر"}
 WORM_MODIFIERS = {"خاکی", "ابریشم", "روده", "کدو", "انگل", "ریز"}
 PAST_STEMS = ("آمد", "افتاد", "ایستاد", "برگشت", "پرید", "پرسید", "خوابید", "دوید",
               "رسید", "رفت", "سوخت", "گریخت", "مرد", "گذاشت", "گفت", "دید", "خورد",
               "گرفت", "نوشت", "داشت", "برد", "خواند")
 FINITE_PAST = re.compile(rf"(?:ن)?(?:{'|'.join(PAST_STEMS)})(?:م|ی|یم|ید|ند)?$")
+RETURNED_FIRST_PERSON = re.compile(r"(?:ن?(?:می‌?)?)?برگشتم$")
+COME_PAST = re.compile(r"(?:ن?(?:می‌?)?)?(?:آمد|اومد)(?:م|ی|یم|ید|ند|ن)?$")
+COME_PHONES = re.compile(r"(?:n[/e])?(?:mi)?@?[aAu]m[/eo]?d(?:[/eo]m|i|im|id|[/eo]nd|[/eo]n)?$")
+SORAQ_PHONES = re.compile(r"sor[aA]q(?:e1?)?")
 PARTICIPLE = re.compile(rf"(?:ن)?(?:{'|'.join(PAST_STEMS)})ه$")
 PAST_AUXILIARY = re.compile(r"(?:ن)?بود(?:م|ی|یم|ید|ند)?$")
 VERB_STEMS = {"توان", "خواه", "دان", "رس", "آی", "رو", "گفت", "گو", "رفت", "دانست", "خوان",
@@ -65,6 +79,8 @@ LEXICAL_VOWELS = {"پرتو": "o", "آهو": "u", "بازو": "u", "آرزو": "
 DIGGING_OBJECTS = {"خاک", "زمین", "چاله", "چاه", "گودال", "کانال", "حفره"}
 SUBJUNCTIVE_CUES = {"باید", "شاید", "اگر", "تا", "کاش", "لازم", "بتواند", "توانست"}
 REACH_PAST = re.compile(r"(?:ن?(?:می‌?)?)رسید(?:م|ی|یم|ید|ند|ن)?$")
+GO_PAST = re.compile(r"(?:ن?(?:می‌?)?)رفت(?:م|ی|یم|ید|ند)?$")
+SWEEP_COMPOUND_TAILS = {"رو", "روب", "روی"}
 
 
 def plain(word):
@@ -162,12 +178,18 @@ def apply_written_vowels(word, phones, joins):
 
 
 def contextualize(word, phones, previous, following, *, color_modifier=False):
+    if repair := PRONUNCIATION_REPAIRS.get(word):
+        pattern, replacement = repair
+        phones = re.sub(pattern, replacement, phones)
     if REACH_PAST.fullmatch(word):
         phones = re.sub(r"r[/o](?=sid)", "re", phones)
     if word == "مرد" and following in COPULAS:
         return re.sub(r"^m[/eo]rde?1?$", "m/rd", phones)
     if word == "مرد" and (following in NOUN_MODIFIERS or previous in {"هر", "یک"}):
         return re.sub(r"^m[/eo]rd(?=e?1?$)", "m/rd", phones)
+    if word == "مبدل" and (previous in {"سوی", "ورودی", "خروجی", "ظرفیت"}
+                           or following in {"حرارتی", "کاتالیستی"}):
+        return re.sub(r"^mob/dd/l(?=e?1?$)", "mob/ddel", phones)
     cream_stem = re.fullmatch(r"k[/eo]r(?:[/eo]r)?[/eo]?m(e?1?)", phones) if word == "کرم" else None
     if cream_stem:
         suffix = cream_stem[1]
@@ -218,11 +240,20 @@ def blocks_ezafe(keys, index):
     following = keys[index + 1:]
     if not following:
         return False
-    if len(following) == 1 and FINITE_PAST.fullmatch(following[0]):
+    if RETURNED_FIRST_PERSON.fullmatch(following[0]) or (len(following) == 1 and FINITE_PAST.fullmatch(following[0])):
         return True
     if len(following) == 2 and (following[0] in PREDICATE_ADJECTIVES and following[1] in COPULAS
                                or PARTICIPLE.fullmatch(following[0]) and PAST_AUXILIARY.fullmatch(following[1])):
         return True
+    if (len(following) >= 2 and following[0] in OPEN_CLOSE_STATES and following[1] in COPULAS
+            and (len(following) == 2 or following[2] in CLAUSE_COORDINATORS)):
+        return True
+    if following[0] in LOCATION_PREDICATES:
+        predicate = following[:following.index("و")] if "و" in following else following
+        if len(predicate) == 3 and predicate[-1] in COPULAS:
+            return True
+        if len(predicate) == 4 and PARTICIPLE.fullmatch(predicate[-2]) and predicate[-1] in COPULAS:
+            return True
     if color_predicate(keys, index + 1):
         return True
     if (len(following) >= 3 and following[0] in HOURS and following[1] in DURATION_UNITS
@@ -461,12 +492,30 @@ def separate_written_consonants(written, ge2pe):
     return ge2pe
 
 
+def remove_inserted_az_after_baad(written, tokens):
+    keys = [plain(word.strip(EDGE)) for word in written]
+    written_baad = [i for i, key in enumerate(keys) if key == "بعد"]
+    spoken_baad = [i for i, token in enumerate(tokens) if token == "b/@d"]
+    if len(written_baad) != len(spoken_baad):
+        return
+    for word, sound in reversed(list(zip(written_baad, spoken_baad, strict=True))):
+        if word + 1 >= len(keys) or sound + 2 >= len(tokens) or tokens[sound + 1] != "@/z":
+            continue
+        following = keys[word + 1]
+        phones = PHONE_MARKS.sub("", tokens[sound + 2])
+        if (COME_PAST.fullmatch(following) and COME_PHONES.fullmatch(phones)
+                or following == "سراغ" and SORAQ_PHONES.fullmatch(phones)):
+            del tokens[sound + 1]
+
+
 def restore_spelling(text, ge2pe, *, preserve_pauses=False):
     ge2pe = repair_semicolon(text, ge2pe)
     written = text.split()
     tokens = ge2pe.split()
     if not written or not tokens:
         return ge2pe
+    if "b/@d @/z" in ge2pe:
+        remove_inserted_az_after_baad(written, tokens)
     compound_boundaries = set()
     written = align_written_words(written, tokens, compound_boundaries=compound_boundaries)
     if written:
@@ -501,6 +550,10 @@ def restore_spelling(text, ge2pe, *, preserve_pauses=False):
                 phones = re.sub(r"[@?]+$", "", phones) or phones
             marked_color_head = previous in COLOR_NOUNS and words[index - 1].endswith(("ِ", "ٔ"))
             phones = contextualize(keys[index], phones, previous, following, color_modifier=marked_color_head)
+            if (word == keys[index] and GO_PAST.fullmatch(word)
+                    and previous not in {"را", "رو"}
+                    and not (following == "و" and index + 2 < end and keys[index + 2] in SWEEP_COMPOUND_TAILS)):
+                phones = re.sub(r"^((?:n[/e])?(?:mi)?)ro(?=ft)", r"\1r/", phones)
             if keys[index] == "کرم" and color_predicate(keys[start:end], index - start):
                 phones = re.sub(r"^k[/eo]r[/eo]?m(?=e?1?$)", "kerem", phones)
             if word != keys[index]:
@@ -516,6 +569,8 @@ def restore_spelling(text, ge2pe, *, preserve_pauses=False):
             if word in {"بایست", "بایستید"} and marks and not following:
                 phones = re.sub(r"^bayest(?=(?:id)?$)", "bayist", phones)
             is_boundary = index - start == boundary
+            if word == keys[index] and phones.endswith("he1") and RETURNED_FIRST_PERSON.fullmatch(following):
+                phones = phones.removesuffix("e1")
             if is_boundary or index in compound_boundaries or following and blocks_ezafe(keys[start:end], index - start):
                 phones = remove_inferred_ezafe(word, phones, allow_gemination=is_boundary)
             if (keys[index] == "زنگ" and bell_complement(keys[:end], index)

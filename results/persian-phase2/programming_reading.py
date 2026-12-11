@@ -311,6 +311,10 @@ def programming_spans(text, excluded, numeric, letter):
                 language = "shell" if regex is COMMAND_LINE else ""
                 yield match.start(), end, code_words(written, numeric, letter, language=language)
                 occupied.append((match.start(), end))
+    for match in re.finditer(rf"(?<!\w){BASED_NUMBER}", text):
+        if available(*match.span()):
+            yield match.start(), match.end(), _based_number(match[0], letter)
+            occupied.append(match.span())
     for match in ARTIFACT.finditer(text):
         if not available(match.start(), match.end()):
             continue

@@ -142,7 +142,7 @@ def case_templates(term, other, value, index, cardinal, ordinal):
     if sample == 8:
         return "term-and-preserved-code", f"{name} را توضیح بده. شرط `x != {a}` را بخوان.", (spoken, f"اِکس مساوی نیست با {pa}")
     if sample == 9:
-        return "term-and-root", fr"{name} و عبارت $\sqrt{{{a}}}$ را بخوان.", (spoken, f"جذر آکولاد باز {pa} آکولاد بسته")
+        return "term-and-root", fr"{name} و عبارت $\sqrt{{{a}}}$ را بخوان.", (spoken, f"جذر {pa}")
     if sample == 10:
         return "term-and-typed-rate", f"نرخِ ثبتِ {name} {number_form}٫۰۵٪ است.", (spoken, f"{pa} ممیز صفر پنج درصد")
     if sample == 11:

@@ -1,6 +1,7 @@
 """Serve the local listening page and its native speaker controls."""
 
 import argparse
+from html import escape
 from html.parser import HTMLParser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
@@ -8,12 +9,14 @@ from pathlib import Path
 import re
 import signal
 import subprocess
+import sys
 from threading import Lock
-from urllib.parse import unquote, urlsplit
+from urllib.parse import quote, unquote, urlsplit
 import wave
 
 
 DEFAULT_PAGE = Path(__file__).resolve().parents[1] / 'results/persian-phase2/evaluation-multilingual/index.html'
+BENCHMARK_AUDIO = DEFAULT_PAGE.parents[2] / 'audio'
 PLAYER_SCRIPT = Path(__file__).with_name('listening-player.js')
 RANGE = re.compile(r'bytes=(\d{0,20})-(\d{0,20})')
 
@@ -30,20 +33,51 @@ class SampleList(HTMLParser):
 
 
 def load_page(path):
-    text = path.read_text(encoding='utf-8')
+    return prepare_page(path.read_text(encoding='utf-8'), path.parent)
+
+
+def prepare_page(text, directory):
     parser = SampleList()
     parser.feed(text)
     samples = {}
+    rejected = []
     for name in parser.sources:
-        clip = (path.parent / name).resolve()
-        if not clip.is_relative_to(path.parent) or clip.suffix != '.wav':
+        relative = unquote(name).removeprefix("./")
+        clip = (directory / relative).resolve()
+        if not clip.is_relative_to(directory) or clip.suffix != '.wav':
             raise ValueError(f'not a local listening sample: {name}')
-        with wave.open(str(clip)) as wav:
-            samples[name] = (clip, wav.getnframes() / wav.getframerate())
-    if not samples or '</body>' not in text:
+        try:
+            with wave.open(str(clip)) as wav:
+                if wav.getnframes() == 0:
+                    raise ValueError('no samples')
+                samples[relative] = (clip, wav.getnframes() / wav.getframerate())
+        except (OSError, ValueError, wave.Error, EOFError) as error:
+            rejected.append(f'unreadable listening sample: {name} ({str(error) or type(error).__name__})')
+    for warning in rejected:
+        print(warning, file=sys.stderr)
+    closing_body = list(re.finditer(r'</body\s*>', text, re.I))
+    if not samples or not closing_body:
         raise ValueError('the listening page needs audio samples and a closing body tag')
-    text = text.replace('</body>', '<script src="/listening-player.js" defer></script>\n</body>')
+    end = closing_body[-1].start()
+    text = text[:end] + '<script src="/listening-player.js" defer></script>\n' + text[end:]
     return text.encode(), samples
+
+
+def benchmark_page(directory):
+    samples = []
+    for index, path in enumerate(sorted(directory.glob('*/*/p*.wav')), 1):
+        if not path.is_file() or not path.resolve().is_relative_to(directory):
+            continue
+        name = path.relative_to(directory).as_posix()
+        samples.append(f'<p id="sample-{index}" dir="ltr">{escape(name)}</p>'
+                       f'<audio controls preload="none" aria-labelledby="sample-{index}" src="{quote(name)}"></audio>')
+    if not samples:
+        raise ValueError('no benchmark WAV files found; run the benchmark or supply --page')
+    text = ('<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8">'
+            '<title>نمونه‌های تبدیل متن به گفتار</title></head>'
+            '<body><main><h1>نمونه‌های تبدیل متن به گفتار</h1>'
+            + "\n".join(samples) + '</main></body></html>')
+    return prepare_page(text, directory)
 
 
 def byte_range(header, length):
@@ -64,6 +98,7 @@ def byte_range(header, length):
 class Speaker:
     def __init__(self):
         self.job = None
+        self.sample = None
         self.lock = Lock()
 
     def _stop(self):
@@ -75,12 +110,19 @@ class Speaker:
                 self.job.kill()
                 self.job.wait()
         self.job = None
+        self.sample = None
 
     def stop(self):
         with self.lock:
             self._stop()
 
-    def play(self, path):
+    def status(self):
+        with self.lock:
+            if self.job is not None and self.job.poll() is not None:
+                self._stop()
+            return self.sample
+
+    def play(self, sample, path):
         with self.lock:
             self._stop()
             self.job = subprocess.Popen(['pw-play', str(path)],
@@ -88,6 +130,7 @@ class Speaker:
             try:
                 code = self.job.wait(timeout=.2)
             except subprocess.TimeoutExpired:
+                self.sample = sample
                 return
             if code:
                 raise OSError('system output player did not start')
@@ -148,6 +191,8 @@ def handler_for(address, page, samples, speaker):
                 self._body(200, 'text/html; charset=utf-8', page)
             elif path == '/listening-player.js':
                 self._body(200, 'text/javascript; charset=utf-8', PLAYER_SCRIPT.read_bytes())
+            elif path == '/local-playback/status':
+                self._json(200, {'sample': speaker.status(), 'samples': list(samples)})
             elif path[1:] in samples:
                 self._audio(samples[path[1:]][0])
             else:
@@ -177,16 +222,19 @@ def handler_for(address, page, samples, speaker):
                 self._json(200, {'playing': False})
                 return
             name = value.get('sample')
+            if isinstance(name, str):
+                name = unquote(name).removeprefix('./')
             if not isinstance(name, str) or name not in samples:
                 self._json(404, {'error': 'sample_not_found'})
                 return
             path, seconds = samples[name]
             try:
-                speaker.play(path)
+                speaker.play(name, path)
             except OSError:
                 self._json(503, {'error': 'speaker_unavailable'})
                 return
-            self._json(200, {'playing': True, 'seconds': seconds})
+            active = speaker.status()
+            self._json(200, {'playing': active is not None, 'sample': active, 'seconds': seconds})
 
     return ListeningHandler
 
@@ -194,9 +242,23 @@ def handler_for(address, page, samples, speaker):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--port', type=int, default=8838)
-    parser.add_argument('--page', type=Path, default=DEFAULT_PAGE)
+    parser.add_argument('--page', type=Path, help='local HTML page with audio samples')
+    parser.add_argument('--audio-dir', type=Path, default=BENCHMARK_AUDIO,
+                        help='show WAV files from this benchmark directory when the saved page is unavailable')
     args = parser.parse_args()
-    page, samples = load_page(args.page.resolve())
+    try:
+        if args.page:
+            page, samples = load_page(args.page.resolve())
+        elif args.audio_dir == BENCHMARK_AUDIO and DEFAULT_PAGE.is_file():
+            try:
+                page, samples = load_page(DEFAULT_PAGE.resolve())
+            except (OSError, ValueError) as error:
+                print(error, file=sys.stderr)
+                page, samples = benchmark_page(args.audio_dir.resolve())
+        else:
+            page, samples = benchmark_page(args.audio_dir.resolve())
+    except (OSError, ValueError, wave.Error) as error:
+        parser.error(str(error))
     speaker = Speaker()
     handler = handler_for(f'127.0.0.1:{args.port}', page, samples, speaker)
 

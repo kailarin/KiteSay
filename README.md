@@ -1,43 +1,90 @@
-# TTS
+<div dir="rtl" lang="fa">
 
-Lightweight multilingual text-to-speech. Phase 1: Persian and English, commercial-friendly licenses only.
+# تبدیل متن به گفتار
 
-## Layout
+این مخزن شامل معیارسنجی مدل‌های سبک فارسی و انگلیسی، مسیر پژوهشی خوانش فارسی و چندزبانه، و ابزارهای آماده‌سازی داده و ارزیابی گفتار است.
 
-- `models/` - local model packages (kokoro, kitten, piper), copied from earlier work; fully self-contained.
-- `bench/` - benchmark harness (`run_bench.py`) and test sentences (`prompts.json`).
-- `scripts/` - `run_all.sh` (full CPU + GPU benchmark), `gpu-python.sh` (runs Python with the bundled CUDA libraries).
-- `third_party/wheels/` - pinned sherpa-onnx CUDA 13 wheel with `SHA256SUMS`.
-- `results/` - `summary/` (JSON lines per model and device) and `audio/` (WAV samples).
+## معیارسنجی روی لینوکس
 
-## Setup
+برای معیارسنجی از پایتون ۳٫۱۴ استفاده کنید. مدل‌ها در نسخهٔ Git نگهداری نمی‌شوند. فرمان دریافت، نسخه‌های بسته‌بندی‌شدهٔ شرپا را در `models/` قرار می‌دهد و بسته‌های کامل موجود را دوباره دریافت نمی‌کند. گزینهٔ `--commercial-only` مجموعه را به بسته‌های کوکورو و کیتن با مجوز اعلام‌شدهٔ آسان‌گیر محدود می‌کند.
 
-CPU environment:
+</div>
 
-    python3 -m venv .venv && .venv/bin/python -m pip install -r requirements-cpu.txt
+```bash
+python3.14 -m venv .venv
+.venv/bin/python -m pip install -r requirements-cpu.txt
+.venv/bin/python -I bench/run_bench.py --fetch-models --commercial-only
+.venv/bin/python -I bench/run_bench.py --commercial-only --out results/audio
+```
 
-GPU environment (NVIDIA driver with CUDA 13 support required):
+<div dir="rtl" lang="fa">
 
-    python3 -m venv .venv-gpu && .venv-gpu/bin/python -m pip install -r requirements-gpu.txt
+برای مقایسهٔ پژوهشی همهٔ مدل‌ها روی پردازندهٔ مرکزی، بسته‌ها را با `--fetch-models` دریافت کنید و سپس `scripts/run_all.sh cpu` را اجرا کنید. چکیدهٔ فایل‌های مورد استفاده با نسخهٔ ثبت‌شده تطبیق داده می‌شود. پس از دریافت جایگزین معتبر، نسخهٔ محلی ناقص در پوشه‌ای جدا نگهداری می‌شود. معیارسنجی هر مدل را در فرایند جدا اجرا می‌کند تا اوج حافظهٔ مدل پیشین در گزارش بعدی اثر نگذارد. نتایج فقط پس از موفقیت هر مدل جایگزین می‌شوند.
 
-## Run
+آزمون پردازندهٔ گرافیکی به لینوکس ۶۴ بیتی روی معماری ایکس۸۶ و درایور سازگار با کودا ۱۳ نیاز دارد. بستهٔ باینری شرپا از فهرست رسمی دریافت می‌شود و پیش از نصب با چکیدهٔ ثبت‌شده در مخزن تطبیق داده می‌شود. [فهرست بسته‌های شرپا](https://k2-fsa.github.io/sherpa/onnx/cuda.html)
 
-    scripts/run_all.sh
+</div>
 
-## Notes
+```bash
+read -r checksum wheel < third_party/wheels/SHA256SUMS
+wheel_name=${wheel##*/}
+wheel_url="https://huggingface.co/csukuangfj2/sherpa-onnx-wheels/resolve/main/cuda/1.13.8/${wheel_name//+/%2B}"
+curl --fail --location --retry 3 "$wheel_url" --output "$wheel.part" &&
+  printf '%s  %s\n' "$checksum" "$wheel.part" | sha256sum -c - &&
+  mv -- "$wheel.part" "$wheel"
+sha256sum -c third_party/wheels/SHA256SUMS &&
+  python3.14 -m venv .venv-gpu &&
+  .venv-gpu/bin/python -m pip install -r requirements-gpu.txt
+scripts/run_all.sh cuda
+```
 
-- sherpa-onnx is pinned to 1.13.8. Version 2.x dropped the built-in espeak-ng frontend: Piper models fail
-  and digits are skipped in Kokoro. Moving to 2.x requires our own text frontend first.
-- The CUDA wheel comes from the sherpa-onnx author's wheel repository on Hugging Face; its SHA-256 matches the hash published there.
+<div dir="rtl" lang="fa">
 
-## Local CPU run with Docker Desktop
+## اجرای داکر
 
-From this directory, build the local image and run the Persian Piper benchmark:
+پس از دریافت مدل کیتن از فرمان راه‌اندازی، سرویس زیر آن را روی پردازندهٔ مرکزی معیارسنجی می‌کند. فایل‌های مدل هنگام اجرا از مسیر محلی و به شکل فقط‌خواندنی متصل می‌شوند. می‌توان مسیر جداگانه‌ای را با متغیر `TTS_MODELS_DIR` معرفی کرد. فایل‌های صوتی و گزارش در حجم `results` نوشته می‌شوند. [پیکربندی داکر](compose.yaml)
 
-    docker --context desktop-linux compose up --build -d
-    docker --context desktop-linux compose logs benchmark
+</div>
 
-The job exits after writing the WAV files and its report to the `results`
-volume. Start it again from Docker Desktop to repeat the benchmark. To select
-a different voice, replace the model name in `compose.yaml`. A rerun with the
-same model and thread count replaces the corresponding results in that volume.
+```bash
+docker compose up --build -d
+docker compose logs benchmark
+```
+
+<div dir="rtl" lang="fa">
+
+برای سنجش پژوهشی مدل فارسی در داکر، ابتدا بستهٔ همان مدل را دریافت کنید و مدل را در فرمان اجرا صریح مشخص کنید.
+
+</div>
+
+```bash
+.venv/bin/python -I bench/run_bench.py --fetch-models --only piper-fa-amir
+docker compose run --rm benchmark --threads 2 --repeats 1 --only piper-fa-amir
+```
+
+<div dir="rtl" lang="fa">
+
+## خوانش و آزمون فارسی
+
+وابستگی‌های این مسیر در محیط جداگانه با پایتون ۳٫۱۰ نصب می‌شوند. برای پخش نمونه‌های مرحلهٔ معیارسنجی می‌توان مستقل از محیط مدل، `python3 scripts/serve-listening.py` را اجرا کرد. ساختار دارایی‌ها، فرمان تولید گفتار و روش ارزیابی در راهنمای فارسی آمده است. [راهنمای خوانش و ارزیابی فارسی](docs/PERSIAN-EVALUATION.md)
+
+## آماده‌سازی داده
+
+دادهٔ مانا در مسیر محلی ذخیره می‌شود. دریافت مجموعهٔ کامل به فضای کافی برای دادهٔ خام و خروجی آماده‌سازی نیاز دارد. اسکریپت دریافت از نسخهٔ ثابت مجموعه استفاده می‌کند و فایل‌های گم‌شده یا خراب را با وضعیت خطا گزارش می‌کند.
+
+</div>
+
+```bash
+python3.14 -m venv .venv-tools
+.venv-tools/bin/python -m pip install -r requirements-data.txt
+scripts/download_manatts.sh
+.venv-tools/bin/python prep/prepare_manatts.py --quality high
+```
+
+<div dir="rtl" lang="fa">
+
+## دامنهٔ استفادهٔ تجاری
+
+صدای کردی برفین‌ـ‌رناس و وزن‌های اُمنی‌ویس مجوز غیرتجاری دارند. دادهٔ آموزش لِسَک طبق قرارداد ناشر برای استفادهٔ پژوهشی عرضه شده است. کارت‌های صدای امیر، گنجی، گنجی ادبی و رضا ابراهیم زنجیرهٔ تنظیم از لِسَک را نشان می‌دهند. این صداها در مجموعهٔ پژوهشی معیارسنجی قرار دارند و احراز مجوز استفاده از وزن‌های مشتق برای انتشار تجاری جداگانه لازم است. [کارت صدای کردی](https://huggingface.co/rhasspy/piper-voices/blob/main/ku/ku_TR/berfin_renas/medium/MODEL_CARD) · [مجوز اُمنی‌ویس](https://huggingface.co/k2-fsa/OmniVoice#license) · [قرارداد دادهٔ لِسَک](https://www.cstr.ed.ac.uk/projects/blizzard/2013/lessac_blizzard2013/license.html)
+
+</div>

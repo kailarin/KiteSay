@@ -215,7 +215,7 @@ def run(args):
     predictor = predictor_class(input_size).to(args.device)
     optimizer = torch.optim.AdamW(predictor.parameters(), lr=7e-4, weight_decay=.01)
     folder = OUT/f"training-{args.name}"
-    folder.mkdir(exist_ok=True)
+    folder.mkdir()
     metrics = dict(training_clips=len(training), validation_articles=len(validation_articles),
                    checkpoint_start=digest(Path(settings["checkpoint"])), epochs=[])
     best = float("inf")

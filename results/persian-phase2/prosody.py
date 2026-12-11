@@ -1,4 +1,5 @@
 import math
+from itertools import chain
 import re
 import time
 import unicodedata
@@ -11,11 +12,17 @@ import torch.nn.functional as F
 from audio_io import validate_audio
 from learned_delivery import apply_accent
 from learned_timing import apply_timing
-from prepare import SR
+from prepare import SR, phone_boundaries
 from math_reading import DELIMITED_MATH
 from spoken_text import DIGITS, TOKEN, url_spans
 from programming_reading import code_expression_spans, code_regions
 from train import features, render
+
+
+AM_WORD_BREAK = re.compile(r"æm (?=[^\W\d_])")
+AM_WORD_BREAK_FRAMES = 2
+KARDAM_ENDING = re.compile(r"kæɾd(æ)m(?![^\W\d_])")
+EZAFE_GLIDE = re.compile(r"eje (?=[^\W\d_])")
 
 
 @dataclass(frozen=True)
@@ -125,6 +132,15 @@ def minimum_pauses(durations, phones):
     return torch.maximum(durations, floors)
 
 
+def am_word_breaks(phones):
+    # Match the space token's position after accounting for the leading token.
+    return [match.end() for match in AM_WORD_BREAK.finditer(phones)]
+
+
+def kardam_endings(phones):
+    return [match.start(1) + 1 for match in KARDAM_ENDING.finditer(phones)]
+
+
 def contour(points, phase):
     phase = phase * (len(points) - 1)
     index = phase.long().clamp(max=len(points)-2)
@@ -152,7 +168,7 @@ def change_pitch(f0, profile, intensity, *, max_shift=5):
 
 
 def render_expressive(model, voice, row, *, style, speed, intensity, delivery="classic", accent=None, accent_strength=.5,
-                      timing=None, timing_strength=.7):
+                      timing=None, timing_strength=.7, register="verbatim"):
     profile = delivery_profile(style, delivery)
     if (not 0.5 <= speed <= 2 or not 0 <= intensity <= 1.5
             or not 0 <= accent_strength <= 1.0 or not 0 <= timing_strength <= 1.0):
@@ -162,7 +178,23 @@ def render_expressive(model, voice, row, *, style, speed, intensity, delivery="c
     phones = row["ipa"]
     explicit_pauses = delivery in {"dialogue", "narration"} and intensity > 0 and any(
         phone in PAUSE_FRAMES for phone in phones)
-    if (style == "neutral" or intensity == 0) and not learned and not learned_timing and not explicit_pauses:
+    spoken = delivery == "dialogue" and style != "neutral" and intensity > 0
+    word_breaks = am_word_breaks(phones) if spoken else []
+    verb_endings = kardam_endings(phones) if spoken else []
+    ezafe_transitions = []
+    ezafe_breaks = []
+    if register == "colloquial-clear":
+        ezafe_transitions = [match.start() + offset for match in EZAFE_GLIDE.finditer(phones) for offset in (1, 2)]
+        points = phone_boundaries(phones)
+        ordered = tuple(points)
+        inserted = set(row.get("ezafe_breaks", ()))
+        chains = {point for left, right in zip(ordered, ordered[1:])
+                  if left in inserted and right in inserted and phones[:points[left]].endswith("eje")
+                  for point in (left, right)}
+        first_boundary = next(iter(points), None)
+        ezafe_breaks = [points[point] + 1 for point in ordered if point in chains and point != first_boundary]
+    if ((style == "neutral" or intensity == 0) and not learned and not learned_timing and not explicit_pauses
+            and not ezafe_transitions and not ezafe_breaks):
         return render(model, voice, row, speed=speed)
     if not 1 <= len(phones) <= 510 or not set(phones) <= model.vocab.keys():
         raise ValueError(f"invalid phonemes for {row['id']}")
@@ -177,10 +209,20 @@ def render_expressive(model, voice, row, *, style, speed, intensity, delivery="c
             torch.cuda.default_generators[devices[0]].manual_seed(27)
         scale = token_scales(phones, profile, intensity, model.device)
         adjust_timing = None
-        if learned_timing or explicit_pauses:
+        if learned_timing or explicit_pauses or word_breaks or verb_endings or ezafe_transitions or ezafe_breaks:
             def adjust_timing(hidden, durations, symbols):
                 if learned_timing:
                     durations = apply_timing(timing, hidden, durations, symbols, timing_strength)
+                if word_breaks:
+                    durations[word_breaks] += AM_WORD_BREAK_FRAMES
+                if verb_endings:
+                    durations[verb_endings] += 1
+                if ezafe_transitions:
+                    # Give the stem vowel and glide time to distinguish it from a consonant-final stem.
+                    durations[ezafe_transitions] = durations[ezafe_transitions].clamp_min(2)
+                if ezafe_breaks:
+                    # Keep adjoining cues brief after a vowel-final stem with an audible glide.
+                    durations[ezafe_breaks] = 1
                 return minimum_pauses(durations, symbols) if explicit_pauses else durations
         hidden, encoded, f0, noise, decoder_style, alignment = features(
             model, phones, voice, None, speed=rate, token_scale=scale, return_alignment=True, timing=adjust_timing)
@@ -205,6 +247,7 @@ def split_sentences(text, *, protected_spans=()):
     protected = url_spans(tokens)
     protected.extend(protected_spans)
     protected.extend(token.span() for token in tokens if token.lastgroup == "clock")
+    protected.extend(match.span() for match in re.finditer(r"(?<!\w)(?:[A-Z]\.){2,}(?=\s+[a-z])", text))
     protected.extend((region.start, region.end) for region in code_regions(text))
     protected.extend(code_expression_spans(text))
     protected.extend(match.span() for match in DELIMITED_MATH.finditer(text))
@@ -262,18 +305,31 @@ def shorten_edges(audio, *, lead=.08333, trail=.1):
 def join_utterances(utterances, *, delivery="classic", gaps=None):
     if len(utterances) == 1:
         return utterances[0][0]
-    parts = []
+    return np.concatenate(list(utterance_blocks(((audio, style, "") for audio, style in utterances),
+                                                delivery=delivery, gaps=gaps)))
+
+
+def utterance_blocks(utterances, *, delivery="classic", gaps=None):
+    utterances = iter(utterances)
+    first = next(utterances, None)
+    if first is None:
+        return
+    second = next(utterances, None)
+    if second is None:
+        yield first[0]
+        return
     narration = delivery == "narration"
-    for i, (audio, style) in enumerate(utterances):
-        if i:
-            previous_style = utterances[i-1][1]
+    previous_style, previous_text = None, ""
+    for index, (audio, style, text) in enumerate(chain((first, second), utterances)):
+        if previous_style is not None:
             question = bool(set(previous_style.split("+")) & {"question", "wh-question", "surprise"})
             if narration:
                 base_pause = .19 if question else .14
             else:
                 base_pause = .35 if question else .24
-            if gaps is not None and gaps[i-1] is not None:
-                base_pause = gaps[i-1]
-            parts.append(np.zeros(round(SR * base_pause * delivery_profile(previous_style, delivery).pause), dtype=np.float32))
-        parts.append(shorten_edges(audio, lead=.045, trail=.060) if narration else shorten_edges(audio))
-    return np.concatenate(parts)
+            gap = gaps[index-1] if gaps is not None else utterance_gaps((previous_text, text))[0]
+            if gap is not None:
+                base_pause = gap
+            yield np.zeros(round(SR * base_pause * delivery_profile(previous_style, delivery).pause), dtype=np.float32)
+        yield shorten_edges(audio, lead=.045, trail=.060) if narration else shorten_edges(audio)
+        previous_style, previous_text = style, text

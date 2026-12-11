@@ -1,52 +1,64 @@
 import argparse
 import csv
 import json
-import re
 import statistics
-import unicodedata
+import subprocess
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import numpy as np
+import soundfile as sf
 import torch
 from scipy.signal import resample_poly
 from transformers import WhisperForConditionalGeneration, WhisperProcessor
 
+from asr_scoring import clean, edit_count
 from audio_io import read_audio, write_wav
 from prepare import OUT, PHASE1, ROOT, SR, save_json
 from train import ACOUSTIC, DURATION, load_base, load_delta, render
 
 
-def clean(text):
-    replacements = str.maketrans({"ي":"ی","ى":"ی","ك":"ک","ۀ":"ه","ؤ":"و","أ":"ا","إ":"ا","‌":" "})
-    text = unicodedata.normalize("NFKC",text).translate(replacements)
-    text = "".join(char for char in text if unicodedata.category(char)[0]!="M")
-    return " ".join(re.sub(r"[^\w\s]"," ",text).split())
-
-
-def edit_count(left,right):
-    previous = list(range(len(right)+1))
-    for index,expected in enumerate(left,1):
-        current = [index]
-        for col,observed in enumerate(right,1):
-            current.append(min(previous[col]+1,current[-1]+1,previous[col-1]+(expected!=observed)))
-        previous = current
-    return previous[-1]
-
-
 class Recognizer:
-    def __init__(self, path, device):
+    def __init__(self, path, device, *, beams=1):
         self.processor = WhisperProcessor.from_pretrained(path,local_files_only=True)
         self.model = WhisperForConditionalGeneration.from_pretrained(path,local_files_only=True).eval().to(device)
         self.device = device
+        self.beams = beams
 
     @torch.inference_mode()
-    def __call__(self, audio):
+    def __call__(self, audio, *, max_new_tokens=96, language="persian"):
         signal = resample_poly(audio, 2, 3)
         feed = self.processor.feature_extractor(signal,sampling_rate=16000,
                                                 return_attention_mask=True,return_tensors="pt").to(self.device)
-        ids = self.model.generate(**feed,language="persian",task="transcribe",
-                                  do_sample=False,max_new_tokens=96,num_beams=1)
+        ids = self.model.generate(**feed, language=language, task="transcribe",
+                                  do_sample=False, max_new_tokens=max_new_tokens, num_beams=self.beams)
         return self.processor.batch_decode(ids,skip_special_tokens=True)[0]
+
+
+class WhisperCppRecognizer:
+    def __init__(self, executable, model, device, *, beams=3):
+        self.executable = executable.resolve()
+        self.model = model.resolve()
+        if not self.executable.is_file() or not self.model.is_file():
+            raise ValueError("whisper.cpp requires a local executable and model file")
+        self.options = ["-ng"] if device == "cpu" else []
+        self.beams = beams
+
+    def __call__(self, audio, *, language="persian"):
+        locale = {"persian": "fa", "english": "en", None: "auto"}[language]
+        with TemporaryDirectory() as temporary:
+            path = Path(temporary) / "speech.wav"
+            sf.write(path, resample_poly(audio, 2, 3), 16000, subtype="PCM_16")
+            command = [str(self.executable), *self.options, "-t", "4", "-m", str(self.model), "-l", locale,
+                       "-nt", "-otxt", "-nf", "-mc", "0", "-bs", str(self.beams), str(path)]
+            try:
+                result = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", timeout=180)
+            except subprocess.TimeoutExpired as error:
+                raise RuntimeError("whisper.cpp decoding timed out") from error
+            transcript = path.with_suffix(".wav.txt")
+            if result.returncode or not transcript.is_file():
+                raise RuntimeError(f"whisper.cpp did not transcribe the clip: {result.stderr[-500:]}")
+            return transcript.read_text(encoding="utf-8").strip()
 
 
 def row_result(recognizer, sample, group, audio, runtime, path):

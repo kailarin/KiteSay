@@ -10,26 +10,33 @@ from types import SimpleNamespace
 import numpy as np
 import torch
 
-from audio_io import match_speech_level, playback_gain, speech_level, write_wav
+from audio_io import match_speech_level, speech_level, write_sequence
 from learned_delivery import load_accent
 from learned_timing import load_timing
 from math_reading import DELIMITED_MATH, SYMBOL_NAMES
-from multilingual import ForeignSpeech, VoiceRouter, spoken_letter, tag_spans
-from persian_runtime import apply_weights, load_start, mix_voice
-from prepare import PersianFrontend, SR
+from multilingual import ForeignSpeech, LANGUAGE_TAG, VoiceRouter, spoken_letter, tag_spans
+from persian_runtime import REFERENCE, REFERENCE_HASHES, apply_weights, load_start, mix_voice
+from prepare import PersianFrontend, ROOT, SR
 from programming_reading import code_line_markup, code_regions
 from pronunciation import CLOSERS, TERMINALS, normalize_verbal_spaces, terminal_marks, written_link_spans
 from prosody import (
-    DELIVERIES, PROFILES, delivery_profile, infer_style, join_utterances, render_expressive, shorten_edges, split_sentences,
-    utterance_gaps,
+    DELIVERIES, PROFILES, delivery_profile, infer_style, render_expressive, shorten_edges, split_sentences,
+    utterance_blocks,
 )
 from spoken_text import DIGITS, TOKEN, context_spans, notation_tokens, url_spans
+from train import digest
 
 
 UTTERANCE_LIMIT = 350
 DOCUMENT_DIVIDER = re.compile(r"([-*_])(?:[ \t]*\1){2,}")
 FOREIGN_TRAILING_MARKS = re.compile(r"""^[ \t»”’"')\]]*([،؛：:,.!?؟…！？。]+)""")
 FOREIGN_PUNCTUATION = str.maketrans("،؛：؟！？。", ",;:?!?.")
+SHARED_LOCALES = frozenset({"fa", "en-US", "en-GB"})
+PERSIAN_LETTER_NAMES = dict(zip(
+    "آابپتثجچحخدذرزژسشصضطظعغفقکگلمنوهی",
+    "آ الف بِ پِ تِ ثِ جیم چِ حِ خِ دال ذال رِ زِ ژِ سین شین صاد ضاد طا ظا عین غین فِ قاف کاف گاف لام میم نون واو هِ یِ".split(),
+    strict=True,
+))
 
 
 def has_spoken_content(text):
@@ -37,30 +44,34 @@ def has_spoken_content(text):
             or DELIMITED_MATH.fullmatch(text.strip()) is not None or bool(code_regions(text)))
 
 
-def phonemize(frontend, text, *, preserve_pauses=False):
+def phonemize(frontend, text, *, preserve_pauses=False, **options):
     if not has_spoken_content(text):
         raise ValueError("supply text with at least one letter or digit")
-    row = frontend.batch([text], preserve_pauses=preserve_pauses)[0]
+    row = frontend.batch([text], preserve_pauses=preserve_pauses, **options)[0]
     if row.get("frontend_error") == "phoneme sequence repeats a phrase absent from the text":
-        row = frontend.batch([text], preserve_pauses=preserve_pauses, split_clauses=True)[0]
+        row = frontend.batch([text], preserve_pauses=preserve_pauses, split_clauses=True, **options)[0]
+    if "frontend_error" in row or len(row["ipa"]) > 2 * len(row["normalized"]):
+        letter = re.fullmatch(r"([آ-ی])([.؟?!…]*)", text.strip())
+        if letter and (name := PERSIAN_LETTER_NAMES.get(letter[1])):
+            row = frontend.batch([name + letter[2]], preserve_pauses=preserve_pauses, **options)[0]
     if len(row["ipa"]) > 2 * len(row["normalized"]):
         original = row
         retry_text = text.strip() if row.get("structured_spans") else row["normalized"]
         if not retry_text.endswith(("؟", "?", "!", ".", "…")):
             retry_text = retry_text.rstrip("،؛: ") + "."
-        row = frontend.batch([retry_text], preserve_pauses=preserve_pauses, no_repeat_ngram_size=12)[0]
+        row = frontend.batch([retry_text], preserve_pauses=preserve_pauses, no_repeat_ngram_size=12, **options)[0]
         if len(row["ipa"]) > 2 * len(row["normalized"]):
             marks = terminal_marks(original["normalized"])
             sentence = retry_text.rstrip(CLOSERS)
             trial_marks = terminal_marks(sentence)
             if marks and trial_marks and trial_marks != ".":
                 trial = frontend.batch([sentence[:-len(trial_marks)] + "."], preserve_pauses=preserve_pauses,
-                                       no_repeat_ngram_size=12)[0]
+                                       no_repeat_ngram_size=12, **options)[0]
                 if len(trial["ipa"]) <= 2 * len(trial["normalized"]):
                     row = {**trial, "normalized": original["normalized"],
                            "ipa": trial["ipa"].rstrip(".?!…") + marks.translate(TERMINALS)}
             if len(row["ipa"]) > 2 * len(row["normalized"]):
-                row = frontend.batch([text], preserve_pauses=preserve_pauses, split_clauses=True)[0]
+                row = frontend.batch([text], preserve_pauses=preserve_pauses, split_clauses=True, **options)[0]
             if len(row["ipa"]) > 2 * len(row["normalized"]):
                 raise ValueError("phoneme sequence is unusually long; provide a shorter text segment")
     if "frontend_error" in row:
@@ -68,8 +79,8 @@ def phonemize(frontend, text, *, preserve_pauses=False):
     return row
 
 
-def phonemize_with_pauses(frontend, text):
-    row = phonemize(frontend, text, preserve_pauses=True)
+def phonemize_with_pauses(frontend, text, **options):
+    row = phonemize(frontend, text, preserve_pauses=True, **options)
     parts = re.split(r"([،؛,;])", row["normalized"])
     marks = {"،": ", ", "؛": "; ", ",": ", ", ";": "; "}
     expected = [marks[mark].strip() for mark in parts[1::2]]
@@ -81,17 +92,24 @@ def phonemize_with_pauses(frontend, text):
         return row
     if row.get("structured_spans"):
         if len(actual) < len(expected):
-            separated = frontend.batch([text], preserve_pauses=True, split_clauses=True)[0]
+            separated = frontend.batch([text], preserve_pauses=True, split_clauses=True, **options)[0]
             if (not separated.get("frontend_error") and len(separated["ipa"]) <= 2 * len(separated["normalized"])
                     and re.findall(r"[,;]", separated["ipa"]) == expected):
                 return separated
         return row
     try:
-        clauses = [phonemize(frontend, piece, preserve_pauses=True)["ipa"].strip() for piece in segments]
+        clauses = [phonemize(frontend, piece, preserve_pauses=True, **options) for piece in segments]
     except ValueError:
         return row
-    phrases = [clause.rstrip(".,;?! ") + marks[mark] for clause, mark in zip(clauses, parts[1::2])]
-    return {**row, "ipa": frontend.validate("".join(phrases) + clauses[-1], frontend.vocab)}
+    phrases, ezafe_breaks, offset = [], [], 0
+    for clause, mark in zip(clauses, [*parts[1::2], None], strict=True):
+        ipa = clause["ipa"].strip()
+        if mark:
+            ipa = ipa.rstrip(".,;?! ") + marks[mark]
+        phrases.append(ipa)
+        ezafe_breaks.extend(offset + point for point in clause.get("ezafe_breaks", ()))
+        offset += len(ipa.replace(" ", ""))
+    return {**row, "ipa": frontend.validate("".join(phrases), frontend.vocab), "ezafe_breaks": ezafe_breaks}
 
 
 COLLOQUIAL = {
@@ -115,7 +133,7 @@ def colloquial_text(text):
 
 
 COLLOQUIAL_PHONES = (
-    (r"خونه", r"(?<![^\W\d_])xɒne(?=je|e|[^\w]|$)", "xune"),
+    (r"خونه(?:‌(?:ام|ات|اش))?", r"(?<![^\W\d_])xɒne(?=je|e|ʔ(?:æm|æt|æʃ)(?![^\W\d_])|[^\w]|$)", "xune"),
     (r"نمی[‌ ]?دونم", r"nemidonæm", "nemidunæm"),
     (r"می[‌ ]?خوای", r"(?<![^\W\d_])mixæj(?![^\W\d_])", "mixɒj"),
     (r"می[‌ ]?ذارمش", r"mizæɾæmæʃ", "mizɒɾæmeʃ"),
@@ -138,8 +156,9 @@ def phonemize_for_delivery(frontend, text, *, preserve_pauses, register):
     clear = register == "colloquial-clear"
     colloquial = register != "verbatim"
     spoken = colloquial_text(text) if colloquial else text
-    row = (phonemize_with_pauses(frontend, spoken) if preserve_pauses
-           else phonemize(frontend, spoken))
+    options = {"separate_ezafe": True} if clear else {}
+    row = (phonemize_with_pauses(frontend, spoken, **options) if preserve_pauses
+           else phonemize(frontend, spoken, **options))
     if colloquial:
         ipa = colloquial_pronunciation(row["normalized"], row["ipa"], clear=clear)
         row = {**row, "ipa": frontend.validate(ipa, frontend.vocab)}
@@ -199,6 +218,15 @@ def split_long_piece(text, limit=UTTERANCE_LIMIT, *, foreign_tags=False):
         last = bisect_right(positions, start + limit, lo=first)
         candidates = cuts[first:last]
         if not candidates:
+            tag = LANGUAGE_TAG.match(text, start) if foreign_tags else None
+            if tag and tag.end() - start > limit:
+                prefix = text[start:tag.start("text")]
+                for piece in split_long_piece(tag["text"], limit - len(prefix) - 2):
+                    yield f"{prefix}{piece}]]"
+                start = tag.end()
+                while start < len(text) and text[start].isspace():
+                    start += 1
+                continue
             raise ValueError("a document segment is too long to split without cutting protected text")
         preferred = [cut for cut in candidates if cut[2] and cut[0] - start >= limit // 2]
         left, end, _ = (preferred or candidates)[-1]
@@ -234,7 +262,7 @@ def utterances(args):
             raise ValueError("intensity must be between zero and 1.5")
         for piece in synthesis_pieces(text, split_prose=style != "neutral" or args.dialogue or document,
                                      foreign_tags=foreign_tags):
-            if document is not None and (DOCUMENT_DIVIDER.fullmatch(piece) or not has_spoken_content(piece)):
+            if not has_spoken_content(piece) or (document is not None and DOCUMENT_DIVIDER.fullmatch(piece)):
                 continue
             if document is None and len(piece) > UTTERANCE_LIMIT:
                 raise ValueError(f"each utterance must contain at most {UTTERANCE_LIMIT} characters")
@@ -271,28 +299,65 @@ def english_phonemizer(locale):
     return EspeakFallback(british=locale == "en-GB")
 
 
-def shared_speaker_plan(args, router, planned, frontend, vocab):
-    for text, style, intensity in planned:
+def spoken_spans(spans):
+    for index, span in enumerate(spans):
+        written = span.text.strip()
+        if span.locale == "fa":
+            # A bracket enclosing a foreign span belongs to the language switch.
+            if index and spans[index - 1].locale != "fa":
+                written = written.lstrip(" \t\r\n)]）］")
+            if index + 1 < len(spans) and spans[index + 1].locale != "fa":
+                written = written.rstrip(" \t\r\n([（［")
+        yield span, written
+
+
+def english_rows(locale, written, vocab, *, document):
+    token = SimpleNamespace(text=spoken_letter(locale, written.translate(FOREIGN_PUNCTUATION)))
+    phones, _ = english_phonemizer(locale)(token)
+    if not phones or set(phones) - vocab.keys():
+        raise ValueError(f"unpronounceable English text for the shared speaker: {written}")
+    if len(phones) <= 510:
+        yield dict(normalized=written, ipa=phones)
+        return
+    if document:
+        try:
+            pieces = list(split_long_piece(written, max(1, len(written) // 2)))
+        except ValueError:
+            pass
+        else:
+            for piece in pieces:
+                yield from english_rows(locale, piece, vocab, document=True)
+            return
+    raise ValueError("phoneme sequence exceeds 510 symbols; shorten the segment")
+
+
+def routed_turns(router, planned, shared, *, require_shared=False):
+    for turn in planned:
+        spans = router.plan(turn[0])
+        unsupported = next((span.locale for span in spans if span.locale not in SHARED_LOCALES), None)
+        if require_shared and unsupported:
+            raise ValueError(f"shared speaker does not support {unsupported}")
+        yield turn, spans, shared and unsupported is None
+
+
+def shared_speaker_plan(args, router, planned, frontend, vocab, *, routed=None):
+    plans = ((turn, router.plan(turn[0]), True) for turn in planned) if routed is None else routed
+    for (_, style, intensity), spans, _ in plans:
         rows = []
-        spans = router.plan(text)
         if not any(has_spoken_content(span.text) for span in spans):
             continue
-        for span in spans:
-            written = span.text.strip()
+        for span, written in spoken_spans(spans):
             if span.locale == "fa" and has_spoken_content(written):
                 rows.extend(row for _, row in phonemize_plan(
                     frontend, [(written, style, intensity)], preserve_pauses=args.preserve_pauses,
                     register=args.register, split_document=args.text_file is not None))
                 continue
-            if span.locale == "fa":
-                phones = "".join(c for c in written.translate(FOREIGN_PUNCTUATION) if c in vocab)
-            elif span.locale in {"en-US", "en-GB"}:
-                token = SimpleNamespace(text=spoken_letter(span.locale, written.translate(FOREIGN_PUNCTUATION)))
-                phones, _ = english_phonemizer(span.locale)(token)
-                if not phones or set(phones) - vocab.keys():
-                    raise ValueError(f"unpronounceable English text for the shared speaker: {written}")
-            else:
+            if span.locale in {"en-US", "en-GB"}:
+                rows.extend(english_rows(span.locale, written, vocab, document=args.text_file is not None))
+                continue
+            if span.locale != "fa":
                 raise ValueError(f"shared speaker does not support {span.locale}")
+            phones = "".join(c for c in written.translate(FOREIGN_PUNCTUATION) if c in vocab)
             if phones:
                 rows.append(dict(normalized=written, ipa=phones))
         # Keep a switch inside one decoder pass whenever it fits the acoustic context.
@@ -314,30 +379,57 @@ def shared_speaker_plan(args, router, planned, frontend, vocab):
 def combine_shared_rows(group, style, intensity):
     written = re.sub(r" +(?=[،؛؟.,;:!?…])", "", " ".join(row["normalized"] for row in group))
     phones = re.sub(r" +(?=[.,;:!?…])", "", " ".join(row["ipa"] for row in group))
-    return (written, style, intensity), dict(normalized=written, ipa=phones)
+    ezafe_breaks, offset = [], 0
+    for row in group:
+        ezafe_breaks.extend(offset + point for point in row.get("ezafe_breaks", ()))
+        offset += len(row["ipa"].replace(" ", ""))
+    return (written, style, intensity), dict(normalized=written, ipa=phones, ezafe_breaks=ezafe_breaks)
 
 
-def render_multilingual(args, router, planned, frontend, model, voice, accent, timing):
-    phrases, metadata, normalized, ipa, stats = [], [], [], [], []
-    with ForeignSpeech(router.manifest, args.foreign_python) as foreign:
-        for text, style, intensity in planned:
+def separate_voice_rows(args, turn, spans, frontend):
+    _, style, intensity = turn
+    for span, written in spoken_spans(spans):
+        if not has_spoken_content(written):
+            continue
+        if span.locale != "fa":
+            yield span, None
+            continue
+        for _, row in phonemize_plan(frontend, [(written, style, intensity)], preserve_pauses=args.preserve_pauses,
+                                     register=args.register, split_document=args.text_file is not None):
+            yield span, row
+
+
+def render_multilingual(args, router, routed, frontend, model, voice, accent, timing):
+    styles, metadata, normalized, ipa = [], [], [], []
+    clipped = 0
+
+    def render(row, style, intensity):
+        nonlocal clipped
+        wave, stats = render_expressive(
+            model, voice, {**row, "id": f"input-{len(ipa)}"}, style=style, speed=args.speed,
+            intensity=intensity, delivery=args.delivery, accent=accent,
+            accent_strength=args.accent_strength, timing=timing, timing_strength=args.timing_strength,
+            register=args.register)
+        clipped += stats["clipped_samples"]
+        normalized.append(row["normalized"])
+        ipa.append(row["ipa"])
+        return wave
+
+    def phrases(foreign):
+        for turn, spans, shared in routed:
+            text, style, intensity = turn
+            metadata.extend({"locale": span.locale, "text": span.text.strip()} for span in spans
+                            if has_spoken_content(span.text))
+            if shared:
+                for delivered, row in shared_speaker_plan(args, router, (), frontend, model.vocab,
+                                                          routed=[(turn, spans, shared)]):
+                    styles.append(style)
+                    yield render(row, style, intensity), style, delivered[0]
+                continue
             parts = []
-            spans = router.plan(text)
-            for span in spans:
-                if not has_spoken_content(span.text):
-                    continue
-                if span.locale == "fa":
-                    for _, row in phonemize_plan(
-                            frontend, [(span.text.strip(), style, intensity)], preserve_pauses=args.preserve_pauses,
-                            register=args.register, split_document=args.text_file is not None):
-                        wave, measured = render_expressive(
-                            model, voice, {**row, "id": f"input-{len(stats)}"}, style=style, speed=args.speed,
-                            intensity=intensity, delivery=args.delivery, accent=accent,
-                            accent_strength=args.accent_strength, timing=timing, timing_strength=args.timing_strength)
-                        parts.append((span, wave))
-                        stats.append(measured)
-                        normalized.append(row["normalized"])
-                        ipa.append(row["ipa"])
+            for span, row in separate_voice_rows(args, turn, spans, frontend):
+                if row is not None:
+                    parts.append((span, render(row, style, intensity)))
                 else:
                     marks = FOREIGN_TRAILING_MARKS.match(text[span.end:])
                     foreign_text = span.text
@@ -345,7 +437,6 @@ def render_multilingual(args, router, planned, frontend, model, voice, accent, t
                         foreign_text += marks[1].translate(FOREIGN_PUNCTUATION)
                     parts.append((span, foreign.render(span.locale, foreign_text, args.speed)))
                     normalized.append(span.text)
-                metadata.append({"locale": span.locale, "text": span.text.strip()})
             if not parts:
                 continue
             if any(span.locale != "fa" for span, _ in parts):
@@ -365,17 +456,15 @@ def render_multilingual(args, router, planned, frontend, model, voice, accent, t
                     layers.extend((np.zeros(round(SR * pause), dtype=np.float32), shorten_edges(part)))
                     previous = span
                 phrase = np.concatenate(layers)
-            phrases.append((phrase, style, text))
-    if not phrases:
-        raise ValueError("no readable utterances")
-    audio = join_utterances([(wave, style) for wave, style, _ in phrases], delivery=args.delivery,
-                            gaps=utterance_gaps([text for _, _, text in phrases]))
-    gain = playback_gain(audio)
-    write_wav(args.out, audio * gain, SR)
+            styles.append(style)
+            yield phrase, style, text
+
+    with ForeignSpeech(router.manifest, args.foreign_python) as foreign:
+        count, peak, gain = write_sequence(args.out, utterance_blocks(phrases(foreign), delivery=args.delivery), SR)
     return dict(normalized=" ".join(normalized), ipa=" ".join(ipa), language_spans=metadata,
-                speed=args.speed, styles=[style for _, style, _ in phrases], delivery=args.delivery,
-                register=args.register, audio_seconds=len(audio)/SR, peak=float(np.max(np.abs(audio))),
-                clipped_samples=int(np.count_nonzero(np.abs(audio * gain) >= 1)), output_gain=gain)
+                speed=args.speed, styles=styles, delivery=args.delivery, register=args.register,
+                audio_seconds=count/SR, peak=peak, clipped_samples=clipped, output_gain=gain,
+                speaker_mode="mixed" if any(shared for _, _, shared in routed) else "separate")
 
 
 def main():
@@ -402,7 +491,7 @@ def main():
     parser.add_argument("--foreign-voices", type=Path,
                         help="local voice manifest; enables language switches and inline [[locale:text]]")
     parser.add_argument("--foreign-default", default="en-US", help="locale for ambiguous Latin text")
-    parser.add_argument("--shared-speaker", action="store_true",
+    parser.add_argument("--shared-speaker", action=argparse.BooleanOptionalAction,
                         help="read Persian and English with one voice and one acoustic model")
     parser.add_argument("--foreign-python", type=Path,
                         default=Path(__file__).resolve().parents[2] / ".venv/bin/python",
@@ -411,20 +500,33 @@ def main():
     parser.add_argument("--speed", type=float, default=1.0,
                         help="speech rate from 0.5 to 2.0; 1.0 uses the model's default timing")
     args = parser.parse_args()
+    speaker_override = args.shared_speaker
+    expected_checkpoint = None
+    profile_path = None
     if args.checkpoint is None:
         phase = Path(__file__).resolve().parent
-        profile = json.loads((phase / "evaluation-selected-voice-confirmation/voice-one.json").read_text())
+        profile_path = phase / "evaluation-selected-voice-confirmation/voice-one.json"
+        profile = json.loads(profile_path.read_text(encoding="utf-8"))
         for key in ("checkpoint", "voice_file", "accent_model", "timing_model", "foreign_voices"):
             profile[key] = phase.parents[1] / profile[key]
+        expected_checkpoint = profile["checkpoint_sha256"]
         for key in ("sample_rate", "checkpoint_sha256"):
             del profile[key]
         parser.set_defaults(**profile)
         args = parser.parse_args()
+        local_files = [args.checkpoint, args.voice_file, args.accent_model, args.timing_model, args.foreign_voices]
+        if args.source == "reference":
+            local_files.extend(REFERENCE / name for name in REFERENCE_HASHES)
+        missing = [str(path) for path in local_files if path is not None and not path.is_file()]
+        if missing:
+            parser.error("install the selected narrator assets with scripts/persian_assets.py\nmissing:\n  "
+                         + "\n  ".join(missing))
     if args.shared_speaker and not args.foreign_voices:
         parser.error("--shared-speaker requires --foreign-voices for language routing")
     output = args.out.resolve()
     inputs = (args.text_file, args.dialogue, args.checkpoint, args.voice_file, args.accent_model, args.timing_model,
-              args.foreign_voices)
+              args.foreign_voices, args.foreign_python if args.foreign_voices else None,
+              profile_path, args.assets, ROOT / "models")
     try:
         router = VoiceRouter(args.foreign_voices, args.foreign_default) if args.foreign_voices else None
         if router:
@@ -432,12 +534,14 @@ def main():
         for path in inputs:
             if path is None:
                 continue
-            if path.resolve() == output or (output.exists() and path.exists() and output.samefile(path)):
-                parser.error("input files and WAV output must use different paths")
+            if (path.resolve() == output or (path.is_dir() and output.is_relative_to(path.resolve()))
+                    or (output.exists() and path.exists() and output.samefile(path))):
+                parser.error("input files and WAV output must use different paths, including model assets")
     except (ValueError, KeyError, TypeError, OSError) as error:
         parser.error(str(error))
     try:
         planned = utterances(args)
+        routed = list(routed_turns(router, planned, args.shared_speaker, require_shared=speaker_override is True)) if router else None
     except (ValueError, OSError) as error:
         parser.error(str(error))
     if not 0.5 <= args.speed <= 2.0:
@@ -450,6 +554,12 @@ def main():
         parser.error("--voice-mix values must be between zero and one")
     if args.voice_file and not any(args.voice_mix):
         parser.error("--voice-file requires a nonzero --voice-mix")
+    if expected_checkpoint:
+        try:
+            if digest(args.checkpoint) != expected_checkpoint:
+                parser.error("selected narrator checkpoint does not match the voice profile")
+        except OSError as error:
+            parser.error(str(error))
 
     torch.set_num_threads(4)
     torch.set_num_interop_threads(1)
@@ -460,48 +570,49 @@ def main():
     accent = load_accent(args.accent_model, args.device) if args.accent_model else None
     timing = load_timing(args.timing_model, args.device) if args.timing_model else None
 
-    if router and not args.shared_speaker:
+    if router and not all(shared for _, _, shared in routed):
         try:
-            result = render_multilingual(args, router, planned, frontend, model, voice, accent, timing)
+            result = render_multilingual(args, router, routed, frontend, model, voice, accent, timing)
         except (ValueError, OSError) as error:
             parser.error(str(error))
         print(json.dumps(result, ensure_ascii=False))
         return
 
-    timings = []
-    repeats = 4 if len(planned) == 1 and not args.shared_speaker else 1
-    for repeat in range(repeats):
-        start = time.perf_counter()
-        try:
-            delivered = (list(shared_speaker_plan(args, router, planned, frontend, model.vocab))
-                         if args.shared_speaker else
-                         list(phonemize_plan(frontend, planned, preserve_pauses=args.preserve_pauses,
-                                             register=args.register, split_document=args.text_file is not None)))
-            if not delivered:
-                raise ValueError("no readable utterances")
-        except ValueError as error:
-            parser.error(str(error))
-        phonemized = time.perf_counter()
-        actual, rows = zip(*delivered, strict=True)
-        rendered = [render_expressive(model, voice, {**row, "id": f"input-{i}"}, style=style,
-                                      speed=args.speed, intensity=intensity, delivery=args.delivery,
-                                      accent=accent, accent_strength=args.accent_strength,
-                                      timing=timing, timing_strength=args.timing_strength)
-                    for i, (row, (_, style, intensity)) in enumerate(zip(rows, actual, strict=True))]
-        audio = join_utterances([(item[0], turn[1]) for item, turn in zip(rendered, actual, strict=True)],
-                                delivery=args.delivery, gaps=utterance_gaps([turn[0] for turn in actual]))
-        if repeat or repeats == 1:
-            timings.append(dict(phonemization_s=phonemized-start,
-                                acoustic_s=sum(stats["load_free_s"] for _, stats in rendered),
-                                total_s=time.perf_counter()-start))
-    gain = playback_gain(audio)
-    write_wav(args.out, audio * gain, SR)
-    print(json.dumps(dict(normalized=" ".join(row["normalized"] for row in rows),
-                          ipa=" ".join(row["ipa"] for row in rows), speed=args.speed,
-                          styles=[turn[1] for turn in actual], delivery=args.delivery, register=args.register,
-                          audio_seconds=len(audio)/SR,
-                          peak=max(stats["peak"] for _, stats in rendered),
-                          clipped_samples=sum(stats["clipped_samples"] for _, stats in rendered), output_gain=gain,
+    start = time.perf_counter()
+    phonemization_s = 0.0
+    normalized, ipa, styles, measurements = [], [], [], []
+
+    def phrases():
+        nonlocal phonemization_s
+        delivered = (shared_speaker_plan(args, router, planned, frontend, model.vocab, routed=routed)
+                     if args.shared_speaker else
+                     phonemize_plan(frontend, planned, preserve_pauses=args.preserve_pauses,
+                                    register=args.register, split_document=args.text_file is not None))
+        started = time.perf_counter()
+        for i, ((text, style, intensity), row) in enumerate(delivered):
+            phonemization_s += time.perf_counter() - started
+            audio, stats = render_expressive(
+                model, voice, {**row, "id": f"input-{i}"}, style=style, speed=args.speed, intensity=intensity,
+                delivery=args.delivery, accent=accent, accent_strength=args.accent_strength,
+                timing=timing, timing_strength=args.timing_strength, register=args.register)
+            normalized.append(row["normalized"])
+            ipa.append(row["ipa"])
+            styles.append(style)
+            measurements.append(stats)
+            yield audio, style, text
+            started = time.perf_counter()
+
+    try:
+        count, _, gain = write_sequence(args.out, utterance_blocks(phrases(), delivery=args.delivery), SR)
+    except (ValueError, OSError) as error:
+        parser.error(str(error))
+    timings = [dict(phonemization_s=phonemization_s,
+                    acoustic_s=sum(stats["load_free_s"] for stats in measurements),
+                    total_s=time.perf_counter()-start)]
+    print(json.dumps(dict(normalized=" ".join(normalized), ipa=" ".join(ipa), speed=args.speed,
+                          styles=styles, delivery=args.delivery, register=args.register, audio_seconds=count/SR,
+                          peak=max(stats["peak"] for stats in measurements),
+                          clipped_samples=sum(stats["clipped_samples"] for stats in measurements), output_gain=gain,
                           timings=timings, **({"speaker_mode": "shared"} if args.shared_speaker else {})),
                      ensure_ascii=False))
 

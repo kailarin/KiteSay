@@ -3,5 +3,4 @@
 !bench/
 !bench/run_bench.py
 !bench/prompts.json
-!models/
-!models/**
+!bench/model-sha256.json

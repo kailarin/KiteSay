@@ -367,8 +367,13 @@ class Reader:
                     token = ")"
                 elif token == "√":
                     if self.peek() == "{":
-                        word = self.group(self.take()[1])
-                        word = f"جذر {word}" if word else None
+                        start = self.index
+                        radicand = self.operand()
+                        word = None
+                        if radicand:
+                            word = f"جذرِ {radicand}"
+                            if self.index - start > 3:
+                                word += " پایان جذر"
                         token = ")"
                     else:
                         word = "جذر"

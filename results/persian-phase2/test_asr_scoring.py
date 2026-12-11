@@ -1,0 +1,30 @@
+from unittest import TestCase
+
+from asr_scoring import recognition_scores, spacing_edits
+
+
+class RecognitionScoringTests(TestCase):
+    def test_marked_letter_name_matches_the_standalone_latin_letter(self):
+        score = recognition_scores("اِکس مساوی دو است", "X مساوی دو است")
+        self.assertEqual(score["word_edits"], 1)
+        self.assertEqual(score["spacing_word_edits"], 0)
+        self.assertGreater(recognition_scores("اِکس مساوی دو است", "X-ray مساوی دو است")["spacing_word_edits"], 0)
+
+    def test_spacing_does_not_count_as_recognition_error(self):
+        score = recognition_scores("می‌روم و کتاب‌ها را می‌خوانم", "میروم و کتابها را میخوانم")
+        self.assertEqual(score["word_edits"], 6)
+        self.assertEqual(score["spacing_word_edits"], 0)
+        self.assertEqual(spacing_edits("از نو شت".split(), "ازنوشت".split()), 0)
+
+    def test_lexical_difference_is_preserved_when_spacing_changes(self):
+        score = recognition_scores("آن کتاب‌ها را می‌خوانم", "آن دفترها را میخوانم")
+        self.assertEqual(score["spacing_word_edits"], 2)
+        self.assertGreater(score["normalized_char_edits"], 0)
+
+    def test_digits_and_case_are_normalized_without_losing_a_sign(self):
+        words = {12: "دوازده"}
+        reference = "Save مبلغ منفی دوازده دلار"
+        score = recognition_scores(reference, "save مبلغ −١٢ دلار", cardinal=words.__getitem__)
+        self.assertEqual(score["normalized_word_edits"], 0)
+        wrong_sign = recognition_scores(reference, "save مبلغ ١٢ دلار", cardinal=words.__getitem__)
+        self.assertEqual(wrong_sign["spacing_word_edits"], 1)

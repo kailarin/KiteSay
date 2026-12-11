@@ -1,11 +1,13 @@
 import argparse
 import csv
+from hashlib import sha256
 import json
 import re
 import sys
 import time
 from collections import Counter
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 
 import numpy as np
 import torch
@@ -25,7 +27,21 @@ PHASE1 = OUT.parent / "persian-phase1"
 SR = 24000
 FRAME = 600
 MARKS = frozenset(' ;:,.!?—…“”"()ˈˌː')
-FRONTEND_VERSION = 20
+FRONTEND_VERSION = 29
+
+
+def phone_boundaries(ipa):
+    """Map non-space offsets to the positions of word spaces in the sequence."""
+    offset = 0
+    boundaries = {}
+    for index, phone in enumerate(ipa):
+        if phone == " ":
+            boundaries[offset] = index
+        else:
+            offset += 1
+    return boundaries
+
+
 STRIP_RETRY_MARKS = str.maketrans("", "", "".join(EXPLICIT_MARKS))
 EZAFE_CONTEXT = " واژه."
 EZAFE_CONTEXT_IPA = re.compile(r" ?vɒ[ʒ;]e(?:je)?\.?$")
@@ -53,15 +69,36 @@ def load_csv(path):
 
 
 def save_json(path, data):
-    temporary = path.with_suffix(path.suffix + ".part")
-    temporary.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    temporary.replace(path)
+    with NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False) as stream:
+        temporary = Path(stream.name)
+        try:
+            json.dump(data, stream, ensure_ascii=False, indent=2)
+            stream.write("\n")
+            stream.close()
+            temporary.replace(path)
+        finally:
+            temporary.unlink(missing_ok=True)
+
+
+def file_revision(path):
+    info = path.stat()
+    return [info.st_size, info.st_mtime_ns]
+
+
+def asset_revision(paths):
+    files = {}
+    for path in paths:
+        entries = path.rglob("*") if path.is_dir() else (path,)
+        for entry in entries:
+            if entry.is_file() and "__pycache__" not in entry.parts:
+                files[str(entry.resolve())] = file_revision(entry)
+    return files
 
 
 class PersianFrontend:
     def __init__(self, assets, device):
         sys.path.insert(0, str(assets / "ava/package"))
-        from ava_tts.frontend import validate_phonemes
+        from ava_tts.frontend import repair_ge2pe_with_text, validate_phonemes
         from ava_tts.g2p import ensure_model
         from ava_tts.pronunciation import apply_lexicon, load_lexicon
         from ava_tts.text import normalize_persian, number_to_ordinal, number_to_words
@@ -76,6 +113,7 @@ class PersianFrontend:
         self.cardinal = number_to_words
         self.ordinal = number_to_ordinal
         self.validate = validate_phonemes
+        self.resolve_ezafe = repair_ge2pe_with_text
         self.apply = apply_lexicon
 
     def normalize(self, text, *, spoken=True):
@@ -97,13 +135,14 @@ class PersianFrontend:
     def predict(self, normalized, preserve_pauses, generation_options):
         if not normalized:
             return []
+        model_options = {key: value for key, value in generation_options.items() if key != "separate_ezafe"}
         spoken = [pronunciation_prompt(text) for text in normalized]
-        raw = self.decode(spoken, generation_options)
+        raw = self.decode(spoken, model_options)
         mismatches = [unmatched_marked_words(text, phones) for text, phones in zip(normalized, raw, strict=True)]
         retry = [i for i, misses in enumerate(mismatches) if misses != []]
         recovered = {}
         if retry:
-            alternate = self.decode([spoken[i].translate(STRIP_RETRY_MARKS) for i in retry], generation_options)
+            alternate = self.decode([spoken[i].translate(STRIP_RETRY_MARKS) for i in retry], model_options)
             recovered = dict(zip(retry, alternate, strict=True))
         records = []
         for i, (text, phonemes) in enumerate(zip(normalized, raw, strict=True)):
@@ -113,11 +152,23 @@ class PersianFrontend:
             restored = restore_spelling(text, candidate, preserve_pauses=preserve_pauses)
             ipa = self.apply(text, restored, self.lexicon).phonemes if restored != phonemes else original
             corrections = ["written-pronunciation"] if ipa != original else []
+            ezafe_breaks = []
+            if generation_options.get("separate_ezafe") and text not in self.lexicon["full_text_overrides"]:
+                resolved = self.resolve_ezafe(text, restored)
+                # The zero-width marker survives the word join and is stripped by the phoneme converter.
+                separated = re.sub(r"(?<=e)1(?=\s)", "1\u200c", resolved)
+                if separated != resolved:
+                    clear = self.apply(text, separated, self.lexicon).phonemes
+                    if clear != ipa and clear.replace(" ", "") == ipa.replace(" ", "") and len(clear) <= 510:
+                        ezafe_breaks = sorted(phone_boundaries(clear).keys() - phone_boundaries(ipa).keys())
+                        ipa = clear
+                        corrections.append("separate-ezafe-words")
             terminal = text[-1:].translate(str.maketrans({"؟": "?"}))
             if terminal in {".", "?", "!"} and not ipa.endswith((".", "?", "!")):
                 ipa += terminal
                 corrections.append("restore-terminal-punctuation")
-            records.append(dict(ge2pe=phonemes, ipa=ipa, ipa_before_corrections=original, corrections=corrections))
+            records.append(dict(ge2pe=phonemes, ipa=ipa, ipa_before_corrections=original, corrections=corrections,
+                                ezafe_breaks=ezafe_breaks))
         repeated = [i for i, (text, row) in enumerate(zip(normalized, records, strict=True))
                     if unexpected_repetition(text, row["ipa"])]
         if repeated and generation_options.get("no_repeat_ngram_size") != 5:
@@ -142,6 +193,7 @@ class PersianFrontend:
             ipa, removed = pattern.subn("", row["ipa"])
             if removed and 0 < len(ipa) <= 2 * len(chunk):
                 return {**row, "ipa": ipa, "ge2pe": row["ge2pe"].rsplit(" ", 1)[0],
+                        "ezafe_breaks": [point for point in row.get("ezafe_breaks", ()) if point in phone_boundaries(ipa)],
                         "ipa_before_corrections": pattern.sub("", row["ipa_before_corrections"])}
             return None
 
@@ -212,6 +264,7 @@ class PersianFrontend:
         records = []
         for text, plan in requests:
             phones_out, raw_out, original_out, corrections = [], [], [], []
+            ezafe_breaks = []
             anchored = 0
             repetition_error = False
             for chunk, phones, context in plan:
@@ -223,6 +276,9 @@ class PersianFrontend:
                     part = next(decoded)
                     if context:
                         part = self.recover_ezafe(chunk, part, preserve_pauses, generation_options)
+                    if part.get("ezafe_breaks"):
+                        offset = sum(len(segment.replace(" ", "")) for segment in phones_out)
+                        ezafe_breaks.extend(offset + point for point in part["ezafe_breaks"])
                     phones_out.append(part["ipa"])
                     raw_out.append(part["ge2pe"])
                     original_out.append(part["ipa_before_corrections"])
@@ -236,7 +292,8 @@ class PersianFrontend:
             unknown = sorted(set(ipa) - self.vocab.keys())
             record = dict(normalized=text, ge2pe=" ".join(raw_out), ipa=ipa, unknown=unknown,
                           frontend_version=FRONTEND_VERSION, ipa_before_corrections=" ".join(original_out),
-                          corrections=list(dict.fromkeys(corrections)), structured_spans=anchored)
+                          corrections=list(dict.fromkeys(corrections)), structured_spans=anchored,
+                          ezafe_breaks=ezafe_breaks)
             try:
                 record["ipa"] = self.validate(ipa, self.vocab)
                 if repetition_error:
@@ -337,21 +394,28 @@ class AcousticAligner:
 
     @torch.inference_mode()
     def batch(self, rows):
-        signals, lengths = [], []
-        for row in rows:
-            samples = read_audio(ROOT / row["wav"], SR)
+        signals, lengths, available = [], [], []
+        outputs = [{} for _ in rows]
+        for index, row in enumerate(rows):
+            try:
+                samples = read_audio(ROOT / row["wav"], SR)
+            except (OSError, ValueError, RuntimeError) as error:
+                outputs[index]["alignment_error"] = str(error)
+                continue
+            available.append(index)
             signals.append(resample_poly(samples, 2, 3))
             lengths.append(round(len(samples) / FRAME))
+        if not available:
+            return outputs
         features = self.feature(signals, sampling_rate=16000, padding=True,
                                 return_attention_mask=True, return_tensors="pt").to(self.device)
         log_probs = self.model(**features).logits.float().log_softmax(-1).cpu().numpy()
         n_frames = self.model._get_feat_extract_output_lengths(torch.tensor([len(s) for s in signals])).tolist()
-        outputs = []
-        for row, scores, n, frames in zip(rows, log_probs, n_frames, lengths):
+        for index, scores, n, frames in zip(available, log_probs, n_frames, lengths, strict=True):
             scores = scores[:n]
-            result = {}
+            result = outputs[index]
             try:
-                phones = row["ipa"]
+                phones = rows[index]["ipa"]
                 tokens, positions, aliases = tokenize_phones(phones, self.vocab)
                 hits, score = force_align(scores, tokens, self.blank)
                 _, reversed_score = force_align(scores, tokens[::-1], self.blank)
@@ -364,7 +428,6 @@ class AcousticAligner:
                               alias_counts=aliases)
             except ValueError as error:
                 result["alignment_error"] = str(error)
-            outputs.append(result)
         return outputs
 
 
@@ -410,7 +473,9 @@ def expanded_rows(metadata):
             article = match[1]
             if article in heldout_articles or entry["text"] in heldout_texts:
                 continue
-            wav = (metadata.parent / "wavs" / f"{uid}.wav").relative_to(ROOT)
+            wav = metadata.parent / "wavs" / f"{uid}.wav"
+            if wav.is_relative_to(ROOT):
+                wav = wav.relative_to(ROOT)
             rows.append(dict(id=uid, article=article, text=entry["text"], split="train",
                              pilot="", seconds=float(entry["seconds"]), wav=str(wav)))
     return rows + heldout
@@ -428,26 +493,38 @@ def run(args):
     metadata = getattr(args, "metadata", None)
     label = args.label if metadata else "pilot" if args.pilot else "full"
     rows = expanded_rows(metadata) if metadata else make_rows(args.pilot)
+    frontend_revision = asset_revision((args.assets / "ava", args.assets / "base/config.json", ROOT / "lexicons/fa"))
+    alignment_revision = asset_revision((args.assets / "align",))
+    versions = {"frontend_version": FRONTEND_VERSION, "frontend_assets": frontend_revision,
+                "alignment_assets": alignment_revision}
+    cache_version = sha256(json.dumps(versions, sort_keys=True).encode()).hexdigest()
     previous = {}
     if not args.pilot:
-        for name in ("pilot.json", f"{label}-frontend.json", f"{label}-progress.json", f"{label}.json"):
-            if name == "full.json" and not metadata:
-                continue
+        for name in (f"{label}-frontend.json", f"{label}.json", f"{label}-progress.json"):
             path = OUT / name
             if path.exists():
-                previous.update({row["id"]: row for row in json.loads(path.read_text())})
+                previous.update({row["id"]: row for row in json.loads(path.read_text())
+                                 if row.get("cache_version") == cache_version and "ipa" in row})
     for row in rows:
+        if row["wav"]:
+            try:
+                row["wav_revision"] = file_revision(ROOT / row["wav"])
+            except OSError:
+                row["wav_revision"] = None
         cached = previous.get(row["id"])
         if (cached and cached.get("frontend_version") == FRONTEND_VERSION
+                and "frontend_error" not in cached and "alignment_error" not in cached
                 and cached["text"] == row["text"] and cached["split"] == row["split"]
-                and cached["wav"] == row["wav"] and cached.get("seconds") == row.get("seconds")):
+                and cached["wav"] == row["wav"] and cached.get("seconds") == row.get("seconds")
+                and cached.get("wav_revision") == row.get("wav_revision") and cached.get("pilot") == row.get("pilot")):
             row.update(cached)
     pending = sorted((row for row in rows if "ipa" not in row), key=lambda row: len(row["text"]))
     if pending:
         frontend = PersianFrontend(args.assets, args.device)
         for index, batch in enumerate(batches(pending, args.batch_size), 1):
-            for row, result in zip(batch, frontend.batch([row["text"] for row in batch])):
+            for row, result in zip(batch, frontend.batch([row["text"] for row in batch]), strict=True):
                 row.update(result)
+                row["cache_version"] = cache_version
             if index % 10 == 0:
                 print("phonemized", min(index * args.batch_size, len(pending)), "of", len(pending), flush=True)
             if metadata and index % 100 == 0:
@@ -461,7 +538,7 @@ def run(args):
     if pending:
         aligner = AcousticAligner(args.assets / "align", args.device)
         for index, batch in enumerate(batches(pending, args.batch_size), 1):
-            for row, result in zip(batch, aligner.batch(batch)):
+            for row, result in zip(batch, aligner.batch(batch), strict=True):
                 row.update(result)
             if index % 10 == 0:
                 print("aligned", min(index * args.batch_size, len(pending)), "of", len(pending), flush=True)

@@ -26,10 +26,10 @@
   {"id":"x03","split":"contrast","text":"امروز زنگِ ساعت هفت به صدا درآمد.","reference_ipa":"ʔemɾuz zænɡesɒʔætehæft be sedɒ dæɾɒmæd."},
   {"id":"x04","split":"contrast","text":"شهلا ساعت نه رفت.","reference_ipa":"ʃæhlɒ sɒʔætenoh ɾæft.",
    "acceptable_ipa":["ʃæhlɒ sɒʔæt noh ɾæft."]},
-  {"id":"x05","split":"contrast","text":"عینکِ بنفش افتاد.","reference_ipa":"ʔejnæke bænafʃ ʔoftɒd.",
-   "acceptable_ipa":["ʔejnækebænafʃ ʔoftɒd."]},
+  {"id":"x05","split":"contrast","text":"عینکِ بنفش افتاد.","reference_ipa":"ʔejnæke bænæfʃ ʔoftɒd."},
   {"id":"x06","split":"contrast","text":"پیراهن زرد بود.","reference_ipa":"piɾɒhæn zæɾd bud."},
   {"id":"x07","split":"contrast","text":"پرسید «کدوم بهتره؟» و دوباره نشست.","reference_ipa":"poɾsid kodum behtæɾe? væ dobɒɾe neʃæst.",
+   "acceptable_ipa":["poɾsid kodum behtæɾe? ʔo dobɒɾe neʃæst."],
    "styles":["conversational","wh-question","conversational"]},
   {"id":"x08","split":"contrast","text":"آن‌طرفِ میدان بایست.","reference_ipa":"ʔɒntæɾæfemejdɒn bɒjist."}
 ]

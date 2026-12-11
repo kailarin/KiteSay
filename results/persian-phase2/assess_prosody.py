@@ -159,7 +159,7 @@ def run(args):
             audio, stats = render_expressive(model, voice, row, style=row["style"], speed=profile["speed"],
                                              intensity=intensity, delivery=args.delivery, accent=accent,
                                              accent_strength=args.accent_strength, timing=timing,
-                                             timing_strength=args.timing_strength)
+                                             timing_strength=args.timing_strength, register=args.register)
             path = output / f"{row['id']}.wav"
             decoded = write_wav(path, audio * playback_gain(audio), SR)
             result = row_result(recognizer, row, group, decoded, stats, path)

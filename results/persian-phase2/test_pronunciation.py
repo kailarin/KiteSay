@@ -101,6 +101,55 @@ class PronunciationChecks(unittest.TestCase):
         self.assertEqual(restore_spelling("این مرد؟", "@in mord@"), "@in mord؟")
         self.assertEqual(restore_spelling("کَرَم دوست ماست.", "kereme1 duste1 mast"), "k/r/me1 duste1 mast.")
 
+    def test_motion_verb_and_sweeping_homograph(self):
+        cases = (
+            ("خودم رفتم و باهاش حرف زدم.", "xod/m roft/m v/ bah/$ h/rf z/d/m",
+             "xod/m r/ft/m v/ bah/$ h/rf z/d/m."),
+            ("هنوز نرفتم، صبر کن.", "h/nuz n/roft/m s/br kon", "h/nuz n/r/ft/m, s/br kon."),
+            ("نمی‌رفتم.", "nemiroft/m", "nemir/ft/m."),
+            ("حیاط را رفتم.", "h/yat ra roft/m", "h/yat ra roft/m."),
+            ("رُفت و روب", "roft v/ rub", "roft v/ rub"),
+            ("رفت و رو", "roft v/ ru", "roft v/ ru"),
+            ("روفتن", "ruft/n", "ruft/n"),
+            ("پیشرفتم", "pi$r/ft/m", "pi$r/ft/m"),
+        )
+        for text, raw, expected in cases:
+            with self.subTest(text=text):
+                self.assertEqual(restore_spelling(text, raw, preserve_pauses=True), expected)
+
+    def test_motion_reading_survives_an_inserted_preposition(self):
+        text = "با عجله رفتم و بعد اومدم سمتت."
+        raw = "ba @/j/le roft/m v/ b/@d @/z @um/d/m sem/t/t"
+        self.assertEqual(restore_spelling(text, raw), "ba @/j/le r/ft/m v/ b/@d @um/d/m sem/t/t.")
+        text = "بعد از اومدنم دیدم."
+        raw = "b/@d @/z @um/d/n/m did/m"
+        self.assertEqual(restore_spelling(text, raw), raw + ".")
+
+    def test_after_then_does_not_invent_a_preposition_before_soraq(self):
+        raw = "v/ b/@d @/z soraqe1 kar/$ r/ft"
+        self.assertEqual(restore_spelling("و بعد سراغ کارش رفت.", raw), "v/ b/@d soraqe1 kar/$ r/ft.")
+        self.assertEqual(restore_spelling("بعد از سراغ گرفتن رفت.", "b/@d @/z soraq gereft/n r/ft"),
+                         "b/@d @/z soraq gereft/n r/ft.")
+
+    def test_converter_has_the_active_participle_vowel_in_device_context(self):
+        self.assertEqual(restore_spelling("دو سوی مبدل", "do suye1 mob/dd/l"), "do suye1 mob/ddel")
+        self.assertEqual(restore_spelling("مبدل حرارتی", "mob/dd/le1 h/r/r/ti"), "mob/ddele1 h/r/r/ti")
+        self.assertEqual(restore_spelling("به بخار مبدل شد.", "be boxar mob/dd/l $od"), "be boxar mob/dd/l $od.")
+
+    def test_open_and_closed_are_predicates_before_a_conjunction(self):
+        raw = "d/re1 xaneye1 h/msayeye1 baz bud v/ z/ng @/z kar @oftade bud"
+        self.assertEqual(restore_spelling("درِ خانهٔ همسایه باز بود و زنگ از کار افتاده بود.", raw),
+                         "d/re1 xaneye1 h/msaye‌ baz bud v/ z/ng @/z kar @oftade bud.")
+        self.assertEqual(restore_spelling("درِ باز را بست.", "d/re1 baz ra b/st"), "d/re1 baz ra b/st.")
+
+    def test_location_does_not_take_ezafe_before_a_first_person_verb(self):
+        self.assertEqual(restore_spelling("کنار پل برگشتم پیشش.", "kenareye1 pole1 b/rg/$t/m pishe$"),
+                         "kenare1 pol b/rg/$t/m pishe$.")
+        self.assertEqual(restore_spelling("نظر مردم عوض شد.", "n/z/re1 m/rdom @/v/z $od"),
+                         "n/z/re1 m/rdom @/v/z $od.")
+        self.assertEqual(restore_spelling("توی ایستگاه برگشتم پیشش.", "tuye @istgahe1 b/rg/$t/m pishe$"),
+                         "tuye @istgah b/rg/$t/m pishe$.")
+
     def test_unmatched_stem_and_split_are_left_intact(self):
         self.assertEqual(restore_spelling("دِل", "delb/r"), "delb/r")
         self.assertEqual(restore_spelling("دِل پرنده", "del o p/r/nde"), "del o p/r/nde")
@@ -141,6 +190,30 @@ class PronunciationChecks(unittest.TestCase):
                          "$ire1 j/ng/l te$ne @/st.")
         self.assertEqual(restore_spelling("روی میز گذاشته بودند.", "ruye1 mize1 goza$te bud/nd"),
                          "ruye1 miz goza$te bud/nd.")
+
+    def test_locative_predicate_preserves_only_the_written_links(self):
+        self.assertEqual(
+            restore_spelling("ترانسِ جریان نزدیک رله است.", "teranse1 j/ryane1 n/zdike1 r/le @/st"),
+            "teranse1 j/ryan n/zdike1 r/le @/st.",
+        )
+        self.assertEqual(
+            restore_spelling("خانهٔ کنارِ رود روشن است.", "xaneye1 kenare1 rud ro$/n @/st"),
+            "xaneye1 kenare1 rud ro$/n @/st.",
+        )
+        self.assertEqual(restore_spelling("امروز بازار شلوغ بود.", "@emruz bazare1 $oluq bud"),
+                         "@emruz bazar $oluq bud.")
+
+    def test_lexical_repair_preserves_consonants_vowels_and_one_ezafe(self):
+        examples = (
+            ("گزارش را بخوان.", "go/re$ ra bexan", "gozare$ ra bexan."),
+            ("تدارکات باشگاه", "t/darkate1 ba$gah", "t/darokate1 ba$gah"),
+            ("دربارهٔ کتاب", "d/rbareyeye1 ketab", "d/rbareye1 ketab"),
+            ("برای بررسی", "b/rayeye1 b/rresi", "b/raye1 b/rresi"),
+            ("شروع برنامه", "$oruye1@ye b/rname", "$oru@e1 b/rname"),
+        )
+        for text, observed, expected in examples:
+            with self.subTest(text=text):
+                self.assertEqual(restore_spelling(text, observed), expected)
 
     def test_duration_of_a_comparative_follows_its_subject_without_ezafe(self):
         self.assertEqual(restore_spelling("قطار یک ساعت دیرتر رسید.",
@@ -197,6 +270,52 @@ class PersianPronunciationIntegration(unittest.TestCase):
 
         torch.set_num_threads(4)
         cls.frontend = PersianFrontend(Path(os.environ["PERSIAN_TTS_ASSETS"]), "cpu")
+
+    def test_clear_delivery_keeps_ezafe_vowels_and_restores_word_boundaries(self):
+        text = "موجب بی‌هویتی و مشکلات فرهنگی و اجتماعی خواهد شد."
+        joined = phonemize_for_delivery(self.frontend, text, preserve_pauses=True, register="colloquial")
+        clear = phonemize_for_delivery(self.frontend, text, preserve_pauses=True, register="colloquial-clear")
+        self.assertIn("moʤebebihovijjæti", joined["ipa"])
+        self.assertIn("moʤebe bihovijjæti", clear["ipa"])
+        self.assertEqual(joined["ipa"].replace(" ", ""), clear["ipa"].replace(" ", ""))
+        self.assertEqual(joined["ezafe_breaks"], [])
+        self.assertIn(len("moʤebe"), clear["ezafe_breaks"])
+
+    def test_signed_amount_subtraction_and_short_clock(self):
+        examples = (
+            ("مبلغ –۵۰۰ دلار است.", "منفی پانصد دلار", "mænfi pɒnsæd dolɒɾ"),
+            ("حاصل ۲۰-۳-۲ را بخوان.", "بیست منهای سه منهای دو", "bist mænhɒje se mænhɒje do"),
+            ("جلسه ساعت ۸:۵ شروع می‌شود.", "ساعت هشت و پنج دقیقه", "hæʃt"),
+        )
+        for text, spoken, phones in examples:
+            with self.subTest(text=text):
+                row = phonemize_for_delivery(self.frontend, text, preserve_pauses=True, register="verbatim")
+                self.assertIn(spoken, row["normalized"])
+                self.assertIn(phones, row["ipa"])
+
+    def test_colloquial_home_keeps_its_vowel_with_a_clitic(self):
+        row = phonemize_for_delivery(self.frontend, "من اون موقع خونه‌ام.",
+                                     preserve_pauses=True, register="colloquial")
+        self.assertRegex(row["ipa"], r"xune(?:ʔ)?æm")
+
+    def test_isolated_persian_letter_gets_a_readable_name(self):
+        row = phonemize_for_delivery(self.frontend, "ص.", preserve_pauses=True, register="colloquial")
+        self.assertEqual(row["normalized"], "صاد.")
+        self.assertEqual(row["ipa"], "sɒd.")
+
+    def test_numeric_forms_keep_every_digit_and_sign(self):
+        cases = (
+            ("مقدار ۱٬۲۳۴۵ ثبت شد.", "یک دو سه چهار پنج", "jek do se ʧæhɒɾ pænʤ"),
+            ("دما -5-2 درجه است.", "منفی پنج تا دو", "mænfi pænʤ tɒ do"),
+            ("عدد ⅓ است.", "یک سوم", "jek sevvom"),
+            ("جلسه ساعت ۲۵:۳۰:۰۰ است.", "بیست و پنج دونقطه سی دونقطه صفر", "donoɣte si donoɣte"),
+            ("کد 0xFF را ثبت کن.", "مبنای شانزده، اِف اِف", "ʃɒnzdæh, ʔef ʔef"),
+        )
+        for text, written, phones in cases:
+            with self.subTest(text=text):
+                row = phonemize_for_delivery(self.frontend, text, preserve_pauses=True, register="colloquial")
+                self.assertIn(written, row["normalized"])
+                self.assertIn(phones, row["ipa"])
 
     def test_linked_nouns_and_separate_subjects_on_synthesis_path(self):
         cases = (
@@ -360,6 +479,8 @@ class PersianPronunciationIntegration(unittest.TestCase):
              "ʔenteɡɾɒl ʔæz do tɒ ʧæhɒɾ ʔeks be tævɒn do di ʔeks"),
             (r"بخوان \(\sqrt[۳]{۸}\) چند می‌شود؟",
              "ریشهٔ مرتبهٔ سه از هشت", "ɾiʃeje moɾtæbeje se ʔæz hæʃt"),
+            (r"حاصل $\sqrt{25}$ را بخوان.", "جذرِ بیست و پنج", "ʤæzɾe bist o pænʤ"),
+            (r"حاصل $\sqrt{2+7}$ را بخوان.", "جذرِ دو به علاوه هفت پایان جذر", "ʤæzɾe do"),
             ("فرمول d²y/dx² را بخوان.", "مشتق مرتبهٔ دو وای نسبت به اِکس",
              "moʃtæɣ moɾtæbeje do vɒj nesbæt be ʔeks"),
             ("شتاب a=۹٫۸ m/s² ثبت شد.", "اِی مساوی نه ممیز هشت متر بر مجذور ثانیه",

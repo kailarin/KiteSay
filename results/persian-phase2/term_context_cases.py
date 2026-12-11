@@ -68,7 +68,7 @@ def single_term_cases(term, other, domain_frame, cycle, value, cardinal):
         ("clock", f"{left}ساعت ۱۶:{minute:02d}، اصطلاح «{name}» روی صفحه ظاهر شد.",
          (f"ساعت شانزده و {cardinal(minute)} دقیقه", spoken), name),
         ("formula", fr"{left}در مثالِ «{name}» رابطهٔ $x = \sqrt{{{value}}}$ آمده است.",
-         (spoken, f"جذر آکولاد باز {amount} آکولاد بسته"), name),
+         (spoken, f"جذر {amount}"), name),
         ("operation", f"{left}ویراستار کنار «{name}» حاصلِ {value}−{value + 11} را نوشت.",
          (spoken, f"{amount} منهای {second}"), name),
         ("code", f"{left}کنار برچسب «{name}» شرط `x != {value}` را هم بخوان.",

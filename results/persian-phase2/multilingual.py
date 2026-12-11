@@ -1,5 +1,6 @@
 """Plan and render local language switches in Persian speech."""
 
+from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeout
 from dataclasses import dataclass
 from functools import lru_cache
 import base64
@@ -16,17 +17,24 @@ import regex
 from scipy.signal import resample_poly
 
 from audio_io import validate_audio
-from spoken_text import DELIMITED_MATH, DIGITS, TOKEN, notation_tokens, url_spans
+from spoken_text import DELIMITED_MATH, DIGITS, TOKEN, inline_tags, notation_tokens, url_spans
 from programming_reading import code_regions
 
 LOCALE = r"[a-z]{2,3}(?:-[A-Z]{2}|-[0-9]{3})?"
 LANGUAGE_TAG = re.compile(rf"\[\[(?P<locale>{LOCALE}):(?P<text>[^\[\]\n]+)\]\]")
+TAG_START = re.compile(r"\[\[[a-z]{2,3}(?:-|:)", re.I)
+ASCII_QUANTITY = r"[+-]?[0-9]+(?:[.,][0-9]+)*"
+NUMERIC_BRIDGE = re.compile(rf"[ \t]+{ASCII_QUANTITY}[ \t]+")
+NUMERIC_PREFIX = re.compile(rf"[ \t]*{ASCII_QUANTITY}[ \t]+")
+NUMERIC_SUFFIX = re.compile(rf"[ \t]+{ASCII_QUANTITY}(?=[ \t.?!,;:]*$)")
+ENGLISH_NUMERIC_MARKS = str.maketrans("٫٬", ".,")
+DOTTED_ACRONYM = r"(?<!\w)(?:[A-Z]\.){2,}"
 SCRIPT_SETS = (
     r"\p{Latin}", r"\p{Arabic}", r"\p{Cyrillic}", r"\p{Greek}", r"\p{Devanagari}",
     r"\p{Han}\p{Hiragana}\p{Katakana}", r"\p{Hangul}", r"\p{Georgian}", r"\p{Malayalam}",
     r"\p{Hebrew}", r"\p{Armenian}", r"\p{Thai}", r"\p{Tamil}", r"\p{Bengali}",
 )
-WORD = regex.compile("|".join(
+WORD = regex.compile(DOTTED_ACRONYM + "|" + "|".join(
     rf"[{script}][{script}\p{{M}}\u200c]*(?:[-'’][{script}][{script}\p{{M}}\u200c]*)*"
     for script in SCRIPT_SETS
 ))
@@ -38,7 +46,7 @@ HINT = re.compile(r"(?:به\s+(?:زبان\s+)?|(?:واژه[ٔ‌ی]*|عبارت|
                   r"چکی|دانمارکی|فنلاندی|نروژی|رومانیایی|کاتالان|باسکی|مجاری|ایسلندی|قزاقی|کردی|"
                   r"لتونیایی|لیتوانیایی|استونیایی|ولزی|مالایالام|نپالی|صربی|کرواتی|بلغاری|آلبانیایی|"
                   r"اسلواکی|اسلوونیایی|لوکزامبورگی|سواحیلی)"
-                  r"[ \t:：،«“\"«]*$")
+                  r"""[ \t:：،«“„‘"'(\[（［—–-]*$""")
 HINT_CODES = dict(zip(
     "انگلیسی فرانسوی آلمانی اسپانیایی پرتغالی ایتالیایی عربی روسی اوکراینی ترکی چینی هندی اردو هلندی "
     "لهستانی ویتنامی یونانی سوئدی اندونزیایی گرجی ژاپنی کره‌ای عبری "
@@ -74,6 +82,7 @@ ENGLISH_LETTERS = dict(zip("abcdefghijklmnopqrstuvwxyz", (
     "ay", "bee", "cee", "dee", "ee", "eff", "gee", "aitch", "eye", "jay", "kay", "ell", "em",
     "en", "oh", "pee", "cue", "are", "ess", "tee", "you", "vee", "double you", "ex", "why", "zee",
 ), strict=True))
+FOREIGN_RESPONSE_TIMEOUT = 60
 
 
 @dataclass(frozen=True)
@@ -85,7 +94,7 @@ class SpeechSpan:
 
 
 def tag_spans(text):
-    return [match.span() for match in LANGUAGE_TAG.finditer(text)]
+    return [match.span() for match in inline_tags(text, LANGUAGE_TAG)]
 
 
 def language_of_word(word):
@@ -170,6 +179,8 @@ class VoiceRouter:
             if voice["engine"] == "piper":
                 yield from (path, self.manifest.parent / voice["tokens"], path.parent / "lexicon.txt")
                 yield from path.parent.glob("*.fst")
+                if voice.get("data_dir"):
+                    yield self.manifest.parent / voice["data_dir"]
             elif voice["engine"] == "supertonic":
                 yield from path.glob("*")
                 yield self.manifest.parent / voice["style"]
@@ -217,8 +228,7 @@ class VoiceRouter:
 
     def plan(self, text):
         code = [(r.start, r.end) for r in code_regions(text)]
-        explicit = [m for m in LANGUAGE_TAG.finditer(text)
-                    if not any(a <= m.start() < b for a, b in code)]
+        explicit = inline_tags(text, LANGUAGE_TAG)
         masked = list(text)
         for match in explicit:
             masked[match.start():match.end()] = " " * len(match[0])
@@ -233,13 +243,12 @@ class VoiceRouter:
                     and any(sum(char.isalpha() for char in word) >= 3 for word in match[0].split())):
                 notation_text[match.start():match.end()] = " " * len(match[0])
         notation_text = "".join(notation_text)
-        protected = (urls + [(t.start(), t.end()) for t in tokens if t.lastgroup not in {"url", "latin"}]
+        protected = (urls + [(t.start(), t.end()) for t in tokens if t.lastgroup not in {"url", "latin", "number"}]
                      + [r.span() for r in DELIMITED_MATH.finditer(text)]
                      + code)
         protected.extend((a, b) for a, b, _, _ in notation_tokens(notation_text, tokens, str))
         tag_bounds = [m.span() for m in explicit]
-        if any(not any(a <= m.start() < b for a, b in code)
-               for m in re.finditer(r"\[\[[a-z]{2,3}(?:-|:)", "".join(masked))):
+        if inline_tags("".join(masked), TAG_START):
             raise ValueError("invalid inline locale; use [[locale:text]]")
         selected = []
         for match in explicit:
@@ -273,8 +282,8 @@ class VoiceRouter:
                     hinted_script = None
                 last_end = b
                 value = match[0]
-                if code == "fa" or (code == "latin" and len(value) > 1
-                                    and (value.isupper() or value in CASE_SENSITIVE_NOTATION)):
+                acronym = 1 < len(value) <= 4 and value.isupper() and not value.endswith(".")
+                if code == "fa" or (code == "latin" and (acronym or value in CASE_SENSITIVE_NOTATION)):
                     continue
                 yield a, b, code
 
@@ -286,12 +295,23 @@ class VoiceRouter:
                 family = {code, previous}
                 compatible = (code == previous or family == {"zh", "ja"}
                               or ("ru" in family and family <= {"ru", "uk", "kk", "sr"}))
-                if compatible and not gap.strip(" \t"):
+                numeric_gap = gap.translate(DIGITS).translate(ENGLISH_NUMERIC_MARKS)
+                numeric_bridge = (code == previous == "latin" and NUMERIC_BRIDGE.fullmatch(numeric_gap)
+                                  and not any(a < start and previous_end < b for a, b in protected))
+                comma_bridge = code == previous == "latin" and bool(re.fullmatch(r"[,،][ \t]+", gap))
+                if compatible and (not gap.strip(" \t") or numeric_bridge or comma_bridge):
                     direction = code if previous in {"ru", "zh"} else previous
                     groups[-1] = (first, end, direction)
                     continue
             groups.append((start, end, code))
         for start, end, code in groups:
+            if code == "latin" and len(groups) == 1 and not explicit:
+                if (NUMERIC_PREFIX.fullmatch(digits[:start].translate(ENGLISH_NUMERIC_MARKS))
+                        and not any(a < start for a, _ in protected)):
+                    start = 0
+                suffix = NUMERIC_SUFFIX.match(digits.translate(ENGLISH_NUMERIC_MARKS), end)
+                if suffix and not any(a < suffix.end() and end < b for a, b in protected):
+                    end = suffix.end()
             boundaries = self.latin_boundaries(text, start, end) if code == "latin" else [(start, end)]
             for a, b in boundaries:
                 value = text[a:b]
@@ -312,7 +332,10 @@ class VoiceRouter:
 
 
 def spoken_letter(locale, text):
-    letter = re.fullmatch(r"([a-zA-Z])([.,:;?!…]*)", text) if locale.startswith("en-") else None
+    if not locale.startswith("en-"):
+        return text
+    text = text.translate(DIGITS).translate(ENGLISH_NUMERIC_MARKS)
+    letter = re.fullmatch(r"([a-zA-Z])([.,:;?!…]*)", text)
     if not letter:
         return text
     value = letter[1].lower()
@@ -324,6 +347,7 @@ class ForeignSpeech:
     def __init__(self, manifest, python):
         command = [str(python), str(Path(__file__).with_name("foreign_voice_worker.py")), str(manifest)]
         self.worker = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, encoding="utf-8")
+        self.reader = ThreadPoolExecutor(max_workers=1)
         self.render = lru_cache(maxsize=96)(self._render)
 
     def __enter__(self):
@@ -331,12 +355,16 @@ class ForeignSpeech:
 
     def close(self):
         self.render.cache_clear()
-        self.worker.stdin.close()
+        try:
+            self.worker.stdin.close()
+        except BrokenPipeError:
+            pass
         try:
             self.worker.wait(timeout=3)
         except subprocess.TimeoutExpired:
             self.worker.kill()
             self.worker.wait()
+        self.reader.shutdown(wait=True)
         self.worker.stdout.close()
 
     def __exit__(self, *exc):
@@ -347,7 +375,12 @@ class ForeignSpeech:
         try:
             self.worker.stdin.write(json.dumps({"locale": locale, "text": text, "speed": speed}) + "\n")
             self.worker.stdin.flush()
-            line = self.worker.stdout.readline()
+            pending = self.reader.submit(self.worker.stdout.readline)
+            line = pending.result(timeout=FOREIGN_RESPONSE_TIMEOUT)
+        except FutureTimeout as error:
+            self.worker.kill()
+            self.worker.wait()
+            raise ValueError("local foreign voice engine timed out") from error
         except OSError as error:
             raise ValueError("could not communicate with the local foreign voice engine") from error
         if not line:

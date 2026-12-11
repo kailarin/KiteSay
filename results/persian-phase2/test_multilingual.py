@@ -1,4 +1,5 @@
 import json
+from concurrent.futures import Future
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
@@ -8,8 +9,9 @@ from unittest.mock import patch
 import numpy as np
 
 from audio_io import match_speech_level, speech_level
-from multilingual import ForeignSpeech, VoiceRouter
-from synthesize import shared_speaker_plan, split_long_piece, utterances
+from multilingual import ForeignSpeech, VoiceRouter, spoken_letter
+from synthesize import routed_turns, shared_speaker_plan, spoken_spans, split_long_piece, utterances
+from synthesize_multilingual import language_parts
 
 
 class MultilingualChecks(unittest.TestCase):
@@ -18,7 +20,7 @@ class MultilingualChecks(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
         self.manifest = self.root / "voices.json"
-        locales = "ar-JO el-GR en-US en-GB es-ES fr-FR hi-IN ja-JP ko-KR ur-PK ru-RU uk-UA zh-CN".split()
+        locales = "ar-JO el-GR en-US en-GB es-ES fr-FR hi-IN it-IT ja-JP ko-KR ur-PK ru-RU uk-UA zh-CN".split()
         self.manifest.write_text(json.dumps({locale: {} for locale in locales}), encoding="utf-8")
         self.router = VoiceRouter(self.manifest)
 
@@ -40,6 +42,32 @@ class MultilingualChecks(unittest.TestCase):
         self.assertEqual(self.switches("به اردو بہت خوب را دوباره بخوان."), [("ur-PK", "بہت خوب")])
         self.assertEqual(self.switches("از [[fa-IR:hello]] گذشت."), [])
 
+    def test_language_hint_survives_opening_punctuation(self):
+        examples = (
+            ("به فرانسوی (Élodie) را صدا زد.", [("fr-FR", "Élodie")]),
+            ("نام اسپانیایی [Guadalupe] را بلند بگو.", [("es-ES", "Guadalupe")]),
+            ("به فرانسوی 'Élise' را بنویس.", [("fr-FR", "Élise")]),
+            ("به عربی (سلام عليكم) را دو بار بگو.", [("ar-JO", "سلام عليكم")]),
+            ("به فرانسوی — Jean را صدا زد.", [("fr-FR", "Jean")]),
+            ("به فرانسوی گفت. (Michael منتظر بود.)", [("en-US", "Michael")]),
+            ("به فرانسوی (Élodie) را صدا زد و بعد Michael را دید.",
+             [("fr-FR", "Élodie"), ("en-US", "Michael")]),
+        )
+        for text, expected in examples:
+            with self.subTest(text=text):
+                self.assertEqual(self.switches(text), expected)
+
+    def test_brackets_at_a_language_switch_are_not_sent_to_the_persian_frontend(self):
+        for text, expected in (
+            ("بعد (Robert) را صدا زد.", ["بعد", "Robert", "را صدا زد."]),
+            ("دیروز [(Michael)] را دیدم.", ["دیروز", "Michael", "را دیدم."]),
+            ("او (دیروز) رسید.", ["او (دیروز) رسید."]),
+            ("او گفت ( [[en-GB:Z]] ).", ["او گفت", "Z", "."]),
+        ):
+            with self.subTest(text=text):
+                planned = self.router.plan(text)
+                self.assertEqual([written for _, written in spoken_spans(planned)], expected)
+
     def test_english_letter_and_selected_regional_voice(self):
         self.assertEqual(self.switches("حرف A را گفت. بعد [[en-GB:Z]] را گفت."),
                          [("en-US", "A"), ("en-GB", "Z")])
@@ -52,9 +80,29 @@ class MultilingualChecks(unittest.TestCase):
                         speech.render(locale, "Z?", .8)
                     self.assertEqual(json.loads(worker.stdin.write.call_args.args[0])["text"], voiced)
 
+    def test_foreign_worker_is_terminated_when_the_response_times_out(self):
+        with patch("multilingual.subprocess.Popen") as popen, patch("multilingual.FOREIGN_RESPONSE_TIMEOUT", 0):
+            with ForeignSpeech(self.manifest, "python") as speech, patch.object(speech.reader, "submit", return_value=Future()):
+                with self.assertRaisesRegex(ValueError, "timed out"):
+                    speech.render("en-US", "Hello", 1.0)
+            popen.return_value.kill.assert_called_once()
+
     def test_code_and_urls_keep_literal_inline_tags(self):
-        text = "کد `[[fr-FR:Bonjour]]` و آدرس https://example.com/hello را ثبت کن. بعد بگو hola."
+        text = "کد `[[fr-FR:Bonjour]]` و آدرس https://example.com/[[fr-FR:bonjour]] را ثبت کن. بعد بگو hola."
         self.assertEqual(self.switches(text), [("es-ES", "hola")])
+        self.assertEqual(language_parts(text, "fa"), [(text, "fa")])
+
+    def test_numbers_between_latin_words_stay_with_the_phrase(self):
+        self.assertEqual(self.switches("گفت I have 2 apples and 3 bananas و برگشت."),
+                         [("en-US", "I have 2 apples and 3 bananas")])
+        self.assertEqual(self.switches("کد 0xFF را ثبت کن."), [])
+        self.assertEqual(self.switches("جلسه ساعت ۷:۳۰ است."), [])
+        self.assertEqual(self.switches("2 apples and 3 bananas."), [("en-US", "2 apples and 3 bananas")])
+        self.assertEqual(self.switches("The result is 5."), [("en-US", "The result is 5")])
+        self.assertEqual(self.switches("The U.S. is in North America."), [("en-US", "The U.S. is in North America")])
+        self.assertEqual(self.switches("I have ۲ apples and ۳ bananas."), [("en-US", "I have ۲ apples and ۳ bananas")])
+        self.assertEqual(self.switches("The result is ۱۲٫۵ meters."), [("en-US", "The result is ۱۲٫۵ meters")])
+        self.assertEqual(spoken_letter("en-US", "۱۲٫۵"), "12.5")
 
     def test_script_boundary_exists_without_a_space(self):
         self.assertEqual(self.switches("گفتbonjourو خوشحال شد."), [("fr-FR", "bonjour")])
@@ -103,6 +151,30 @@ class MultilingualChecks(unittest.TestCase):
         planned = [("[[fr-FR:bonjour]]", "neutral", .8)]
         with self.assertRaisesRegex(ValueError, "does not support fr-FR"):
             list(shared_speaker_plan(None, self.router, planned, None, {}))
+
+    def test_bare_domain_comma_and_uppercase_prose(self):
+        self.assertEqual(self.switches("به example.com برو."), [])
+        self.assertEqual(self.switches("Ciao, come stai?"), [("it-IT", "Ciao, come stai")])
+        self.assertEqual(self.switches("HELLO WORLD"), [("en-US", "HELLO WORLD")])
+
+    def test_language_fallback_applies_to_the_affected_turn_only(self):
+        turns = [("او گفت [[en-US:Hello]].", "neutral", .8), ("[[fr-FR:Bonjour]]!", "neutral", .8)]
+        self.assertEqual([shared for _, _, shared in routed_turns(self.router, turns, True)], [True, False])
+        with self.assertRaisesRegex(ValueError, "does not support fr-FR"):
+            list(routed_turns(self.router, turns, True, require_shared=True))
+
+    def test_document_splits_english_inside_language_tags(self):
+        text = " ".join(["sun"] * 120)
+        tag = f"[[en-US:{text}]]"
+        chunks = list(split_long_piece(tag, 350, foreign_tags=True))
+        self.assertEqual(" ".join(self.router.plan(chunk)[0].text for chunk in chunks), text)
+        options = SimpleNamespace(preserve_pauses=True, register="verbatim", text_file=self.root / "document")
+        plans = [(chunk, "neutral", .8) for chunk in chunks]
+        with patch("synthesize.english_phonemizer", return_value=lambda token: ("a" * (7 * len(token.text)), None)):
+            rows = list(shared_speaker_plan(options, self.router, plans, None, {"a": 1}))
+        self.assertGreater(len(rows), len(chunks))
+        self.assertTrue(all(len(row["ipa"]) <= 510 for _, row in rows))
+        self.assertEqual(" ".join(row["normalized"] for _, row in rows), text)
 
 
 if __name__ == "__main__":

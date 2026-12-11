@@ -2,6 +2,7 @@
 
 import argparse
 from collections import Counter, OrderedDict, defaultdict, deque
+import fcntl
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -18,7 +19,7 @@ from audio_io import playback_gain, read_audio, validate_audio, write_wav
 from domain_benchmark_cases import FINANCE, cases
 from learned_delivery import load_accent
 from persian_runtime import apply_weights, load_start, mix_voice
-from prepare import PersianFrontend, SR
+from prepare import PersianFrontend, SR, save_json
 from pronunciation import normalize_terminal_marks, normalize_verbal_spaces, unexpected_repetition
 from prosody import join_utterances, render_expressive, utterance_gaps
 from specialty_lexicon import ARABIC_VARIANTS, VOWELS
@@ -34,14 +35,30 @@ def read_rows(path):
         return [json.loads(line) for line in stream]
 
 
+def resume_rows(path):
+    rows = []
+    if not path.exists():
+        return rows
+    with path.open("r+b") as stream:
+        while line := stream.readline():
+            if line.endswith(b"\n"):
+                rows.append(json.loads(line))
+                continue
+            try:
+                rows.append(json.loads(line))
+            except (ValueError, UnicodeError):
+                stream.truncate(stream.tell() - len(line))
+            else:
+                stream.write(b"\n")
+    return rows
+
+
 def write_row(stream, row):
     stream.write(json.dumps(row, ensure_ascii=False) + "\n")
 
 
 def json_report(path, payload):
-    temp = path.with_suffix(".tmp")
-    temp.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    temp.replace(path)
+    save_json(path, payload)
 
 
 def normalized_words(text):
@@ -135,6 +152,7 @@ def front_end(args, corpus, plans, rejected, numbers):
             results[piece] = {"normalized": written}
 
     totals = Counter()
+    failures = 0
     by_domain, by_family = defaultdict(Counter), defaultdict(Counter)
     with (args.out / f"{args.stage}.jsonl").open("w", encoding="utf-8") as stream:
         for item in corpus:
@@ -149,6 +167,7 @@ def front_end(args, corpus, plans, rejected, numbers):
             reference = item.get("expected_ipa", ())
             missing_reference = missing_sequence(reference, ipa, normalized_phones) if args.stage == "phones" else []
             repeats = args.stage == "phones" and unexpected_repetition(normalized, ipa)
+            failures += bool(error or missing or repeats or (missing_reference if reference else missing_phones))
             for count in (totals, by_domain[item["domain"]], by_family[item["family"]]):
                 count["inputs"] += 1
                 count["rejected"] += bool(error)
@@ -167,14 +186,17 @@ def front_end(args, corpus, plans, rejected, numbers):
                                    ipa=row.get("ipa", ""), text=piece, style=style, intensity=intensity)
                                    for row, (piece, style, intensity) in zip(rows, plan, strict=True)]))
     json_report(args.out / f"{args.stage}-summary.json",
-                dict(overall=totals, by_domain=by_domain, by_family=by_family, seconds=time.perf_counter()-started))
+                dict(overall=totals, failures=failures, by_domain=by_domain, by_family=by_family,
+                     seconds=time.perf_counter()-started))
     print(dict(totals), flush=True)
+    return failures
 
 
 def ordered_audio(rows, limit, finance_limit, seed):
     grouped = defaultdict(list)
     for row in rows:
-        if not row["error"] and not row["missing"]:
+        if not any(row.get(key) for key in ("error", "missing", "missing_phones",
+                                            "missing_reference_phones", "unexpected_repetition")):
             grouped[row["domain"]].append(row)
     interleaved = {}
     for domain, choices in grouped.items():
@@ -228,12 +250,16 @@ def render_batch(args):
                     assets=str(args.assets.resolve()), checkpoint=str(args.checkpoint.resolve()),
                     checkpoint_sha256=sha256(args.checkpoint.read_bytes()).hexdigest(),
                     accent_sha256=sha256(args.accent_model.read_bytes()).hexdigest(), voice_mix=[1, 1],
-                    speed=.73, accent_strength=.6, delivery="dialogue")
+                    voice_sha256=sha256((args.assets / "base/af_heart.pt").read_bytes()).hexdigest(),
+                    speed=.73, accent_strength=.6, delivery="dialogue", schema=2,
+                    seed=args.seed, audio_per_domain=args.audio_per_domain,
+                    finance_audio=args.finance_audio, keep_per_domain=args.keep_per_domain)
     if report.exists() and json.loads(settings_file.read_text(encoding="utf-8")) != settings:
         raise ValueError("saved waveform results belong to different phones or model settings")
     json_report(settings_file, settings)
-    previous = read_rows(report) if report.exists() else []
-    completed = {row["id"] for row in previous if not row.get("error")}
+    previous = {row["id"]: row for row in resume_rows(report)}
+    completed = {row["id"] for row in previous.values() if not row.get("error")
+                 and ("wav" not in row or Path(row["wav"]).is_file())}
     started = time.perf_counter()
     model, voice, identity = load_start(args.assets, args.device, "reference")
     apply_weights(model, args.checkpoint, identity)
@@ -241,7 +267,7 @@ def render_batch(args):
     accent = load_accent(args.accent_model, args.device)
     selected = list(ordered_audio(rows, args.audio_per_domain, args.finance_audio, args.seed))
     print(f"waveforms {len(completed)}/{len(selected)} before rendering", flush=True)
-    counts = Counter(row["domain"] for row in previous if not row.get("error"))
+    counts = Counter(previous[key]["domain"] for key in completed if "wav" in previous[key])
     remaining = Counter(segment_key(segment) for row in selected if row["id"] not in completed
                         for segment in row["segments"])
     cache = {}
@@ -281,7 +307,8 @@ def render_batch(args):
                     item["wav"] = str(path.absolute())
                 item.update(seconds=len(waveform)/SR, peak=peak, gain=gain, compute_s=time.perf_counter()-start,
                             rms=float(np.sqrt(np.mean(waveform.astype(np.float64)**2))))
-                counts[row["domain"]] += 1
+                if "wav" in item:
+                    counts[row["domain"]] += 1
             except (ValueError, RuntimeError) as error:
                 item["error"] = str(error)
             write_row(stream, item)
@@ -299,6 +326,7 @@ def render_batch(args):
                    seconds=time.perf_counter()-started)
     json_report(args.out / "waveforms-summary.json", summary)
     print(summary, flush=True)
+    return summary["errors"] or summary["waveforms"] != summary["requested"]
 
 
 def recognize(args):
@@ -307,8 +335,9 @@ def recognize(args):
     frontend = {row["id"]: row for row in read_rows(args.out / "phones.jsonl")}
     recognizer = Recognizer(args.assets / "asr", args.device)
     fields = Counter()
+    waveforms = {row["id"]: row for row in read_rows(args.out / "waveforms.jsonl")}
     with (args.out / "recognition.jsonl").open("w", encoding="utf-8") as stream:
-        for row in read_rows(args.out / "waveforms.jsonl"):
+        for row in waveforms.values():
             if "wav" not in row or row.get("error"):
                 continue
             expected = frontend[row["id"]]
@@ -339,6 +368,7 @@ def main():
     parser.add_argument("--keep-per-domain", type=int, default=12)
     parser.add_argument("--batch-size", type=int, default=32)
     parser.add_argument("--seed", type=int, default=32951)
+    parser.add_argument("--report-only", action="store_true", help="report failures without setting a failing exit code")
     args = parser.parse_args()
     if (args.per_domain < 1 or args.batch_size < 1 or args.audio_per_domain < 0 or args.keep_per_domain < 0
             or args.term_context_total is not None and args.term_context_total < 1
@@ -350,8 +380,10 @@ def main():
     if args.stage == "audio":
         if not args.checkpoint or not args.accent_model:
             parser.error("audio requires --checkpoint and --accent-model")
-        render_batch(args)
-        return
+        with (args.out / ".waveforms.lock").open("a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            failed = render_batch(args)
+        return int(bool(failed) and not args.report_only)
     if args.stage == "asr":
         recognize(args)
         return
@@ -368,12 +400,15 @@ def main():
                 write_row(stream, row)
         return
     corpus = read_rows(corpus_file)
+    if not corpus:
+        parser.error("the evaluation corpus is empty")
     ids = [row["id"] for row in corpus]
     if len(set(ids)) != len(ids) or any(not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", key) for key in ids):
         parser.error("corpus IDs must be unique filenames")
     plans, rejected = plans_for(corpus)
-    front_end(args, corpus, plans, rejected, (normalize_persian, number_to_words, number_to_ordinal))
+    failures = front_end(args, corpus, plans, rejected, (normalize_persian, number_to_words, number_to_ordinal))
+    return int(bool(failures) and not args.report_only)
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

@@ -3,8 +3,14 @@ services:
   benchmark:
     build: .
     network_mode: none
-    command: ["--threads", "2", "--repeats", "1", "--only", "piper-fa-amir"]
+    command: ["--threads", "2", "--repeats", "1", "--commercial-only", "--only", "kitten-en"]
     volumes:
+      - type: bind
+        source: ${TTS_MODELS_DIR:-./models}
+        target: /app/models
+        read_only: true
+        bind:
+          create_host_path: false
       - results:/results
 
 volumes:

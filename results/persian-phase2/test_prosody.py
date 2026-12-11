@@ -9,14 +9,55 @@ from unittest.mock import patch
 import numpy as np
 import torch
 
+from audio_io import playback_gain, read_audio, write_sequence, write_wav
 from learned_delivery import apply_accent, natural_targets, phrase_positions
 from learned_timing import WordTimingPredictor, apply_timing, redistribute
 from prepare import SR
-from prosody import PROFILES, change_pitch, delivery_profile, infer_style, join_utterances, minimum_pauses, split_sentences, utterance_gaps
+from prosody import (
+    PROFILES, am_word_breaks, change_pitch, delivery_profile, infer_style, join_utterances, kardam_endings, minimum_pauses,
+    split_sentences, utterance_blocks, utterance_gaps,
+)
 from synthesize import colloquial_pronunciation, colloquial_text, main, split_long_piece, utterances
 
 
 class ProsodyChecks(unittest.TestCase):
+    def test_wav_sequence_matches_joined_pcm_and_keeps_output_after_error(self):
+        with TemporaryDirectory() as folder:
+            out = Path(folder) / "sequence.wav"
+            reference = Path(folder) / "reference.wav"
+            a = np.sin(np.arange(10000, dtype=np.float32) * .1)
+            b = 1.2 * np.cos(np.arange(7000, dtype=np.float32) * .1)
+            texts = ("پرسید", "«خوبی؟»")
+            items = ((a, "neutral", texts[0]), (b, "question", texts[1]))
+            combined = join_utterances([(audio, style) for audio, style, _ in items],
+                                       delivery="narration", gaps=utterance_gaps(texts))
+            expected = write_wav(reference, combined * playback_gain(combined), SR)
+            size, peak, gain = write_sequence(out, utterance_blocks(iter(items), delivery="narration"), SR)
+            self.assertEqual(size, len(combined))
+            self.assertAlmostEqual(peak, float(np.max(np.abs(combined))))
+            self.assertEqual(gain, playback_gain(combined))
+            np.testing.assert_array_equal(read_audio(out, SR), expected)
+            self.assertEqual(out.read_bytes(), reference.read_bytes())
+            with self.assertRaisesRegex(ValueError, "finite"):
+                write_sequence(out, iter((a, np.array([float("nan")]))), SR)
+            self.assertEqual(out.read_bytes(), reference.read_bytes())
+
+    def test_dotted_abbreviation_stays_in_the_sentence(self):
+        self.assertEqual(split_sentences("The U.S. is in North America. بعد برگشت."),
+                         ["The U.S. is in North America.", "بعد برگشت."])
+
+    def test_am_word_breaks_only_mark_spaces_between_words(self):
+        phones = "xodæm ʔin kæɾdæm, næɾæftæm ɾu ʔæm."
+        self.assertEqual(am_word_breaks(phones), [6, 27])
+        self.assertEqual(am_word_breaks("didæmeʃ væ kæɾdæm."), [])
+
+    def test_kardam_endings_mark_the_vowel_before_the_person_suffix(self):
+        phones = "kæɾdæm, nækæɾdæm væ mikæɾdæm."
+        positions = kardam_endings(phones)
+        self.assertEqual(positions, [5, 15, 27])
+        self.assertTrue(all(phones[position - 1:position + 1] == "æm" for position in positions))
+        self.assertEqual(kardam_endings("kæɾde ʔæm væ kæɾdæmeʃ"), [])
+
     def test_document_split_preserves_implicit_and_explicit_ezafe(self):
         prefix = "شرح مختصر " * 5
         for phrase in ("زنگ تلفن", "کتابِ من", "برگهٔ تمرین", "خانه‌ی همسایه"):
@@ -175,6 +216,14 @@ class ProsodyChecks(unittest.TestCase):
         self.assertEqual(len(utterances(args)), 1)
         args.style = "auto"
         self.assertEqual([style for _, style, _ in utterances(args)], ["question", "conversational"])
+
+    def test_stray_punctuation_does_not_make_an_empty_utterance(self):
+        args = SimpleNamespace(dialogue=None, text="گرد بودن زمین را باور ندارند! . بعد رفتند. (",
+                               style="auto", intensity=.65)
+        self.assertEqual([text for text, _, _ in utterances(args)],
+                         ["گرد بودن زمین را باور ندارند!", "بعد رفتند."])
+        args.text = "+"
+        self.assertEqual([text for text, _, _ in utterances(args)], ["+"])
 
     def test_join_provides_silence_between_turns(self):
         sample = np.ones(SR, dtype=np.float32) * .08

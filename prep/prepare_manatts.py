@@ -9,10 +9,13 @@ resample 44.1 kHz -> 24 kHz, normalize loudness, write WAV. Parts are streamed o
 
 import argparse
 import csv
+import fcntl
+import math
 import random
 import re
 import wave
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import numpy as np
 import pyarrow.parquet as pq
@@ -23,13 +26,16 @@ TARGET_SR = 24000
 TARGET_RMS_DBFS = -23.0
 PEAK_LIMIT = 0.97
 MIN_SEC, MAX_SEC = 1.0, 12.0
+DURATION_TOLERANCE = 0.015
 
 ARABIC_TO_PERSIAN = str.maketrans({"ي": "ی", "ك": "ک", "ۀ": "هٔ", "ة": "ه", "ؤ": "و"})
 DIACRITICS = re.compile("[ً-ْٰـ]")  # tashkeel and tatweel
 EASTERN_DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩0123456789", "۰۱۲۳۴۵۶۷۸۹۰۱۲۳۴۵۶۷۸۹")
 
 
-def normalize_text(text: str) -> str:
+def normalize_text(text: str | None) -> str:
+    if text is None:
+        return ""
     text = text.translate(ARABIC_TO_PERSIAN)
     text = DIACRITICS.sub("", text)
     text = text.translate(EASTERN_DIGITS)
@@ -54,7 +60,7 @@ def trim_silence(x: np.ndarray, sr: int, pad_s: float = 0.12, floor_db: float = 
 
 
 def process(audio: np.ndarray, sr: int) -> np.ndarray | None:
-    if sr <= 0 or audio.ndim != 1 or audio.size == 0 or not np.isfinite(audio).all():
+    if sr < 100 or audio.ndim != 1 or audio.size == 0 or not np.isfinite(audio).all():
         return None
     if np.std(audio) < 1e-4:
         return None
@@ -84,15 +90,25 @@ def write_wav(path: Path, x: np.ndarray) -> None:
 META_COLUMNS = ["file name", "transcript", "duration", "match quality", "samplerate"]
 
 
+def valid_duration(value):
+    return isinstance(value, (int, float)) and math.isfinite(value) and MIN_SEC <= value <= MAX_SEC
+
+
+def valid_rate(value):
+    return isinstance(value, (int, float)) and math.isfinite(value) and value >= 100 and value % 1 == 0
+
+
 def sample_candidates(parts, quality, excluded_articles, hours, seed):
     candidates = []
     for part in parts:
         meta = pq.read_table(part, columns=META_COLUMNS).to_pydict()
         for i, (name, text, duration, label, rate) in enumerate(zip(*(meta[key] for key in META_COLUMNS))):
+            if not name:
+                continue
             article, _, segment = Path(name).stem.partition("-")
             if not (article.isdecimal() and segment.isdecimal()) or article in excluded_articles:
                 continue
-            if label in quality and MIN_SEC <= duration <= MAX_SEC and rate > 0 and len(normalize_text(text or "")) >= 3:
+            if label in quality and valid_duration(duration) and valid_rate(rate) and len(normalize_text(text)) >= 3:
                 candidates.append((part, i, duration))
     random.Random(seed).shuffle(candidates)
     selection = {}
@@ -115,6 +131,8 @@ def main() -> None:
     ap.add_argument("--exclude-articles", nargs="*", default=[])
     ap.add_argument("--seed", type=int, default=2026)
     args = ap.parse_args()
+    if args.limit < 0:
+        ap.error("--limit cannot be negative")
     parts = sorted(args.src.glob("*.parquet"))
     if not parts:
         ap.error(f"no Parquet files found in {args.src}")
@@ -126,11 +144,21 @@ def main() -> None:
         selection = sample_candidates(parts, keep_quality, set(args.exclude_articles), args.candidate_hours, args.seed)
     elif args.exclude_articles:
         ap.error("--exclude-articles requires --candidate-hours")
-    (args.out / "wavs").mkdir(parents=True, exist_ok=True)
+    args.out.mkdir(parents=True, exist_ok=True)
+    with (args.out / ".prepare.lock").open("a") as lock, TemporaryDirectory(dir=args.out) as pending:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        try:
+            prepare(parts, selection, keep_quality, args.limit, args.out, Path(pending))
+        except ValueError as error:
+            ap.error(str(error))
 
-    stats = {"seen": 0, "kept": 0, "reason_quality": 0, "reason_length": 0, "reason_text": 0, "reason_silent": 0}
+
+def prepare(parts, selection, keep_quality, limit, output, pending):
+    stats = dict.fromkeys(("seen", "kept", "reason_quality", "reason_length", "reason_text",
+                           "reason_metadata", "reason_silent", "reason_audio_duration"), 0)
     kept_seconds = 0.0
     rows = []
+    seen = set()
     for part in parts:
         if selection is not None and part not in selection:
             continue
@@ -142,10 +170,12 @@ def main() -> None:
             stats["seen"] += 1
             if meta["match quality"][i] not in keep_quality:
                 stats["reason_quality"] += 1
-            elif not (MIN_SEC <= meta["duration"][i] <= MAX_SEC):
+            elif not valid_duration(meta["duration"][i]):
                 stats["reason_length"] += 1
             elif len(normalize_text(meta["transcript"][i])) < 3:
                 stats["reason_text"] += 1
+            elif not meta["file name"][i] or not valid_rate(meta["samplerate"][i]):
+                stats["reason_metadata"] += 1
             else:
                 want.append(i)
         if not want:
@@ -154,28 +184,42 @@ def main() -> None:
         offs, vals = audio.offsets.to_numpy(), audio.values.to_numpy(zero_copy_only=False)
         part_id = part.stem.split("_")[-1]
         for i in want:
-            y = process(np.asarray(vals[offs[i] : offs[i + 1]], dtype=np.float64), int(meta["samplerate"][i]))
+            rate = int(meta["samplerate"][i])
+            samples = vals[offs[i] : offs[i + 1]]
+            if abs(len(samples) / rate - meta["duration"][i]) > DURATION_TOLERANCE:
+                stats["reason_audio_duration"] += 1
+                continue
+            y = process(np.asarray(samples, dtype=np.float64), rate)
             if y is None:
                 stats["reason_silent"] += 1
                 continue
             utt = f"mana_{part_id}_{Path(meta['file name'][i]).stem}"
-            write_wav(args.out / "wavs" / f"{utt}.wav", y)
+            if utt in seen:
+                raise ValueError(f"duplicate utterance id: {utt}")
+            seen.add(utt)
+            write_wav(pending / f"{utt}.wav", y)
             sec = len(y) / TARGET_SR
             kept_seconds += sec
             stats["kept"] += 1
             rows.append((utt, normalize_text(meta["transcript"][i]), round(sec, 3), meta["match quality"][i]))
-            if args.limit and stats["kept"] >= args.limit:
+            if limit and stats["kept"] >= limit:
                 break
         del audio, vals, offs
-        if args.limit and stats["kept"] >= args.limit:
+        if limit and stats["kept"] >= limit:
             break
 
-    pending = args.out / "metadata.csv.part"
-    with pending.open("w", encoding="utf-8", newline="") as fh:
+    if not rows:
+        raise ValueError(f"no audio passed validation: {stats}")
+    manifest = pending / "metadata.csv"
+    with manifest.open("w", encoding="utf-8", newline="") as fh:
         w = csv.writer(fh, delimiter="|")
         w.writerow(["id", "text", "seconds", "quality"])
         w.writerows(rows)
-    pending.replace(args.out / "metadata.csv")
+    wavs = output / "wavs"
+    wavs.mkdir(exist_ok=True)
+    for path in pending.glob("*.wav"):
+        path.replace(wavs / path.name)
+    manifest.replace(output / "metadata.csv")
     print({**stats, "hours_kept": round(kept_seconds / 3600, 2), "sample_rate": TARGET_SR})
 
 

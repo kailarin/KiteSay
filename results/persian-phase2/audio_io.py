@@ -1,5 +1,5 @@
 from pathlib import Path
-from tempfile import NamedTemporaryFile
+from tempfile import NamedTemporaryFile, TemporaryFile
 
 import numpy as np
 import soundfile as sf
@@ -61,3 +61,40 @@ def write_wav(path, audio, sample_rate):
     finally:
         temporary.unlink(missing_ok=True)
     return decoded
+
+
+def write_sequence(path, blocks, sample_rate):
+    """Write a sequence with one playback gain and bounded waveform memory."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with TemporaryFile(dir=path.parent) as raw:
+        samples, peak = 0, 0.0
+        for block in blocks:
+            values = np.asarray(block, dtype=np.float32)
+            if values.ndim != 1 or not values.size or not np.isfinite(values).all():
+                raise ValueError(f"expected finite, nonempty mono audio: {path}")
+            samples += values.size
+            peak = max(peak, float(np.max(np.abs(values))))
+            values.tofile(raw)
+        if not samples:
+            raise ValueError("no readable utterances")
+        gain = 0.98 / peak if peak >= 1.0 else 1.0
+        raw.seek(0)
+        with NamedTemporaryFile(dir=path.parent, suffix=".wav", delete=False) as stream:
+            temporary = Path(stream.name)
+        try:
+            with sf.SoundFile(temporary, "w", sample_rate, channels=1, subtype="PCM_16") as writer:
+                while (values := np.fromfile(raw, dtype=np.float32, count=65536)).size:
+                    writer.write(values * gain)
+            with sf.SoundFile(temporary) as reader:
+                if reader.frames != samples or reader.samplerate != sample_rate:
+                    raise ValueError(f"WAV sample count or rate changed after encoding: {path}")
+                summed, squared = 0.0, 0.0
+                for values in reader.blocks(blocksize=65536, dtype="float64"):
+                    summed += values.sum()
+                    squared += np.square(values).sum()
+                if squared / samples - (summed / samples) ** 2 <= (1 / 32768) ** 2:
+                    raise ValueError(f"silent or constant audio: {path}")
+            temporary.replace(path)
+        finally:
+            temporary.unlink(missing_ok=True)
+    return samples, peak, gain

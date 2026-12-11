@@ -3,6 +3,7 @@ import hashlib
 import json
 import time
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 
 import numpy as np
 import torch
@@ -11,7 +12,7 @@ from kokoro import KModel
 from loguru import logger
 
 from audio_io import read_audio, validate_audio, write_wav
-from prepare import OUT, ROOT, SR, save_json
+from prepare import OUT, ROOT, SR, file_revision, save_json
 
 BASE_HASH = "496dba118d1a58f5f3db2efc88dbdc216e0483fc89fe6e47ee1f2c53f18ad1e4"
 DURATION = ("predictor.lstm", "predictor.duration_proj")
@@ -56,9 +57,13 @@ def trainable(model, names):
 
 
 def save_weights(path, payload):
-    pending = path.with_suffix(".part")
-    torch.save(payload, pending)
-    pending.replace(path)
+    with NamedTemporaryFile(dir=path.parent, suffix=".part", delete=False) as stream:
+        pending = Path(stream.name)
+    try:
+        torch.save(payload, pending)
+        pending.replace(path)
+    finally:
+        pending.unlink(missing_ok=True)
 
 
 @torch.no_grad()
@@ -189,17 +194,14 @@ def main(args):
         for index in np.random.default_rng(2026).permutation(len(selected)):
             row = selected[index]
             if row["seconds"] > remaining:
-                break
+                continue
             subset.append(row)
             remaining -= row["seconds"]
         selected = subset
         if not selected:
             raise ValueError("requested duration is shorter than all eligible clips")
     folder = OUT / f"training-{args.name}"
-    folder.mkdir(exist_ok=True)
-    save_json(folder/"selection.json",dict(accepted=[row["id"] for row in selected],excluded=excluded,
-              manifest=str(manifest), eligible_hours=eligible_hours, requested_hours=args.hours,
-              hours=sum(row["seconds"] for row in selected)/3600,min_margin=args.min_margin,max_low=args.max_low))
+    folder.mkdir(exist_ok=args.resume)
     base = args.assets/"base"
     model, voice = load_base(base,args.device)
     before = state(model)
@@ -224,6 +226,7 @@ def main(args):
     signature = None
     if args.save_every:
         signature = dict(manifest_sha256=digest(manifest), dataset_ids=[row["id"] for row in selected],
+                         audio_revision=[file_revision(ROOT / row["wav"]) for row in selected],
                          device=str(model.device), mode=args.mode, duration_lr=args.duration_lr,
                          acoustic_lr=args.acoustic_lr, base_sha256=BASE_HASH,
                          voice_sha256=digest(base / "af_heart.pt"))
@@ -238,8 +241,9 @@ def main(args):
         torch.set_rng_state(progress["cpu_rng"])
         if model.device.type == "cuda":
             torch.cuda.set_rng_state(progress["cuda_rng"], model.device)
-    elif args.save_every and progress_path.exists():
-        raise ValueError("saved progress already exists; pass --resume or choose a new run name")
+    save_json(folder/"selection.json",dict(accepted=[row["id"] for row in selected],excluded=excluded,
+              manifest=str(manifest), eligible_hours=eligible_hours, requested_hours=args.hours,
+              hours=sum(row["seconds"] for row in selected)/3600,min_margin=args.min_margin,max_low=args.max_low))
     for epoch in range(1,args.epochs+1):
         start = time.perf_counter()
         history = progress["history"] if progress else []

@@ -58,7 +58,7 @@ def run(args):
     selected = [eligible[i] for i in order[args.skip:args.skip + args.steps[-1]]]
     probe = next(row for row in rows if row["split"] == "novel" and "frontend_error" not in row)
     folder = OUT / f"training-{args.name}"
-    folder.mkdir(exist_ok=True)
+    folder.mkdir()
     model, voice, identity = load_start(args.assets, args.device, args.source)
     if args.init_delta:
         apply_weights(model, args.init_delta, identity)

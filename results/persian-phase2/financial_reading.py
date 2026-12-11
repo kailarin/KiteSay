@@ -69,6 +69,9 @@ STANDARD_RATE = re.compile(r"(?:[0-9]{1,3}(?:[,٬][0-9]{3})+|[0-9]+)(?:[.٫][0-9
 
 
 def _spaced_number(raw):
+    sign = ""
+    if raw.startswith(("+", "-", "−", "–")):
+        sign, raw = raw[0].replace("–", "−"), raw[1:]
     exponent = ""
     if re.search("[eE]", raw):
         raw, exponent = re.split("[eE]", raw)
@@ -79,7 +82,7 @@ def _spaced_number(raw):
     elif re.fullmatch(r"[0-9]+,[0-9]{1,2}", value):
         value = value.replace(",", ".")
     value = value.replace(",", "")
-    return ("0" + value if value.startswith(".") else value) + exponent
+    return sign + ("0" + value if value.startswith(".") else value) + exponent
 
 
 def _contexts(text, start, end):
@@ -108,7 +111,7 @@ def _quantity(match, context, numeric, *, signed=True, rate_only=False):
     if match["sign"] and match["inner_sign"]:
         return None
     sign = (match["sign"] if signed else "") or match["inner_sign"] or ""
-    amount = numeric(sign + _spaced_number(match["value"]))
+    amount = numeric(_spaced_number(sign + match["value"]))
     if match["scale"]:
         amount += " " + SCALES[match["scale"]]
     label = CURRENCIES.get(mark) or RATE_NAMES.get(mark) or ""
