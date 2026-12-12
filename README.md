@@ -1,20 +1,16 @@
-<div dir="rtl" lang="fa">
+# KiteSay
 
-# پروژهٔ KiteSay
+**English** · [فارسی](README.fa.md)
 
-**KiteSay** نام انتخاب‌شده برای مدل تبدیل متن به گفتارِ کایلارین (Kailarin) است. این مدل در دست توسعه است.
+KiteSay is Kailarin's text-to-speech project. It includes benchmarks for lightweight Persian and English models, experiments in Persian and multilingual narration, and tools for data preparation and speech evaluation.
 
-این مخزن شامل معیارسنجی مدل‌های سبک فارسی و انگلیسی، مسیر پژوهشی خوانش فارسی و چندزبانه، و ابزارهای آماده‌سازی داده و ارزیابی گفتار است.
+## Run the public narrator on Linux
 
-## اجرای راوی عمومی روی لینوکس
+KiteSay's weights generate Persian and mixed Persian–English speech. The public profile uses eSpeak NG for other languages. [Download weights, install, and run an example](docs/PUBLIC-NARRATOR.md)
 
-راوی فارسی و خوانش فارسی‌ـ‌انگلیسی با وزن‌های KiteSay اجرا می‌شوند. برای بخش‌های گفتار به زبان‌های دیگر، نسخهٔ عمومی از ای‌اسپیک (eSpeak NG) استفاده می‌کند. [دریافت وزن‌ها، نصب و نمونهٔ اجرا](docs/PUBLIC-NARRATOR.md)
+## Benchmark on Linux
 
-## معیارسنجی روی لینوکس
-
-برای معیارسنجی از پایتون ۳٫۱۴ استفاده کنید. مدل‌ها در نسخهٔ Git نگهداری نمی‌شوند. فرمان دریافت، نسخه‌های بسته‌بندی‌شدهٔ شرپا را در `models/` قرار می‌دهد و بسته‌های کامل موجود را دوباره دریافت نمی‌کند. گزینهٔ `--commercial-only` مجموعه را به بسته‌های کوکورو و کیتن با مجوز اعلام‌شدهٔ آسان‌گیر محدود می‌کند.
-
-</div>
+Use Python 3.14 for the benchmark. The download command installs packaged Sherpa models under `models/` and reuses complete local packages. The `--commercial-only` option selects the Kokoro and Kitten packages, which have permissive licenses.
 
 ```bash
 python3.14 -m venv .venv
@@ -23,13 +19,9 @@ python3.14 -m venv .venv
 .venv/bin/python -I bench/run_bench.py --commercial-only --out results/audio
 ```
 
-<div dir="rtl" lang="fa">
+For research benchmarks covering all models on CPU, download the packages with `--fetch-models` and then run `scripts/run_all.sh cpu`. The runner checks the files against the recorded checksums and keeps an incomplete local package separately after installing a verified replacement. Each model runs in a separate process. Audio and reports are published together under `results/benchmark` once all selected models finish. To read multiple files from a single run, resolve that directory once and use the `audio/` and `summary/` entries in the same resolved directory.
 
-برای مقایسهٔ پژوهشی همهٔ مدل‌ها روی پردازندهٔ مرکزی، بسته‌ها را با `--fetch-models` دریافت کنید و سپس `scripts/run_all.sh cpu` را اجرا کنید. چکیدهٔ فایل‌های مورد استفاده با نسخهٔ ثبت‌شده تطبیق داده می‌شود. پس از دریافت جایگزین معتبر، نسخهٔ محلی ناقص در پوشه‌ای جدا نگهداری می‌شود. معیارسنجی هر مدل در فرایند جدا انجام می‌شود. پس از موفقیت همهٔ مدل‌های انتخاب‌شده، صداها و گزارش‌ها یکجا در `results/benchmark` منتشر می‌شوند. برای خواندن چند فایل از یک اجرا، مسیر واقعی این پوشه را یک‌بار تعیین کنید و از `audio/` و `summary/` همان نسخه بخوانید.
-
-آزمون پردازندهٔ گرافیکی به لینوکس ۶۴ بیتی روی معماری ایکس۸۶ و درایور سازگار با کودا ۱۳ نیاز دارد. بستهٔ باینری شرپا از فهرست رسمی دریافت می‌شود و پیش از نصب با چکیدهٔ ثبت‌شده در مخزن تطبیق داده می‌شود. [فهرست بسته‌های شرپا](https://k2-fsa.github.io/sherpa/onnx/cuda.html)
-
-</div>
+GPU benchmarks require x86-64 Linux and a CUDA 13-compatible driver. Download the Sherpa binary wheel from the official index and verify its recorded checksum before installing it. [Sherpa ONNX CUDA wheels](https://k2-fsa.github.io/sherpa/onnx/cuda.html)
 
 ```bash
 read -r checksum wheel < third_party/wheels/SHA256SUMS
@@ -44,41 +36,29 @@ sha256sum -c third_party/wheels/SHA256SUMS &&
 scripts/run_all.sh cuda
 ```
 
-<div dir="rtl" lang="fa">
+## Run the benchmark with Docker
 
-## اجرای داکر
-
-پس از دریافت مدل کیتن از فرمان راه‌اندازی، سرویس زیر آن را روی پردازندهٔ مرکزی معیارسنجی می‌کند. فایل‌های مدل هنگام اجرا از مسیر محلی و به شکل فقط‌خواندنی متصل می‌شوند. می‌توان مسیر جداگانه‌ای را با متغیر `TTS_MODELS_DIR` معرفی کرد. فایل‌های صوتی و گزارش در حجم `results` نوشته می‌شوند. [پیکربندی داکر](compose.yaml)
-
-</div>
+After downloading the Kitten model using the setup commands above, start the CPU benchmark. Docker mounts the local model files as read-only. Set `TTS_MODELS_DIR` to use a different model directory. Audio and reports go to the `results` volume. [Docker Compose configuration](compose.yaml)
 
 ```bash
 docker compose up --build -d
 docker compose logs benchmark
 ```
 
-<div dir="rtl" lang="fa">
-
-برای سنجش پژوهشی مدل فارسی در داکر، ابتدا بستهٔ همان مدل را دریافت کنید و مدل را در فرمان اجرا صریح مشخص کنید.
-
-</div>
+To benchmark a Persian research model in Docker, download its package and select it explicitly.
 
 ```bash
 .venv/bin/python -I bench/run_bench.py --fetch-models --only piper-fa-amir
 docker compose run --rm benchmark --threads 2 --repeats 1 --only piper-fa-amir
 ```
 
-<div dir="rtl" lang="fa">
+## Persian narration research and evaluation
 
-## خوانش و آزمون فارسی
+Install the research dependencies in a separate Python 3.10 environment. Run `python3 scripts/serve-listening.py` to listen to benchmark samples independently of the model environment. The research guide covers model files, speech generation, and evaluation. [Persian narration and evaluation guide (Persian)](docs/PERSIAN-EVALUATION.md)
 
-وابستگی‌های این مسیر در محیط جداگانه با پایتون ۳٫۱۰ نصب می‌شوند. برای پخش نمونه‌های مرحلهٔ معیارسنجی می‌توان مستقل از محیط مدل، `python3 scripts/serve-listening.py` را اجرا کرد. ساختار دارایی‌ها، فرمان تولید گفتار و روش ارزیابی در راهنمای فارسی آمده است. [راهنمای خوانش و ارزیابی فارسی](docs/PERSIAN-EVALUATION.md)
+## Prepare training data
 
-## آماده‌سازی داده
-
-دادهٔ مانا در مسیر محلی ذخیره می‌شود. دریافت مجموعهٔ کامل به فضای کافی برای دادهٔ خام و خروجی آماده‌سازی نیاز دارد. اسکریپت دریافت از نسخهٔ ثابت مجموعه استفاده می‌کند و فایل‌های گم‌شده یا خراب را با وضعیت خطا گزارش می‌کند.
-
-</div>
+ManaTTS is stored locally. The complete dataset requires space for both the raw and prepared files. The downloader uses a pinned revision and reports missing or corrupt files.
 
 ```bash
 python3.14 -m venv .venv-tools
@@ -87,26 +67,22 @@ scripts/download_manatts.sh
 .venv-tools/bin/python prep/prepare_manatts.py --quality high
 ```
 
-<div dir="rtl" lang="fa">
+The preparation script reads audio in batches and publishes `metadata.csv` and `wavs/` together. Resolve the `--out` path once when reading files from the same run. New runs preserve earlier versions in hidden directories alongside `--out`. Migrating an older output directory requires filesystem support for atomic path exchange on Linux.
 
-آماده‌ساز مانا صدا را دسته‌به‌دسته می‌خواند و `metadata.csv` و `wavs/` هر اجرا را یکجا منتشر می‌کند. برای خواندن چند فایل از یک نسخه، مسیر `--out` را یک‌بار به مسیر واقعی آن تبدیل کنید و همهٔ فایل‌ها را از همان پوشه بخوانید. اجرای تازه نسخه‌های قبلی را در پوشه‌های پنهان کنار `--out` نگه می‌دارد. مهاجرت پوشهٔ خروجی قدیمی به پشتیبانی سامانهٔ فایل لینوکس از تعویض اتمی مسیر نیاز دارد.
+## Run the tests
 
-## اجرای همهٔ آزمون‌ها
+Run `bash scripts/check_all.sh` for the benchmark, data preparation, tools, and Persian text, phoneme, and audio checks. The default environments are `.venv`, `.venv-tools`, and `.venv-persian`, with dependencies in `requirements-cpu.txt`, `requirements-data.txt`, and `requirements-persian.txt` respectively. Override interpreter paths with `TTS_BENCH_PYTHON`, `TTS_DATA_PYTHON`, and `TTS_PERSIAN_PYTHON`. Set `PERSIAN_TTS_ASSETS` to point to the narrator assets. An optional argument sets the Persian report directory. [Research environment setup (Persian)](docs/PERSIAN-EVALUATION.md)
 
-فرمان `bash scripts/check_all.sh` آزمون‌های معیارسنجی، آماده‌سازی داده، ابزارها و بررسی نوشتاری، آوایی و صوتی فارسی را اجرا می‌کند. محیط‌های پیش‌فرض `.venv`، `.venv-tools` و `.venv-persian` هستند و وابستگی‌های آن‌ها به‌ترتیب در `requirements-cpu.txt`، `requirements-data.txt` و `requirements-persian.txt` ثبت شده‌اند. در صورت نیاز، مسیر مفسرها را با `TTS_BENCH_PYTHON`، `TTS_DATA_PYTHON` و `TTS_PERSIAN_PYTHON` تعیین کنید. مسیر دارایی‌های راوی از `PERSIAN_TTS_ASSETS` خوانده می‌شود. آرگومان اختیاری فرمان، پوشهٔ گزارش فارسی را تعیین می‌کند. [راهنمای محیط فارسی](docs/PERSIAN-EVALUATION.md)
+### Continuous integration
 
-### آزمون پیوسته
+GitHub Actions runs asset-independent benchmark, tooling, data preparation, and Persian synthesis tests on pushes and pull requests. [Workflow definition](.github/workflows/checks.yml)
 
-گردش‌کار گیت‌هاب هنگام فرستادن شاخه و درخواست ادغام، آزمون‌های مستقل از داراییِ معیارسنجی، ابزارها، آماده‌سازی داده و تولید فارسی را اجرا می‌کند. [تعریف گردش‌کار](.github/workflows/checks.yml)
+To run the complete asset-backed suite, manually dispatch the workflow on `main` with the `narrator` option. The self-hosted Linux runner labeled `tts-assets` must have the three Python environments installed. Set repository variables `TTS_BENCH_PYTHON`, `TTS_DATA_PYTHON`, and `TTS_PERSIAN_PYTHON` to their absolute interpreter paths. Set `TTS_CI_BUNDLE` to the bundle path on the runner and `TTS_CI_BUNDLE_SHA256` to the manifest checksum printed at export. The workflow verifies the bundle before running `scripts/check_all.sh`. [Research narrator bundle export (Persian)](docs/PERSIAN-EVALUATION.md)
 
-برای آزمون کاملِ وابسته به دارایی، گردش‌کار را روی شاخهٔ `main` با گزینهٔ `narrator` دستی اجرا کنید. میزبان لینوکسی اختصاصی با برچسب `tts-assets` باید سه محیط پایتون را داشته باشد و مسیر مطلق مفسرها در متغیرهای مخزن `TTS_BENCH_PYTHON`، `TTS_DATA_PYTHON` و `TTS_PERSIAN_PYTHON` ثبت شود. متغیر `TTS_CI_BUNDLE` مسیر بستهٔ دارایی روی همان میزبان و `TTS_CI_BUNDLE_SHA256` چکیدهٔ فهرست اعلام‌شده هنگام صدور آن است. گردش‌کار بسته را راستی‌آزمایی و سپس `scripts/check_all.sh` را اجرا می‌کند. [روش صدور بستهٔ راوی](docs/PERSIAN-EVALUATION.md)
+## License
 
-## مجوز کد پروژه
+Kailarin's source code is distributed under the [Apache License 2.0](LICENSE). Third-party weights, voice packages, and datasets are subject to their respective publishers' terms.
 
-کد متعلق به کایلارین تحت [مجوز آپاچی ۲٫۰](LICENSE) عرضه می‌شود. وزن‌های مدل، بسته‌های صوتی و داده‌های اشخاص ثالث تحت شرایط مجوز ناشران خود عرضه می‌شوند.
+## Commercial use of research assets
 
-## دامنهٔ استفادهٔ تجاری
-
-صدای کردی برفین‌ـ‌رناس و وزن‌های اُمنی‌ویس مجوز غیرتجاری دارند. دادهٔ آموزش لِسَک طبق قرارداد ناشر برای استفادهٔ پژوهشی عرضه شده است. کارت‌های صدای امیر، گنجی، گنجی ادبی و رضا ابراهیم زنجیرهٔ تنظیم از لِسَک را نشان می‌دهند. این صداها در مجموعهٔ پژوهشی معیارسنجی قرار دارند و احراز مجوز استفاده از وزن‌های مشتق برای انتشار تجاری جداگانه لازم است. [کارت صدای کردی](https://huggingface.co/rhasspy/piper-voices/blob/main/ku/ku_TR/berfin_renas/medium/MODEL_CARD) · [مجوز اُمنی‌ویس](https://huggingface.co/k2-fsa/OmniVoice#license) · [قرارداد دادهٔ لِسَک](https://www.cstr.ed.ac.uk/projects/blizzard/2013/lessac_blizzard2013/license.html)
-
-</div>
+The Berfin–Renas Kurdish voice and OmniVoice weights carry noncommercial terms. Lessac training data is available for research under the publisher's agreement. The Amir, Ganji, Ganji Adabi, and Reza Ibrahim model cards trace their fine-tuning to Lessac. Confirm the rights of the derived weights before commercial redistribution. [Kurdish voice model card](https://huggingface.co/rhasspy/piper-voices/blob/main/ku/ku_TR/berfin_renas/medium/MODEL_CARD) · [OmniVoice license](https://huggingface.co/k2-fsa/OmniVoice#license) · [Lessac data agreement](https://www.cstr.ed.ac.uk/projects/blizzard/2013/lessac_blizzard2013/license.html)
