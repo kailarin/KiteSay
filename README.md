@@ -79,6 +79,10 @@ GitHub Actions runs asset-independent benchmark, tooling, data preparation, and 
 
 To run the complete asset-backed suite, manually dispatch the workflow on `main` with the `narrator` option. The self-hosted Linux runner labeled `tts-assets` must have the three Python environments installed. Set repository variables `TTS_BENCH_PYTHON`, `TTS_DATA_PYTHON`, and `TTS_PERSIAN_PYTHON` to their absolute interpreter paths. Set `TTS_CI_BUNDLE` to the bundle path on the runner and `TTS_CI_BUNDLE_SHA256` to the manifest checksum printed at export. The workflow verifies the bundle before running `scripts/check_all.sh`. [Research narrator bundle export (Persian)](docs/PERSIAN-EVALUATION.md)
 
+## [Contributors](https://github.com/kailarin/KiteSay/graphs/contributors)
+
+- [Ali Motaghi](https://github.com/alimotaghi)
+
 ## License
 
 Kailarin's source code is distributed under the [Apache License 2.0](LICENSE). Third-party weights, voice packages, and datasets are subject to their respective publishers' terms.

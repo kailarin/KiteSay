@@ -103,6 +103,10 @@ scripts/download_manatts.sh
 
 برای آزمون کاملِ وابسته به دارایی، گردش‌کار را روی شاخهٔ `main` با گزینهٔ `narrator` دستی اجرا کنید. میزبان لینوکسی اختصاصی با برچسب `tts-assets` باید سه محیط پایتون را داشته باشد و مسیر مطلق مفسرها در متغیرهای مخزن `TTS_BENCH_PYTHON`، `TTS_DATA_PYTHON` و `TTS_PERSIAN_PYTHON` ثبت شود. متغیر `TTS_CI_BUNDLE` مسیر بستهٔ دارایی روی همان میزبان و `TTS_CI_BUNDLE_SHA256` چکیدهٔ فهرست اعلام‌شده هنگام صدور آن است. گردش‌کار بسته را راستی‌آزمایی و سپس `scripts/check_all.sh` را اجرا می‌کند. [روش صدور بستهٔ راوی](docs/PERSIAN-EVALUATION.md)
 
+## [مشارکت‌کنندگان](https://github.com/kailarin/KiteSay/graphs/contributors)
+
+- [علی متقی](https://github.com/alimotaghi)
+
 ## مجوز کد پروژه
 
 کد متعلق به کایلارین تحت [مجوز آپاچی ۲٫۰](LICENSE) عرضه می‌شود. وزن‌های مدل، بسته‌های صوتی و داده‌های اشخاص ثالث تحت شرایط مجوز ناشران خود عرضه می‌شوند.
