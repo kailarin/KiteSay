@@ -1,0 +1,210 @@
+{
+  "ar-JO": {
+    "engine": "espeak",
+    "language": "ar"
+  },
+  "bg-BG": {
+    "engine": "espeak",
+    "language": "bg"
+  },
+  "ca-ES": {
+    "engine": "espeak",
+    "language": "ca"
+  },
+  "cs-CZ": {
+    "engine": "espeak",
+    "language": "cs"
+  },
+  "cy-GB": {
+    "engine": "espeak",
+    "language": "cy"
+  },
+  "da-DK": {
+    "engine": "espeak",
+    "language": "da"
+  },
+  "de-DE": {
+    "engine": "espeak",
+    "language": "de"
+  },
+  "el-GR": {
+    "engine": "espeak",
+    "language": "el"
+  },
+  "en-GB": {
+    "engine": "espeak",
+    "language": "en-gb"
+  },
+  "en-US": {
+    "engine": "espeak",
+    "language": "en-us"
+  },
+  "es-AR": {
+    "engine": "espeak",
+    "language": "es-419"
+  },
+  "es-ES": {
+    "engine": "espeak",
+    "language": "es"
+  },
+  "es-MX": {
+    "engine": "espeak",
+    "language": "es-419"
+  },
+  "et-EE": {
+    "engine": "espeak",
+    "language": "et"
+  },
+  "eu-ES": {
+    "engine": "espeak",
+    "language": "eu"
+  },
+  "fi-FI": {
+    "engine": "espeak",
+    "language": "fi"
+  },
+  "fr-FR": {
+    "engine": "espeak",
+    "language": "fr-fr"
+  },
+  "hi-IN": {
+    "engine": "espeak",
+    "language": "hi"
+  },
+  "hr-HR": {
+    "engine": "espeak",
+    "language": "hr"
+  },
+  "hu-HU": {
+    "engine": "espeak",
+    "language": "hu"
+  },
+  "id-ID": {
+    "engine": "espeak",
+    "language": "id"
+  },
+  "is-IS": {
+    "engine": "espeak",
+    "language": "is"
+  },
+  "it-IT": {
+    "engine": "espeak",
+    "language": "it"
+  },
+  "ja-JP": {
+    "engine": "espeak",
+    "language": "ja"
+  },
+  "ka-GE": {
+    "engine": "espeak",
+    "language": "ka"
+  },
+  "kk-KZ": {
+    "engine": "espeak",
+    "language": "kk"
+  },
+  "ko-KR": {
+    "engine": "espeak",
+    "language": "ko"
+  },
+  "ku-TR": {
+    "engine": "espeak",
+    "language": "ku"
+  },
+  "lb-LU": {
+    "engine": "espeak",
+    "language": "lb"
+  },
+  "lt-LT": {
+    "engine": "espeak",
+    "language": "lt"
+  },
+  "lv-LV": {
+    "engine": "espeak",
+    "language": "lv"
+  },
+  "ml-IN": {
+    "engine": "espeak",
+    "language": "ml"
+  },
+  "ne-NP": {
+    "engine": "espeak",
+    "language": "ne"
+  },
+  "nl-BE": {
+    "engine": "espeak",
+    "language": "nl"
+  },
+  "nl-NL": {
+    "engine": "espeak",
+    "language": "nl"
+  },
+  "no-NO": {
+    "engine": "espeak",
+    "language": "nb"
+  },
+  "pl-PL": {
+    "engine": "espeak",
+    "language": "pl"
+  },
+  "pt-BR": {
+    "engine": "espeak",
+    "language": "pt-br"
+  },
+  "pt-PT": {
+    "engine": "espeak",
+    "language": "pt"
+  },
+  "ro-RO": {
+    "engine": "espeak",
+    "language": "ro"
+  },
+  "ru-RU": {
+    "engine": "espeak",
+    "language": "ru"
+  },
+  "sk-SK": {
+    "engine": "espeak",
+    "language": "sk"
+  },
+  "sl-SI": {
+    "engine": "espeak",
+    "language": "sl"
+  },
+  "sq-AL": {
+    "engine": "espeak",
+    "language": "sq"
+  },
+  "sr-RS": {
+    "engine": "espeak",
+    "language": "sr"
+  },
+  "sv-SE": {
+    "engine": "espeak",
+    "language": "sv"
+  },
+  "sw-CD": {
+    "engine": "espeak",
+    "language": "sw"
+  },
+  "tr-TR": {
+    "engine": "espeak",
+    "language": "tr"
+  },
+  "uk-UA": {
+    "engine": "espeak",
+    "language": "uk"
+  },
+  "ur-PK": {
+    "engine": "espeak",
+    "language": "ur"
+  },
+  "vi-VN": {
+    "engine": "espeak",
+    "language": "vi"
+  },
+  "zh-CN": {
+    "engine": "espeak",
+    "language": "cmn"
+  }
+}

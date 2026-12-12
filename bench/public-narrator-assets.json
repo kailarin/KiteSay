@@ -1,0 +1,24 @@
+{
+  "ava": {
+    "LICENSE": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+    "NOTICE.md": "f58c5027e8c309a2cf5955d20d12d758c1098f85d63593923ecc547733445034",
+    "CITATIONS.md": "2edc70c1c17a902a93d7d2bd2c6affa08a3382a6b084fb8901c8895bf9422a86",
+    "config.json": "5abb01e2403b072bf03d04fde160443e209d7a0dad49a423be15196b9b43c17f",
+    "model.pth": "5d882cf0a340d412040fb18339e6afc5963ba0b6fbf20ca3121f06b5b824b3ac",
+    "voice.pt": "7bde05da3a099ba393fdfcff4dd39e47afb75dfda13ff727b2d278e2514ef76f",
+    "pronunciations.json": "0878f283f1b0340e6173fd51b7600a9bade6e22231feeef654ddc84151f7124e",
+    "ava_tts-0.2.0-py3-none-any.whl": "eabc71ee86f1ffc78b763708523842490746c7b712f690269f519adacd73aad0"
+  },
+  "ge2pe": {
+    "LICENSES/LICENSE.txt": "134a4776c20de10e91e074ca490bbb2c25da148d69b248471d551f5087dd9631",
+    "LICENSES/apache-2.0.md": "609e2cb599f84aaa41d8ef29d8fdb04d164fab22e8d9292ca34a599d0f56a338",
+    "NOTICE.md": "4d2ea8f1e7116bd1f35e9e995b90ac23e56af84d3c48baa5164f56b8857c208e",
+    "homo-ge2pe.zip": "773051971a8ec03f030c142664621852e34293688bba9350405a7f08110941fc"
+  },
+  "kitesay": {
+    "results/persian-phase2/training-pe-mana-blend/step-60.pth": "572ed83e0cedef4b06ea67e0e36fcb54c69f2a2350eb27fa136d8b245df71f50",
+    "results/persian-phase2/evaluation-mana-narrator/timbre-trial/medium.pt": "5aa8b9ea4f6b497af2e13c3227970d0478433e2af2fc6c9584fa5a3929d32fdf",
+    "results/persian-phase2/training-natural-accent/accent.pth": "236c56faf4e9a22708055735fede4407d245ca4732edb0f13d081bf395d92985",
+    "results/persian-phase2/training-pe-word-rhythm/timing.pth": "eea6d02770e95f39bc0bba3fce85479583802c03ee84276a66de2b5f5652f4ca"
+  }
+}

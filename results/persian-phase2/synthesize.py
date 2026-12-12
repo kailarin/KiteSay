@@ -472,6 +472,7 @@ def render_multilingual(args, router, routed, frontend, model, voice, accent, ti
 def main():
     parser = argparse.ArgumentParser(description="Synthesize a short Persian passage with the Kokoro checkpoint.")
     parser.add_argument("--assets", required=True, type=Path)
+    parser.add_argument("--profile", type=Path, help="Select a narrator profile and verify its checkpoint")
     parser.add_argument("--checkpoint", type=Path, help="Override the selected narrator with an explicit checkpoint")
     parser.add_argument("--source", choices=("base", "reference"), default="base")
     parser.add_argument("--voice-file", type=Path)
@@ -507,9 +508,11 @@ def main():
     speaker_override = args.shared_speaker
     expected_checkpoint = None
     profile_path = None
+    if args.profile and args.checkpoint:
+        parser.error("--profile and --checkpoint are mutually exclusive")
     if args.checkpoint is None:
         phase = Path(__file__).resolve().parent
-        profile_path = phase / "evaluation-selected-voice-confirmation/voice-one.json"
+        profile_path = args.profile or phase / "evaluation-selected-voice-confirmation/voice-one.json"
         profile = json.loads(profile_path.read_text(encoding="utf-8"))
         for key in ("checkpoint", "voice_file", "accent_model", "timing_model", "foreign_voices"):
             profile[key] = phase.parents[1] / profile[key]
@@ -523,7 +526,7 @@ def main():
             local_files.extend(REFERENCE / name for name in REFERENCE_HASHES)
         missing = [str(path) for path in local_files if path is not None and not path.is_file()]
         if missing:
-            parser.error("install the selected narrator assets with scripts/persian_assets.py\nmissing:\n  "
+            parser.error("install the assets required by the selected narrator profile\nmissing:\n  "
                          + "\n  ".join(missing))
     if args.shared_speaker and not args.foreign_voices:
         parser.error("--shared-speaker requires --foreign-voices for language routing")

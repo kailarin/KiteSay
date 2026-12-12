@@ -177,6 +177,8 @@ class VoiceRouter:
 
     def asset_paths(self):
         for voice in self.voices.values():
+            if voice["engine"] == "espeak":
+                continue
             path = self.manifest.parent / voice["model"]
             if voice["engine"] == "piper":
                 yield from (path, self.manifest.parent / voice["tokens"], path.parent / "lexicon.txt")

@@ -2,13 +2,16 @@
 
 from functools import lru_cache
 import base64
+from io import BytesIO
 import json
 from pathlib import Path
+import re
+import subprocess
 import sys
+import wave
 from types import SimpleNamespace
 
 import numpy as np
-import sherpa_onnx
 
 ROOT = Path(sys.argv[1]).resolve().parent
 VOICES = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
@@ -27,6 +30,8 @@ def piper_files(locale):
 
 @lru_cache(maxsize=6)
 def piper(locale):
+    import sherpa_onnx
+
     model, tokens, data = piper_files(locale)
     lexicon = model.parent / "lexicon.txt"
     vits = sherpa_onnx.OfflineTtsVitsModelConfig(
@@ -49,6 +54,8 @@ def french_siwis():
 
 @lru_cache(maxsize=1)
 def supertonic(folder, style):
+    import sherpa_onnx
+
     model = sherpa_onnx.OfflineTtsSupertonicModelConfig(
         duration_predictor=str(folder / "duration_predictor.int8.onnx"),
         text_encoder=str(folder / "text_encoder.int8.onnx"),
@@ -65,6 +72,33 @@ def supertonic(folder, style):
     return sherpa_onnx.OfflineTts(config)
 
 
+def espeak(language, text, speed):
+    if not re.fullmatch(r"[a-z][a-z0-9-]*", language):
+        raise ValueError(f"invalid eSpeak NG language: {language}")
+    # stdin keeps the text separate from options and supports UTF-8 passages.
+    try:
+        result = subprocess.run(
+            ["espeak-ng", "-b", "1", "-v", language, "-s", str(round(175 * speed)), "--stdout", "--stdin"],
+            input=text.encode("utf-8"), capture_output=True, timeout=30,
+        )
+    except FileNotFoundError as error:
+        raise ValueError("install eSpeak NG to synthesize this language") from error
+    except subprocess.TimeoutExpired as error:
+        raise ValueError(f"eSpeak NG timed out for {language}") from error
+    if result.returncode:
+        detail = result.stderr.decode("utf-8", errors="replace").strip()
+        raise ValueError(f"eSpeak NG failed for {language}: {detail}")
+    try:
+        with wave.open(BytesIO(result.stdout), "rb") as audio:
+            if audio.getnchannels() != 1 or audio.getsampwidth() != 2:
+                raise ValueError(f"unexpected eSpeak NG audio format for {language}")
+            rate = audio.getframerate()
+            pcm = audio.readframes(audio.getnframes())
+    except (EOFError, wave.Error) as error:
+        raise ValueError(f"invalid eSpeak NG audio for {language}") from error
+    return SimpleNamespace(samples=np.frombuffer(pcm, dtype="<i2") / 32768.0, sample_rate=rate)
+
+
 def generate(locale, text, speed):
     voice = VOICES[locale]
     if voice["engine"] == "piper":
@@ -72,7 +106,11 @@ def generate(locale, text, speed):
             engine = french_siwis()
             return SimpleNamespace(samples=engine.generate(text, speed), sample_rate=engine.sample_rate)
         return piper(locale).generate(text=text, sid=voice.get("speaker", 0), speed=speed)
+    if voice["engine"] == "espeak":
+        return espeak(voice["language"], text, speed)
     if voice["engine"] == "supertonic":
+        import sherpa_onnx
+
         model = supertonic((ROOT / voice["model"]).resolve(), (ROOT / voice["style"]).resolve())
         settings = sherpa_onnx.GenerationConfig()
         settings.sid = voice.get("speaker", 0)
