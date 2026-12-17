@@ -4,6 +4,8 @@
 
 KiteSay is Kailarin's text-to-speech project. It includes benchmarks for lightweight Persian and English models, experiments in Persian and multilingual narration, and tools for data preparation and speech evaluation.
 
+The engineering notes describe the problems we encountered, the approaches we tested, and what shipped. [English](docs/ENGINEERING-NOTES.md) · [فارسی](docs/ENGINEERING-NOTES.fa.md)
+
 [Known speech and listening-evaluation issues (Persian)](docs/KNOWN-ISSUES.md) lists reproduction cases and acceptance criteria.
 
 ## Run the public narrator on Linux
