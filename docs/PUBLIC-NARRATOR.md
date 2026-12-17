@@ -4,6 +4,8 @@
 
 The public narrator runs on a Linux CPU and can generate speech offline after setup. It uses the same Persian weights and reading settings as the selected research profile. For other languages it uses eSpeak NG. These voices sound more synthetic and may use a broader dialect in place of a regional accent. English within Persian sentences can use the same narrator voice.
 
+KiteSay 0.2.0 uses the same weights as 0.1.0. Its public profile enables the latest Persian narrator settings for frame-period noise, breathy onsets, quiet tones, and pause edges.
+
 ## Download and set up
 
 You need Python 3.10 and eSpeak NG 1.52 or later. The following commands use Ubuntu and run from the repository root.
@@ -15,10 +17,10 @@ python3.10 -m venv .venv-kitesay
   --index-url https://download.pytorch.org/whl/cpu
 .venv-kitesay/bin/python -m pip install -r requirements-persian.txt
 
-curl -fLO https://github.com/kailarin/KiteSay/releases/download/v0.1.0/KiteSay-0.1.0-weights.tar.gz
-curl -fLO https://github.com/kailarin/KiteSay/releases/download/v0.1.0/KiteSay-0.1.0-weights.tar.gz.sha256
-sha256sum -c KiteSay-0.1.0-weights.tar.gz.sha256 &&
-  tar -xzf KiteSay-0.1.0-weights.tar.gz &&
+curl -fLO https://github.com/kailarin/KiteSay/releases/download/v0.2.0/KiteSay-0.2.0-weights.tar.gz
+curl -fLO https://github.com/kailarin/KiteSay/releases/download/v0.2.0/KiteSay-0.2.0-weights.tar.gz.sha256
+sha256sum -c KiteSay-0.2.0-weights.tar.gz.sha256 &&
+  tar -xzf KiteSay-0.2.0-weights.tar.gz &&
   sha256sum -c models/kitesay-open/SHA256SUMS
 ```
 
