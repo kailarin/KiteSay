@@ -90,7 +90,8 @@ def render_cases(args):
             wav = args.out / f"{key}.wav"
             run = subprocess.run(
                 [sys.executable, "-B", str(PHASE / "synthesize.py"), "--assets", str(args.assets),
-                 "--device", "cpu", "--text", written, "--register", register, "--out", str(wav)],
+                 "--device", "cpu", "--text", written, "--register", register, "--out", str(wav),
+                 *(["--no-voice-cleanup"] if args.previous_voice else [])],
                 cwd=ROOT, check=True, stdout=subprocess.PIPE, text=True, encoding="utf-8",
             )
             generated = json.loads(run.stdout)
@@ -110,12 +111,17 @@ def main():
     parser.add_argument("--asr-cli", type=Path)
     parser.add_argument("--asr-model", type=Path)
     parser.add_argument("--out", required=True, type=Path)
-    parser.add_argument("--baseline", default=ROOT / "bench/synthesis-baseline.json", type=Path)
+    parser.add_argument("--baseline", type=Path)
+    parser.add_argument("--previous-voice", action="store_true",
+                        help="check the previous narrator without the default noise treatments")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--capture-suite", type=Path, help="complete archived report used to create the baseline")
     mode.add_argument("--audio-only", action="store_true", help="require exact audio without running ASR")
     mode.add_argument("--smoke", action="store_true", help="render one short clip per language mix without ASR")
     args = parser.parse_args()
+    if args.baseline is None:
+        filename = "synthesis-baseline.json" if args.previous_voice else "synthesis-default.json"
+        args.baseline = ROOT / "bench" / filename
     if not (args.audio_only or args.smoke) and not (args.asr_cli and args.asr_model):
         parser.error("comparison with recognition requires --asr-cli and --asr-model")
     if args.capture_suite and args.baseline.exists():
@@ -132,6 +138,9 @@ def main():
             row["audio_matches_baseline"] = all(before[field] == row[field] for field in ("samples", "wav_sha256"))
     (args.out / "report.json").write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     if args.smoke:
+        mismatches = [row["id"] for row in report["records"] if not row["audio_matches_baseline"]]
+        if mismatches:
+            raise SystemExit(f"audio differs from baseline: {', '.join(mismatches)}")
         return
     if args.capture_suite:
         report["archived_suite"] = snapshot_existing(args.capture_suite)

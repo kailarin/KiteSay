@@ -18,6 +18,7 @@ import torch
 from assess_domain_scale import missing_sequence, normalized_phones, normalized_words
 from asr_scoring import SCORING_VERSION, edit_count, recognition_scores
 from audio_io import playback_gain, read_audio, write_wav
+from decoder_noise import decorrelate_frames
 from evaluate import (
     ASR_DEFAULT_TOKENS, ASR_RATE, ASR_RESAMPLE, WHISPER_CPP_FLAGS, WHISPER_CPP_LANGUAGES, WHISPER_CPP_THREADS,
     WHISPER_CPP_TIMEOUT, Recognizer, WhisperCppRecognizer,
@@ -36,6 +37,7 @@ from train import digest
 
 
 FIXTURES = ("persian_spoken_regression", "persian_pronunciation", "persian_context", "persian_release")
+DEFAULT_SPOKEN_REFERENCES = ROOT / "bench" / "spoken-references.json"
 PAUSES = re.compile(r"[,;:]")
 WORD_LEFT = r"(?<![^\W\d_])"
 WORD_RIGHT = r"(?![^\W\d_])"
@@ -49,6 +51,7 @@ SILENCE_DBFS = -45
 ASR_ARTIFACT_TYPES = {".json", ".safetensors", ".bin", ".txt", ".model", ".tiktoken", ".vocab"}
 SCORE_FIELDS = ("char_edits", "chars", "word_edits", "words", "normalized_char_edits", "normalized_chars",
                 "normalized_word_edits", "normalized_words", "spacing_word_edits", "raw_clipped")
+STRICT_CASE_METRICS = ("word_edits", "char_edits", "spacing_word_edits")
 
 
 def load_json(path):
@@ -232,6 +235,9 @@ class RecognitionAudit:
 
 
 class AcousticAudit:
+    reduce_quiet_tones = False
+    quiet_edges = False
+
     def __init__(self, assets, device, profile, recognition=None):
         self.model, base_voice, identity = load_start(assets, device, profile["source"])
         checkpoint = ROOT / profile["checkpoint"]
@@ -244,12 +250,22 @@ class AcousticAudit:
         self.options["register"] = profile["register"]
         self.options["accent"] = load_accent(ROOT / profile["accent_model"], device) if profile.get("accent_model") else None
         self.options["timing"] = load_timing(ROOT / profile["timing_model"], device) if profile.get("timing_model") else None
+        self.reduce_periodicity = profile.get("reduce_periodicity", False)
+        self.quiet_edges = profile.get("quiet_edges", False)
+        self.reduce_quiet_tones = profile.get("reduce_quiet_tones", False)
+        self.options["suppress_frame_tones"] = profile.get("suppress_frame_tones", False)
+        self.options["soften_h_onsets"] = profile.get("soften_h_onsets", False)
+        if self.reduce_periodicity and self.options["suppress_frame_tones"]:
+            raise ValueError("choose only one decoder noise treatment")
         self.recognition = recognition
 
     def measure(self, record, delivered, folder, *, routed, args, router, frontend, foreign_python):
         if any(not shared for _, _, shared in routed):
             filename = record["key"] + ".wav"
             args.out, args.foreign_python = folder / filename, foreign_python
+            args.reduce_periodicity = self.reduce_periodicity
+            args.reduce_quiet_tones = self.reduce_quiet_tones
+            args.quiet_edges = self.quiet_edges
             vars(args).update({k: v for k, v in self.options.items() if k not in {"accent", "timing"}})
             result = render_multilingual(args, router, routed, frontend, self.model, self.voice,
                                          self.options["accent"], self.options["timing"])
@@ -260,8 +276,11 @@ class AcousticAudit:
                         **self.recognition.score_pcm(record, pcm, frontend.cardinal))
         rendered = [render_expressive(self.model, self.voice, dict(row, id=record["key"]), style=turn[1],
                                       **dict(self.options, intensity=turn[2])) for turn, row in delivered]
-        audio = join_utterances([(item[0], turn[1]) for item, (turn, _) in zip(rendered, delivered, strict=True)],
-                                delivery=self.options["delivery"], gaps=utterance_gaps([turn[0] for turn, _ in delivered]))
+        phrases = [(decorrelate_frames(item[0]) if self.reduce_periodicity else item[0], turn[1])
+                   for item, (turn, _) in zip(rendered, delivered, strict=True)]
+        audio = join_utterances(phrases, delivery=self.options["delivery"],
+                                quiet_tones=self.reduce_quiet_tones, quiet_edges=self.quiet_edges,
+                                gaps=utterance_gaps([turn[0] for turn, _ in delivered]))
         filename = record["key"] + ".wav"
         peak = float(np.abs(audio).max())
         playback = audio * playback_gain(audio)
@@ -321,6 +340,22 @@ def compare(records, previous):
     return dict(fixed=fixed, new_failures=new_failures, changed_ipa=changes)
 
 
+def audio_regressions(records, baseline):
+    previous = {row["key"]: row["audio"] for row in baseline if "audio" in row}
+    if len(previous) != len(records):
+        raise ValueError("strict audio comparison requires a baseline with audio for every case")
+    changes = []
+    for row in records:
+        if "audio" not in row:
+            continue
+        before, after = previous[row["key"]], row["audio"]
+        increased = {metric: {"before": before[metric], "after": after[metric]}
+                     for metric in STRICT_CASE_METRICS if after[metric] > before[metric]}
+        if increased:
+            changes.append(dict(key=row["key"], split=row["split"], increased=increased))
+    return changes
+
+
 def fixture_digest(cases):
     return hashlib.sha256(json.dumps(cases, sort_keys=True).encode()).hexdigest()
 
@@ -370,7 +405,8 @@ def run(args):
     profile = load_json(args.profile)
     cases = list(fixtures(args.development_only))
     cases_sha256 = fixture_digest(cases)
-    references = approved_references(args.spoken_references, cases) if args.spoken_references else {}
+    reference_path = args.spoken_references or DEFAULT_SPOKEN_REFERENCES
+    references = {} if args.text_only else approved_references(reference_path, cases)
     references_sha256 = fixture_digest(references) if references else None
     if references:
         cases = [dict(case, spoken_reference=references[case["key"]]) for case in cases]
@@ -422,6 +458,7 @@ def run(args):
             old = previous["summary"]["all"]
             if old["audio_cases"] != overall["cases"]:
                 raise ValueError("strict audio comparison requires a baseline with audio for every case")
+            report["comparison"]["audio_regressions"] = audio_regressions(records, previous["records"])
             for metric in ("wer", "cer", "spacing_wer"):
                 if limits[metric] is None:
                     limits[metric] = old.get(metric)
@@ -429,6 +466,8 @@ def run(args):
                         (overall.get(metric) is None or overall[metric] > limit)]
     if not args.text_only and overall["audio_cases"] != overall["cases"]:
         quality_failures.append("incomplete_audio")
+    if report.get("comparison", {}).get("audio_regressions"):
+        quality_failures.append("case_audio_regression")
     report["quality_limits"] = limits
     report["quality_failures"] = quality_failures
     save_json(args.out / "report.json", report)
@@ -474,7 +513,8 @@ if __name__ == "__main__":
     parser.add_argument("--asr-model", type=Path, help="local Transformers model directory or whisper.cpp model file")
     parser.add_argument("--asr-cli", type=Path, help="local whisper.cpp executable")
     parser.add_argument("--asr-beams", type=int, help="recognizer beam width (default: 3)")
-    parser.add_argument("--spoken-references", type=Path, help="approved spoken references for the selected cases")
+    parser.add_argument("--spoken-references", type=Path,
+                        help="override the bundled approved spoken references for audio evaluation")
     parser.add_argument("--device", default="cuda")
     parser.add_argument("--foreign-python", type=Path, default=ROOT / ".venv/bin/python")
     parser.add_argument("--text-only", action="store_true")

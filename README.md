@@ -4,6 +4,8 @@
 
 KiteSay is Kailarin's text-to-speech project. It includes benchmarks for lightweight Persian and English models, experiments in Persian and multilingual narration, and tools for data preparation and speech evaluation.
 
+[Known speech and listening-evaluation issues (Persian)](docs/KNOWN-ISSUES.md) lists reproduction cases and acceptance criteria.
+
 ## Run the public narrator on Linux
 
 KiteSay's weights generate Persian and mixed Persian–English speech. The public profile uses eSpeak NG for other languages. [Download weights, install, and run an example](docs/PUBLIC-NARRATOR.md)
@@ -20,6 +22,8 @@ python3.14 -m venv .venv
 ```
 
 For research benchmarks covering all models on CPU, download the packages with `--fetch-models` and then run `scripts/run_all.sh cpu`. The runner checks the files against the recorded checksums and keeps an incomplete local package separately after installing a verified replacement. Each model runs in a separate process. Audio and reports are published together under `results/benchmark` once all selected models finish. To read multiple files from a single run, resolve that directory once and use the `audio/` and `summary/` entries in the same resolved directory.
+
+When running `bench/run_bench.py` directly, each device and thread-count combination is published after all selected models pass. Resolve its directory, such as `cpu-t2`, once to read the audio and `benchmark.json` from the same run.
 
 GPU benchmarks require x86-64 Linux and a CUDA 13-compatible driver. Download the Sherpa binary wheel from the official index and verify its recorded checksum before installing it. [Sherpa ONNX CUDA wheels](https://k2-fsa.github.io/sherpa/onnx/cuda.html)
 
@@ -56,6 +60,14 @@ docker compose run --rm benchmark --threads 2 --repeats 1 --only piper-fa-amir
 
 Install the research dependencies in a separate Python 3.10 environment. Run `python3 scripts/serve-listening.py` to listen to benchmark samples independently of the model environment. The research guide covers model files, speech generation, and evaluation. [Persian narration and evaluation guide (Persian)](docs/PERSIAN-EVALUATION.md)
 
+Open the local listening comparison with:
+
+```bash
+python3 scripts/serve-listening.py --pack
+```
+
+The page can play samples through the system audio output and remembers the selected pack. See the [comparison pack and playback guide (Persian)](docs/PERSIAN-EVALUATION.md#listening-comparison).
+
 ## Prepare training data
 
 ManaTTS is stored locally. The complete dataset requires space for both the raw and prepared files. The downloader uses a pinned revision and reports missing or corrupt files.
@@ -71,7 +83,7 @@ The preparation script reads audio in batches and publishes `metadata.csv` and `
 
 ## Run the tests
 
-Run `bash scripts/check_all.sh` for the benchmark, data preparation, tools, and Persian text, phoneme, and audio checks. The default environments are `.venv`, `.venv-tools`, and `.venv-persian`, with dependencies in `requirements-cpu.txt`, `requirements-data.txt`, and `requirements-persian.txt` respectively. Override interpreter paths with `TTS_BENCH_PYTHON`, `TTS_DATA_PYTHON`, and `TTS_PERSIAN_PYTHON`. Set `PERSIAN_TTS_ASSETS` to point to the narrator assets. An optional argument sets the Persian report directory. [Research environment setup (Persian)](docs/PERSIAN-EVALUATION.md)
+Run `bash scripts/check_all.sh` for the benchmark, data preparation, tools, speech quality evaluation, and Persian text, phoneme, and audio checks. The default environments are `.venv`, `.venv-tools`, and `.venv-persian`, with dependencies in `requirements-cpu.txt`, `requirements-data.txt`, and `requirements-persian.txt` respectively. Install `eval/requirements.txt` in the Persian environment or set `TTS_EVAL_PYTHON` to a separate interpreter with those dependencies. Override interpreter paths with `TTS_BENCH_PYTHON`, `TTS_DATA_PYTHON`, and `TTS_PERSIAN_PYTHON`. Set `PERSIAN_TTS_ASSETS` to point to the narrator assets. An optional argument sets the Persian report directory. [Research environment setup (Persian)](docs/PERSIAN-EVALUATION.md)
 
 ### Continuous integration
 

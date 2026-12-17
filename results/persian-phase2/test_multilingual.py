@@ -10,6 +10,7 @@ import numpy as np
 
 from audio_io import match_speech_level, speech_level
 from multilingual import ForeignSpeech, VoiceRouter, spoken_letter
+from prosody import utterance_gaps
 from synthesize import routed_turns, shared_speaker_plan, spoken_spans, split_long_piece, utterances
 from synthesize_multilingual import language_parts
 
@@ -27,6 +28,46 @@ class MultilingualChecks(unittest.TestCase):
     def switches(self, text):
         return [(span.locale, span.text) for span in self.router.plan(text) if span.locale != "fa"]
 
+    def test_spell_initialisms_before_specialty_expansion(self):
+        cases = [
+            ("در تابلو برق، CT نزدیک رله است و PT را نصب کردند.", "CTPT", "cee tee pee tee"),
+            ("IR را در جدول سیاست خارجی نوشتند.", "IR", "eye are"),
+        ]
+        for text, _, _ in cases:
+            self.assertEqual(self.switches(text), [])
+        self.router = VoiceRouter(self.manifest, spell_initialisms=True)
+        for text, letters, names in cases + [("C.T. و U.S.A.", "CTUSA", "cee tee you ess ay")]:
+            self.assertEqual(self.switches(text), [("en-US", ch) for ch in letters])
+            self.assertEqual([spoken_letter(*item) for item in self.switches(text)], names.split())
+            spans = self.router.plan(text)
+            self.assertTrue(all(a.end <= b.start for a, b in zip(spans, spans[1:])))
+            for span in spans:
+                self.assertEqual(text[span.start:span.end].rstrip("."), span.text.rstrip("."))
+
+    def test_spelling_preserves_structured_notation_and_language_tags(self):
+        literal = VoiceRouter(self.manifest, spell_initialisms=True)
+        for text in ("نشانی https://EXAMPLE.com/CT", "`CT`", "حجم ۴ MB", "CT-12", "[[fr-FR:IR]]"):
+            self.assertEqual(literal.plan(text), self.router.plan(text))
+
+    def test_spelled_names_use_letter_dictionary_and_internal_boundaries(self):
+        options = SimpleNamespace(preserve_pauses=True, register="verbatim", text_file=None)
+        router = VoiceRouter(self.manifest, spell_initialisms=True)
+        vocab = dict.fromkeys(" ˈIɑɹAɛfiOst")
+
+        def plan(text):
+            (_, row), = shared_speaker_plan(options, router, [(text, "neutral", .8)], None, vocab)
+            return row
+
+        for spelling in ("IR", "I.R"):
+            row = plan(spelling)
+            self.assertEqual(row["ipa"], "ˈI ɑɹ")
+            self.assertEqual(row["letter_breaks"], [2])
+        self.assertEqual(plan("ER")["letter_breaks"], [2])
+        self.assertEqual(plan("AF")["ipa"], "ˈA ɛf")
+        self.assertEqual(plan("IR ER")["letter_breaks"], [2, 6])
+        for separate in ("CT", "EE", "IO", "AI", "II RR", "[[en-US:I]] [[en-US:R]]"):
+            self.assertNotIn("letter_breaks", plan(separate))
+
     def test_native_script_does_not_conflict_with_notation(self):
         self.assertEqual(self.switches("به او گفتم θα τα πούμε αύριο و رفتم."),
                          [("el-GR", "θα τα πούμε αύριο")])
@@ -41,6 +82,13 @@ class MultilingualChecks(unittest.TestCase):
                          [("ar-JO", "مرحباً يا صديقي")])
         self.assertEqual(self.switches("به اردو بہت خوب را دوباره بخوان."), [("ur-PK", "بہت خوب")])
         self.assertEqual(self.switches("از [[fa-IR:hello]] گذشت."), [])
+
+    def test_common_words_split_english_from_a_foreign_insertion(self):
+        self.assertEqual(self.switches("Say hello and merci."),
+                         [("en-US", "Say hello and"), ("fr-FR", "merci")])
+        self.assertEqual(self.switches("Hello, bonjour."), [("en-US", "Hello,"), ("fr-FR", "bonjour")])
+        self.assertEqual(self.switches("Bonjour à tous, merci."), [("fr-FR", "Bonjour à tous, merci")])
+        self.assertEqual(self.switches("[[fr-FR:Hello merci]]."), [("fr-FR", "Hello merci")])
 
     def test_language_hint_survives_opening_punctuation(self):
         examples = (
@@ -186,6 +234,51 @@ class MultilingualChecks(unittest.TestCase):
         self.assertEqual(len(delivered), 1)
         self.assertEqual(delivered[0][1]["normalized"], "او گفت Z؟")
         self.assertRegex(delivered[0][1]["ipa"], r"^u goft zˈ?ɛd\?$")
+
+    def test_shared_speaker_keeps_comma_on_a_language_boundary(self):
+        options = SimpleNamespace(preserve_pauses=True, register="verbatim", text_file=None)
+        for comma in (",", "،"):
+            with self.subTest(comma=comma):
+                plan = [(f"Hello{comma} بعد صبر کن.", "neutral", .8)]
+                english = dict(normalized="Hello", ipa="həlˈO")
+                persian = dict(normalized="بعد صبر کن.", ipa="bæʔd sæbɾ kon.")
+                with patch("synthesize.english_rows", return_value=[english]), \
+                        patch("synthesize.phonemize_plan", return_value=[(None, persian)]) as phonemize:
+                    (_, delivered), = shared_speaker_plan(options, self.router, plan, None, {})
+                self.assertEqual(phonemize.call_args.args[1][0][0], "بعد صبر کن.")
+                self.assertEqual(delivered["normalized"], f"Hello{comma} بعد صبر کن.")
+                self.assertEqual(delivered["ipa"], "həlˈO, bæʔd sæbɾ kon.")
+
+    def test_foreign_complement_keeps_the_ezafe_at_the_language_boundary(self):
+        for text, expected in (
+            ("سارا گفت روی Save بزن.", "سارا گفت رویِ"),
+            ("زیر [[en-US:Settings]] نوشته شده.", "زیرِ"),
+            ("سارا گفت رویِ Save بزن.", "سارا گفت رویِ"),
+            ("سارا گفت روی، بعد گفت Save.", "سارا گفت روی، بعد گفت"),
+            ("فایل رو Open کن.", "فایل رو"),
+        ):
+            with self.subTest(text=text):
+                parts = list(spoken_spans(self.router.plan(text)))
+                self.assertEqual(parts[0][1], expected)
+
+    def test_shared_speaker_preserves_quote_boundaries_after_normalization(self):
+        options = SimpleNamespace(preserve_pauses=True, register="verbatim", text_file=None)
+        for original in ("«آمدی؟»", "“آمدی؟”", '"آمدی؟"'):
+            plan = [(original, "question", .8)]
+            row = dict(normalized="آمدی؟", ipa="ɒmædi?")
+            with patch("synthesize.phonemize_plan", return_value=[(None, row)]):
+                (turn, delivered), = shared_speaker_plan(options, self.router, plan, None, {})
+            self.assertEqual(delivered["normalized"], "آمدی؟")
+            self.assertEqual(delivered["ipa"], row["ipa"])
+            self.assertEqual(utterance_gaps(["پرسید", turn[0], "و رفت."]), [.105, .15])
+
+    def test_shared_quote_does_not_add_gaps_inside_acoustic_chunks(self):
+        options = SimpleNamespace(preserve_pauses=True, register="verbatim", text_file=None)
+        rows = [(None, dict(normalized=text, ipa="a"*300)) for text in ("یک", "دو", "سه؟")]
+        with patch("synthesize.phonemize_plan", return_value=rows):
+            delivered = list(shared_speaker_plan(options, self.router, [("«یک دو سه؟»", "question", .8)], None, {}))
+        self.assertEqual([turn[0] for turn, _ in delivered], ["«یک", "دو", "سه؟»"])
+        self.assertEqual(utterance_gaps([turn[0] for turn, _ in delivered]), [None, None])
 
     def test_shared_speaker_rejects_an_unsupported_language(self):
         planned = [("[[fr-FR:bonjour]]", "neutral", .8)]

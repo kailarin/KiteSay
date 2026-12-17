@@ -37,7 +37,7 @@ VULGAR_FRACTIONS = "¼½¾⅐⅑⅒⅓⅔⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞"
 LATIN_LETTER = r"[A-Za-zÀ-ÖØ-öø-ÿĀ-ſ]"
 LATIN_ASCII = str.maketrans({"ß": "ss", "æ": "ae", "œ": "oe", "ø": "o", "ł": "l",
                              "đ": "d", "ð": "d", "þ": "th", "ı": "i"})
-TIME_PERIOD = r"[AaPp](?:[Mm]|\.[Mm](?:\.(?=[ \t]+[^\W\d_]))?)"
+TIME_PERIOD = r"(?:[AaPp][Mm]|(?:[AaPp]\.[Mm]|[بق][ \t]*\.[ \t]*ظ)(?:\.(?=[ \t]+[^\W\d_]))?)"
 DOMAIN = r"(?:[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?\.)+"
 COMMON_TLDS = r"com|org|net|edu|gov|mil|info|biz|io|ir|co|dev|app"
 QUANTIFIED_RATIO = re.compile(
@@ -53,10 +53,10 @@ TOKEN = re.compile(
     r"(?:\s*[:：]\s*[0-9]{2})?"
     rf"(?:[ \t]*{TIME_PERIOD})?(?![\w:：]))"
     r"|(?P<phone>(?<!\w)0[0-9]{2,4}(?:-[0-9]{2,5}){2,3}(?!\w))"
-    rf"|(?P<fraction>(?<!\w){NUM}\s*/\s*{NUM}(?![\w/])|[{VULGAR_FRACTIONS}])"
+    rf"|(?P<fraction>(?<![\w/⁄])[+−-]?(?:{NUM}\s*[/⁄]\s*[+−-]?{NUM}(?![\w/⁄])|[{VULGAR_FRACTIONS}]))"
     rf"|(?P<range>(?<![\w.٫])(?P<range_start>{SCALAR})\s*[-–]\s*(?P<range_end>{SCALAR})(?![\w.٫٬]))"
     rf"|(?P<scientific>(?<!\w){SCALAR}[eE][+−-]?[0-9]+(?!\w))"
-    r"|(?P<version>(?<!\w)[vV]?[0-9]+(?:\.[0-9]+){2,}(?!\w))"
+    r"|(?P<version>(?<!\w)[vV]?[0-9]+(?:[.٫][0-9]+){2,}(?!\w))"
     rf"|(?P<measurement>(?<![\w\u200c]){SCALAR}\s*(?P<unit>{UNIT_PATTERN})(?![\w/²³^·⋅]))"
     rf"|(?P<grouped>(?<![\w\u200c])[+−-]?[0-9]+(?:٬[0-9]+)+(?:[.٫][0-9]+)?(?:\s*[%٪])?(?![\w.٫٬]))"
     rf"|(?P<number>(?<![\w\u200c]){SCALAR}(?:\s*[%٪])?)"
@@ -68,7 +68,7 @@ TOKEN = re.compile(
 ID_CUE = re.compile(r"(?:کد|رمز|شمارهٔ?|شناسهٔ?)"
                     r"(?:\s+(?:ورود|تأیید|تایید|یک‌بارمصرف|تماس|تلفن|ملی|پیگیری|پرونده|نمونه|آزمایشی)){0,3}\s*$")
 CLOCK_CUE = re.compile(r"(?<![\w‌])ساعت\s*[:：]?\s*$")
-CLOCK_PERIOD = re.compile(r"\s*([AaPp])\.?[Mm]\.?$")
+CLOCK_PERIOD = re.compile(r"\s*(?:[AaPp]\.?[Mm]|[بق][ \t]*\.[ \t]*ظ)\.?$")
 RATIO_CUE = re.compile(r"(?<![\w‌])نسبت\s*[:：]?\s*$")
 MINUTES_SECONDS_CUE = re.compile(r"دقیقه[ِٔ]?(?:\s+و\s+|\s*[:：/]\s*)ثانیه[ِٔ]?\s*[:：]?\s*$")
 MONTH_FIRST = re.compile(r"ماه[\s‌،/-]+روز[\s‌،/-]+سال|ایالات[\s‌]+متحده|آمریکایی")
@@ -79,6 +79,7 @@ SUBTRACTION_CUE = re.compile(
 DECIMAL_CUE = re.compile(r"(?<!\w)(?:عدد[\sِٔ]+)?اعشاری\s*[:：]?\s*(?:(?P<word_sign>مثبت|منفی)\s+)?"
                          r"(?P<value>[+−-]?[0-9]+,[0-9]+)(?![\w.,٫٬])")
 VERSION_CUE = re.compile(r"نسخهٔ?(?:\s+[A-Za-z][A-Za-z0-9._-]*)?\s*$")
+MEHR_DATE = re.compile(r"(?<!\w)(?:0?[1-9]|[12][0-9]|30)[ \t]+(?P<month>مهر)(?=[ \t]+[1-9][0-9]{3}(?!\w))")
 RADICAL_CUE = re.compile(r"(?<![\w‌])جذرِ?\s+$")
 SPLIT_LATIN = re.compile(rf"{LATIN_LETTER}+|[0-9]+|[^\W\d_]+|[^\w]|_")
 LATIN_TEXT = re.compile(rf"{LATIN_LETTER}+")
@@ -186,7 +187,8 @@ def notation_tokens(text, tokens, cardinal, *, context_bounds=None):
         return numeric_notation(value, cardinal)
 
     urls = url_spans(tokens)
-    protected = [match.span() for match in tokens if match.lastgroup in ATOMIC_KINDS] + urls
+    protected = [match.span() for match in tokens if match.lastgroup in ATOMIC_KINDS
+                 or (match.lastgroup == "fraction" and re.search(r"[+−-]", match[0]))] + urls
     programming = list(programming_spans(text, urls, numeric, spell_latin))
     occupied = [(start, end) for start, end, _ in programming]
     delimited = [match.span() for match in DELIMITED_MATH.finditer(text)]
@@ -210,6 +212,11 @@ def notation_tokens(text, tokens, cardinal, *, context_bounds=None):
     occupied.extend((start, end) for start, end, _ in specialties)
     specialists = list(specialist_spans(text, protected + occupied, numeric, read_expression, spell_latin))
     occupied.extend((start, end) for start, end, _ in specialists)
+    for match in MEHR_DATE.finditer(text):
+        start, end = match.span("month")
+        if not any(a < end and start < b for a, b in occupied + protected + delimited):
+            specialists.append((start, end, "مِهر"))
+            occupied.append((start, end))
     for match in DECIMAL_CUE.finditer(text):
         start, end = match.span("value")
         if not any(a < end and start < b for a, b in occupied + protected + delimited):
@@ -314,7 +321,7 @@ def verbalize(text, cardinal, ordinal, *, spoken=True, spans=None):
                 if len(fields) == 3:
                     replacement += f" و {cardinal(fields[2])} ثانیه"
                 if period:
-                    afternoon = period[1].lower() == "p"
+                    afternoon = period[0].lstrip()[0].lower() in {"p", "ب"}
                     if fields[0] == 12:
                         replacement += " ظهر" if afternoon else " بامداد" if any(fields[1:]) else " نیمه‌شب"
                     else:
@@ -328,7 +335,7 @@ def verbalize(text, cardinal, ordinal, *, spoken=True, spans=None):
                 left, right = re.split(r"\s*[/⁄]\s*", unicodedata.normalize("NFKC", value))
             left_words = scalar_words(left, cardinal)
             denominator = right.replace(",", "").replace("٬", "")
-            if kind == "fraction" and len(denominator) < 19 and int(denominator) >= 2:
+            if kind == "fraction" and denominator.isdecimal() and len(denominator) < 19 and int(denominator) >= 2:
                 replacement = f"{left_words} {ordinal(int(denominator))}"
             else:
                 linker = "تا" if kind == "range" else "تقسیم بر"
@@ -336,14 +343,14 @@ def verbalize(text, cardinal, ordinal, *, spoken=True, spans=None):
         elif kind == "scientific":
             replacement = numeric_notation(value, cardinal)
         elif kind == "version":
-            replacement = " نقطه ".join(scalar_words(part, cardinal) for part in value.lstrip("vV").split("."))
+            replacement = " نقطه ".join(scalar_words(part, cardinal) for part in re.split(r"[.٫]", value.lstrip("vV")))
         elif kind == "measurement":
             unit = match["unit"]
             replacement = f"{scalar_words(value[:-len(unit)].strip(), cardinal)} {unit_words(unit, lambda value: numeric_notation(value, cardinal))}"
         elif kind in {"number", "grouped"}:
             quantity = value.rstrip("%٪").rstrip()
-            if "." in quantity and VERSION_CUE.search(context):
-                replacement = " نقطه ".join(scalar_words(part, cardinal) for part in quantity.split("."))
+            if VERSION_CUE.search(context) and re.search(r"[.٫]", quantity):
+                replacement = " نقطه ".join(scalar_words(part, cardinal) for part in re.split(r"[.٫]", quantity))
             else:
                 malformed_group = (kind == "grouped"
                                    and re.fullmatch(SCALAR, quantity) is None)
@@ -397,7 +404,7 @@ ANCHOR_PHONES.update(dict(zip(
 ANCHOR_PHONES.update({
     "و": "o", "ممیز": "momæjjez", "مثبت": "mosbæt", "منفی": "mænfi", "درصد": "dæɾsæd",
     "ساعت": "sɒʔæt", "دقیقه": "dæɣiɣe", "ثانیه": "sɒnije", "به": "be", "تا": "tɒ",
-    "سال": "sɒl", "ماه": "mɒh", "روز": "ɾuz", "یکم": "jekom", "دوم": "dovvom", "سوم": "sevvom",
+    "سال": "sɒl", "ماه": "mɒh", "روز": "ɾuz", "مِهر": "mehɾ", "یکم": "jekom", "دوم": "dovvom", "سوم": "sevvom",
     "تقسیم": "tæɣsim", "بر": "bæɾ", "نقطه": "noɣte", "خط": "xæt", "مورب": "moɾæb",
     "تیره": "tiɾe", "دونقطه": "donoɣte", "علاوه": "ʔælɒve", "اَت": "ʔæt", "زیرخط": "ziɾxæt",
     "علامت": "ʔælɒmæt", "سؤال": "soʔɒl", "اَمپرسند": "ʔæmpæɾsænd", "مساوی": "mosɒvi",

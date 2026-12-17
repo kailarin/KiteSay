@@ -4,10 +4,12 @@ from collections import deque
 import re
 import unicodedata
 
-from spoken_text import DIGITS, FORMAT_CONTROLS, LETTER_NAMES, scalar_words
+from math_reading import OPERATORS
+from physical_units import unit_words
+from spoken_text import DIGITS, FORMAT_CONTROLS, LETTER_NAMES, TOKEN, scalar_words
 
 
-SCORING_VERSION = 6
+SCORING_VERSION = 7
 
 
 LETTERS = str.maketrans({"ي": "ی", "ى": "ی", "ك": "ک", "ۀ": "ه", "ؤ": "و", "أ": "ا", "إ": "ا", "‌": " "})
@@ -17,10 +19,16 @@ NUMBER = re.compile(
     r"(?<![\w‌+−/.:٫٬-])[+−-]?(?:[0-9]{1,3}(?:[,٬][0-9]{3})+|[0-9]+)"
     r"(?:[.٫][0-9]+)?(?:[ \t]*[%٪])?(?![\w‌]|[.,٫٬:+−/-][0-9])"
 )
+OPERAND = r"(?:[A-Za-zΑ-Ωα-ω]|\d+(?:[.٫]\d+)?)"
+FORMULA_OPERATOR = re.compile(r"[+−\-×*÷/=<>≤≥≠^]")
+FORMULA = re.compile(rf"(?<![\w./-]){OPERAND}(?:[ \t]*{FORMULA_OPERATOR.pattern}[ \t]*{OPERAND})+(?![\w./-])")
 
 
 def clean(text):
     text = unicodedata.normalize("NFKC", text).translate(LETTERS)
+    text = FORMULA.sub(
+        lambda match: FORMULA_OPERATOR.sub(lambda op: f" {OPERATORS[op[0]]} ", match[0]), text
+    )
     text = "".join(char for char in text if unicodedata.category(char)[0] != "M")
     return " ".join(re.sub(r"[^\w\s]", " ", text).split())
 
@@ -36,7 +44,15 @@ def edit_count(left, right):
 
 
 def normalized_text(text, cardinal):
-    text = FORMAT_CONTROLS.sub("", unicodedata.normalize("NFKC", text)).casefold().translate(DIGITS)
+    text = FORMAT_CONTROLS.sub("", unicodedata.normalize("NFC", text)).translate(DIGITS)
+    parts, cursor = [], 0
+    for match in TOKEN.finditer(text):
+        if match.lastgroup == "measurement":
+            start, end = match.span("unit")
+            numeric = str if cardinal is None else lambda value: scalar_words(value, cardinal)
+            parts.extend((text[cursor:start], " ", unit_words(match["unit"], numeric)))
+            cursor = end
+    text = unicodedata.normalize("NFKC", "".join([*parts, text[cursor:]])).casefold()
     if cardinal is not None:
         def number(match):
             value = match[0]

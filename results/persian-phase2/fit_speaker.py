@@ -10,7 +10,7 @@ from torch.nn import functional as F
 
 from audio_io import read_audio
 from persian_runtime import apply_weights, load_start, mix_voice
-from prepare import OUT, ROOT, SR, save_json
+from prepare import OUT, ROOT, SR, pin_recordings, save_json
 from speaker_embedding import SpeakerEmbedding
 from train import digest, features, prepare_selection, save_weights
 
@@ -62,7 +62,7 @@ def fit(args):
                (("train", train), ("development", development), ("test", test))})
     recordings = {}
     with torch.no_grad():
-        for row in [*train, *development, *test]:
+        for row in pin_recordings([*train, *development, *test], verify=True):
             wave = torch.from_numpy(read_audio(ROOT / row["wav"], SR)).to(model.device)
             recordings[row["id"]] = speaker(wave)
     center = F.normalize(torch.stack([recordings[row["id"]] for row in train]).mean(dim=0), dim=0)

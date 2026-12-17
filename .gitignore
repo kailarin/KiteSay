@@ -29,3 +29,7 @@ __pycache__/
 !/results/persian-phase2/evaluation-scale-matched/
 /results/persian-phase2/evaluation-scale-matched/*
 !/results/persian-phase2/evaluation-scale-matched/metrics.json
+
+# Local evaluation runs and listening copies
+/results/quality/
+/samples/blind_pack/

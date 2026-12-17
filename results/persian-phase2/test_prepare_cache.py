@@ -3,7 +3,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 
-from prepare import asset_revision
+from prepare import asset_revision, file_revision, pin_recordings
 
 
 class PreparationCacheTests(TestCase):
@@ -25,3 +25,22 @@ class PreparationCacheTests(TestCase):
             stat = asset.stat()
             os.utime(asset, ns=(stat.st_atime_ns, stat.st_mtime_ns + 10**9))
             self.assertEqual(before, asset_revision((asset,)))
+
+    def test_training_rejects_new_audio_under_an_old_alignment(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            first, second = root / "first", root / "second"
+            for directory, data in ((first, b"original"), (second, b"changed")):
+                directory.mkdir()
+                (directory / "voice.wav").write_bytes(data)
+            current = root / "current"
+            current.symlink_to(first, target_is_directory=True)
+            row = dict(id="sample", wav=str(current / "voice.wav"), wav_revision=file_revision(first / "voice.wav"))
+            pinned, = pin_recordings([row], verify=True)
+            current.unlink()
+            current.symlink_to(second, target_is_directory=True)
+            self.assertEqual(Path(pinned["wav"]).read_bytes(), b"original")
+            with self.assertRaisesRegex(ValueError, "differs from the alignment for sample"):
+                pin_recordings([row], verify=True)
+            legacy, = pin_recordings([dict(row, wav_revision=None)], verify=True)
+            self.assertEqual(Path(legacy["wav"]).read_bytes(), b"changed")

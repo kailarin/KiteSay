@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>مقایسهٔ گفتار فارسی</title>
+<style>
+body{max-width:38rem;margin:5vh auto;padding:1rem;background:#faf9f5;color:#193635;font:17px/2 Tahoma,sans-serif}
+h1{font-size:1.55rem}audio{display:block;width:100%}label{display:block}button,select{font:inherit;padding:.35rem .8rem;border:1px solid #507976;border-radius:.5rem;background:white;color:inherit}
+button{cursor:pointer}button:disabled{opacity:.5}nav{display:flex;justify-content:space-between;margin:1.4rem 0}textarea{font:inherit;width:98%;border-radius:.4rem}
+</style>
+</head>
+<body>
+<section id="open-listening-pack">
+<h1>نمونه‌های گفتار فارسی</h1>
+<p>برای پخش و مقایسهٔ ۳۶ جفت صدا، یکی از صفحه‌های شنیداری را باز کنید.</p>
+<ul>
+  <li><a href="http://127.0.0.1:8844/">نسخهٔ پیش‌فرض اصلاح‌شده</a></li>
+  <li><a href="http://127.0.0.1:8845/">نامزد آزمایشی</a></li>
+</ul>
+<p>پخش مستقیم جفت اول از نسخهٔ پیش‌فرض
+  <a href="http://127.0.0.1:8844/01-A.wav">نمونهٔ الف</a> و
+  <a href="http://127.0.0.1:8844/01-B.wav">نمونهٔ ب</a>
+</p>
+</section>
+<main id="listening-test" data-pack-id="@PACK_ID@" hidden>
+<h1>کدام صدا طبیعی‌تر است؟</h1>
+<p>هر دو نسخه را با بلندی ثابت بشنوید. به آهنگ جمله و مکث‌ها، رنگ صدا و وجود وزوز، صدای فلزی یا تق‌تق توجه کنید. خطای تلفظ را در یادداشت بنویسید. تکرار پخش آزاد است.</p>
+<strong id="counter"></strong>
+<div>
+  <button id="play-a" type="button">پخش نمونهٔ الف</button>
+  <audio id="a" controls preload="metadata" aria-label="نمونهٔ الف"></audio>
+</div>
+<div>
+  <button id="play-b" type="button">پخش نمونهٔ ب</button>
+  <audio id="b" controls preload="metadata" aria-label="نمونهٔ ب"></audio>
+</div>
+<p id="playback-error" role="status" hidden></p>
+<!-- Declare the local files for the listening server without loading all pairs. -->
+<template>
+@AUDIO_SOURCES@
+</template>
+<label>انتخاب شما
+<select id="choice"><option value="">انتخاب کنید</option><option value="A">الف</option><option value="B">ب</option><option value="tie">برابر</option><option value="unsure">مطمئن نیستم</option></select></label>
+<label>یادداشت اختیاری<textarea id="memo" rows="2"></textarea></label>
+<nav><button id="prev">قبلی</button><button id="next">بعدی</button></nav>
+<button id="download" disabled>ذخیرهٔ پاسخ‌ها</button>
+<p id="vote-status" role="status"></p>
+<p>پاسخ‌ها تا زمان ذخیره فقط در حافظهٔ این صفحه می‌مانند.</p>
+</main>
+<script>
+(() => {
+const el=id=>document.getElementById(id);
+const tracks=[...document.querySelector("template").content.querySelectorAll("audio[src]")];
+if (!tracks.length) return;
+const choices=Array.from({length:tracks.length / 2},(_,i)=>({number:i+1,choice:"",memo:""}));
+const playbackError=el("playback-error");
+const download=el("download");
+el("open-listening-pack").hidden=true;
+el("listening-test").hidden=false;
+let index=0;
+function updateBallot(){
+  const remaining=choices.filter(item=>!item.choice).length;
+  download.disabled=remaining>0;
+  el("vote-status").textContent=remaining
+    ? remaining.toLocaleString("fa")+" جفت هنوز پاسخ ندارد."
+    : "همهٔ پاسخ‌ها آمادهٔ ذخیره‌اند.";
+}
+function show(){
+  const item=choices[index];
+  playbackError.hidden=true;
+  el("counter").textContent="جفت "+item.number.toLocaleString("fa")+" از "+choices.length.toLocaleString("fa");
+  el("a").src=tracks[index * 2].getAttribute("src");
+  el("b").src=tracks[index * 2 + 1].getAttribute("src");
+  for(const field of ["choice","memo"])el(field).value=item[field];
+  el("prev").disabled=!index;el("next").disabled=index===choices.length-1;
+}
+el("choice").oninput=e=>{
+  choices[index].choice=e.target.value;
+  updateBallot();
+};
+el("memo").oninput=e=>choices[index].memo=e.target.value;
+el("a").onplay=()=>el("b").pause();el("b").onplay=()=>el("a").pause();
+for (const [slot,title] of [["a","الف"],["b","ب"]]) {
+  el("play-"+slot).onclick=async () => {
+    playbackError.hidden=true;
+    try {
+      await el(slot).play();
+    } catch (error) {
+      if (error.name === "AbortError") return;
+      playbackError.textContent="پخش نمونهٔ "+title+" در مرورگر ممکن نشد.";
+      playbackError.hidden=false;
+    }
+  };
+}
+el("prev").onclick=()=>{index--;show()};el("next").onclick=()=>{index++;show()};
+download.onclick=()=>{
+  if (download.disabled) return;
+  const link=document.createElement("a");
+  const ballot={pack_id:el("listening-test").dataset.packId,votes:choices};
+  link.href=URL.createObjectURL(new Blob([JSON.stringify(ballot)],{type:"application/json"}));
+  link.download="votes.json";link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+};
+show();
+updateBallot();
+})();
+</script>
+</body>
+</html>

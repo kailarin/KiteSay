@@ -13,7 +13,7 @@ from scipy.signal import resample_poly
 
 from audio_io import read_audio
 from persian_runtime import apply_weights, load_start, mix_voice
-from prepare import FRAME, OUT, ROOT, SR, save_json
+from prepare import FRAME, OUT, ROOT, SR, pin_recordings, save_json
 from train import digest, features, prepare_selection, save_weights
 
 
@@ -203,9 +203,14 @@ def run(args):
     training_rows = [r for r in eligible if r["article"] not in validation_articles]
     validation_rows = [r for r in eligible if r["article"] in validation_articles]
     test_rows = [r for r in rows if r["split"]=="test" and r.get("durations")]
-    training = examples([training_rows[i] for i in rng.permutation(len(training_rows))[:args.clips]], model, voice)
-    validation = examples([validation_rows[i] for i in rng.permutation(len(validation_rows))[:160]], model, voice)
-    test = examples(test_rows, model, voice)
+    training_rows = [training_rows[i] for i in rng.permutation(len(training_rows))[:args.clips]]
+    validation_rows = [validation_rows[i] for i in rng.permutation(len(validation_rows))[:160]]
+    selected = pin_recordings([*training_rows, *validation_rows, *test_rows], verify=True)
+    training_end = len(training_rows)
+    validation_end = training_end + len(validation_rows)
+    training = examples(selected[:training_end], model, voice)
+    validation = examples(selected[training_end:validation_end], model, voice)
+    test = examples(selected[validation_end:], model, voice)
     del model, voice, rows
     if min(len(training), len(validation), len(test)) < 15:
         raise ValueError("insufficient reliable voiced examples")

@@ -59,6 +59,16 @@ HOURS = frozenset("یک دو سه چهار پنج شش هفت هشت نه ده �
                   "هفده هجده نوزده بیست".split())
 CLOCK_GOVERNORS = {"از", "تا", "حدود", "حوالی", "قبل", "بعد", "بین", "راس", "رأس", "نزدیک", "زنگ", "عقربه"}
 DURATION_UNITS = frozenset("ثانیه دقیقه ساعت شبانه‌روز روز هفته ماه سال".split())
+LOCATION_WORDS = frozenset("روی توی در داخل زیر بالای پایین کنار پشت".split())
+WRITING_SURFACES = frozenset("برگه کاغذ دفتر دفترچه تخته صفحه مقوا تابلو دیوار نقشه تصویر کارت فرم بوم".split())
+COUNT_WORDS = HOURS | frozenset("چند سی چهل پنجاه شصت هفتاد هشتاد نود صد هزار".split())
+COUNTED_CONTENT = frozenset("خط سطر عبارت متن جمله کلمه واژه نکته سؤال سوال حرف عدد رقم نام شماره بیت بند پاراگراف "
+                            "علامت نشانه دایره مربع مثلث شکل تصویر نقطه طرح".split())
+WRITING_ACTIONS = frozenset("یادداشت ثبت رسم تایپ درج اضافه پاک ویرایش".split())
+LIGHT_VERB = re.compile(r"ن?(?:می‌?)?(?:کرد(?:م|ی|یم|ید|ند|ن|ه)?|ب?کن(?:م|ی|د|یم|ید|ند|ن|ه)?)")
+CONTENT_VERB = re.compile(
+    r"(?:ن?(?:می‌?)?(?:نوشت|کشید|خواند|دید|گذاشت|زد)(?:م|ی|یم|ید|ند|ن|ه)?"
+    r"|(?:ن?می‌?|ب|ن)(?:نویس|کش|خوان|بین|گذار|زن)(?:م|ی|د|یم|ید|ند|ن|ه)?)")
 COLORS = {"آبی", "بنفش", "خاکستری", "زرد", "سبز", "سرخ", "سفید", "سیاه", "قهوه‌ای",
           "صورتی", "قرمز", "نارنجی", "نخودی", "کرم"}
 COLOR_NOUNS = {"پرده", "دیوار", "در", "لباس", "کاغذ", "پارچه", "پاکت", "فرش", "پیراهن", "مانتو",
@@ -234,6 +244,29 @@ def color_predicate(keys, index):
     return (index > 0 and index + 1 < len(keys) and keys[index] in COLORS
             and keys[index + 1] in COPULAS
             and (keys[index - 1] in COLOR_NOUNS or "رنگ" in keys[max(0, index - 4):index]))
+
+
+def writing_predicate(keys, index):
+    return (index + 1 < len(keys) and keys[index] in WRITING_ACTIONS
+            and LIGHT_VERB.fullmatch(keys[index + 1]) is not None)
+
+
+def counted_object_boundary(keys, index):
+    """Recognize a locative followed by a counted object within this clause."""
+    if (not index or keys[index] not in WRITING_SURFACES or keys[index-1] not in LOCATION_WORDS
+            or index + 3 >= len(keys) or keys[index+1] not in COUNT_WORDS):
+        return False
+    noun = index + 2
+    if keys[noun] == "تا":
+        noun += 1
+    if keys[noun] not in COUNTED_CONTENT:
+        return False
+    for pos in range(noun + 1, min(len(keys), noun + 6)):
+        if keys[pos] in CLAUSE_COORDINATORS:
+            break
+        if CONTENT_VERB.fullmatch(keys[pos]) or writing_predicate(keys, pos):
+            return True
+    return False
 
 
 def blocks_ezafe(keys, index):
@@ -508,7 +541,7 @@ def remove_inserted_az_after_baad(written, tokens):
             del tokens[sound + 1]
 
 
-def restore_spelling(text, ge2pe, *, preserve_pauses=False):
+def restore_spelling(text, ge2pe, *, preserve_pauses=False, counted_phrases=False):
     ge2pe = repair_semicolon(text, ge2pe)
     written = text.split()
     tokens = ge2pe.split()
@@ -569,15 +602,34 @@ def restore_spelling(text, ge2pe, *, preserve_pauses=False):
             if word in {"بایست", "بایستید"} and marks and not following:
                 phones = re.sub(r"^bayest(?=(?:id)?$)", "bayist", phones)
             is_boundary = index - start == boundary
+            counted = predicate = False
+            # Between two verbs, colloquial /o/ is unstressed. A glottal onset
+            # after the final stop can make it sound like a new word.
+            if (counted_phrases and word == "و" and phones == "@o"
+                    and previous.endswith("ت") and FINITE_PAST.fullmatch(previous)
+                    and FINITE_PAST.fullmatch(following)):
+                phones = "o"
+            if counted_phrases and not word.endswith(("ِ", "ٔ", "ه‌ی")):
+                counted = counted_object_boundary(keys[start:end], index - start)
+                predicate = (keys[index] in COUNTED_CONTENT and index > start
+                             and (previous in COUNT_WORDS or previous == "تا" and index > start + 1
+                                  and keys[index - 2] in COUNT_WORDS)
+                             and writing_predicate(keys[:end], index + 1))
             if word == keys[index] and phones.endswith("he1") and RETURNED_FIRST_PERSON.fullmatch(following):
                 phones = phones.removesuffix("e1")
-            if is_boundary or index in compound_boundaries or following and blocks_ezafe(keys[start:end], index - start):
+            if (counted or predicate or is_boundary or index in compound_boundaries
+                    or following and blocks_ezafe(keys[start:end], index - start)):
                 phones = remove_inferred_ezafe(word, phones, allow_gemination=is_boundary)
             if (keys[index] == "زنگ" and bell_complement(keys[:end], index)
                     and re.fullmatch(r"z/ng?(?:e1?)?", phones)):
                 phones = "z/nge1"
             if preserve_pauses and is_boundary:
                 mark = ","
+            # Preserve a weak final vowel before the count. Use only a model
+            # boundary, leaving written marks and their explicit pauses alone.
+            if (counted and preserve_pauses and word.endswith("ه") and phones.endswith("e")
+                    and not mark and not re.search("[،,؛;]", text)):
+                mark = ";"
             if preserve_pauses and following == "" and punctuation in {"،", "؛", ",", ";", ":"}:
                 phones = phones.removesuffix("1")
                 mark = punctuation.translate(PAUSES)

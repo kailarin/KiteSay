@@ -15,7 +15,7 @@
   stop.className = 'speaker-button';
   stop.textContent = 'توقف پخش';
   stop.disabled = true;
-  const heading = document.querySelector('main h1, h1');
+  const heading = document.querySelector('main h1') || document.querySelector('h1');
   if (heading) {
     heading.after(status, stop);
   } else {
@@ -133,7 +133,8 @@
   stop.addEventListener('click', stopPlayback);
 
   for (const player of players) {
-    const title = document.getElementById(player.getAttribute('aria-labelledby'))?.textContent.trim() || 'نمونه';
+    const title = player.getAttribute('aria-label') ||
+      document.getElementById(player.getAttribute('aria-labelledby'))?.textContent.trim() || 'نمونه';
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'speaker-button';
@@ -161,6 +162,7 @@
       updateControls();
     });
     player.addEventListener('pause', updateControls);
+    player.addEventListener('loadstart', updateControls);
     player.addEventListener('ended', () => {
       if (!nativeSample) status.textContent = 'پخش نمونه پایان یافت.';
       updateControls();

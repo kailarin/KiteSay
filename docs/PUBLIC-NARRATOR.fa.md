@@ -6,6 +6,8 @@
 
 این نسخه روی پردازندهٔ مرکزی لینوکس اجرا می‌شود و پس از نصب به اینترنت نیاز ندارد. وزن‌ها و شکل خوانش فارسی مانند نمایهٔ انتخاب‌شدهٔ پژوهشی هستند. نمایهٔ عمومی برای زبان‌های دیگر از موتور آزاد ای‌اسپیک (eSpeak NG) استفاده می‌کند. این صداها مصنوعی‌ترند و در بعضی زبان‌ها یک گویش عمومی جای گویش منطقه‌ای را می‌گیرد. خوانش انگلیسی در جملهٔ فارسی می‌تواند با همان صدای راوی انجام شود.
 
+نسخهٔ ۰٫۲٫۰ از همان وزن‌های نسخهٔ ۰٫۱٫۰ استفاده می‌کند. نمایهٔ عمومی تازه‌ترین تنظیمات راوی فارسی را برای کاهش خش تناوبی، تعدیل شروع‌های نفس‌آلود، کاهش نویز بخش‌های کم‌صدا و نرم کردن لبهٔ مکث‌ها فعال می‌کند.
+
 ## دریافت و راه‌اندازی
 
 به پایتون ۳٫۱۰ و ای‌اسپیک ۱٫۵۲ یا جدیدتر نیاز دارید. ای‌اسپیک را با بستهٔ سیستم‌عامل نصب کنید. فرمان‌های زیر برای اوبونتو از ریشهٔ مخزن اجرا می‌شوند.
@@ -19,10 +21,10 @@ python3.10 -m venv .venv-kitesay
   --index-url https://download.pytorch.org/whl/cpu
 .venv-kitesay/bin/python -m pip install -r requirements-persian.txt
 
-curl -fLO https://github.com/kailarin/KiteSay/releases/download/v0.1.0/KiteSay-0.1.0-weights.tar.gz
-curl -fLO https://github.com/kailarin/KiteSay/releases/download/v0.1.0/KiteSay-0.1.0-weights.tar.gz.sha256
-sha256sum -c KiteSay-0.1.0-weights.tar.gz.sha256 &&
-  tar -xzf KiteSay-0.1.0-weights.tar.gz &&
+curl -fLO https://github.com/kailarin/KiteSay/releases/download/v0.2.0/KiteSay-0.2.0-weights.tar.gz
+curl -fLO https://github.com/kailarin/KiteSay/releases/download/v0.2.0/KiteSay-0.2.0-weights.tar.gz.sha256
+sha256sum -c KiteSay-0.2.0-weights.tar.gz.sha256 &&
+  tar -xzf KiteSay-0.2.0-weights.tar.gz &&
   sha256sum -c models/kitesay-open/SHA256SUMS
 ```
 
