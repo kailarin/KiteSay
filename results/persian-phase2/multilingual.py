@@ -61,6 +61,7 @@ PREFERRED = {locale.split("-")[0]: locale for locale in (
     "en-US", "fr-FR", "de-DE", "es-ES", "pt-BR", "it-IT", "ru-RU", "uk-UA", "tr-TR", "zh-CN", "hi-IN",
     "ur-PK", "ar-JO", "nl-NL", "pl-PL", "vi-VN", "el-GR", "sv-SE", "id-ID", "ka-GE", "ja-JP", "ko-KR", "he-IL")}
 COMMON_LATIN = {word: language for language, words in {
+    "en": "hello goodbye thanks please welcome english the this that these those should could would",
     "fr": "bonjour bonsoir merci enchanté français bibliothèque déjà",
     "de": "danke tschüss grüß willkommen deutsch aufwiedersehen straße guten",
     "es": "hola gracias adiós español mañana",
@@ -93,6 +94,7 @@ class SpeechSpan:
     locale: str
     start: int
     end: int
+    initialism_start: int | None = None
 
 
 def tag_spans(text):
@@ -164,7 +166,7 @@ def phrase_identifier(local, supported):
 
 
 class VoiceRouter:
-    def __init__(self, manifest, default="en-US"):
+    def __init__(self, manifest, default="en-US", *, spell_initialisms=False):
         self.manifest = manifest.resolve()
         self.voices = json.loads(self.manifest.read_text(encoding="utf-8"))
         if not isinstance(self.voices, dict) or not all(re.fullmatch(LOCALE, key) for key in self.voices):
@@ -172,6 +174,7 @@ class VoiceRouter:
         if default not in self.voices:
             raise ValueError(f"foreign default voice is unavailable: {default}")
         self.default = default
+        self.spell_initialisms = spell_initialisms
         languages = {locale.split("-")[0] for locale in self.voices}
         self.classifier = phrase_identifier(self.manifest.parent / "deps", languages)
 
@@ -250,11 +253,31 @@ class VoiceRouter:
         protected = (urls + [(t.start(), t.end()) for t in tokens if t.lastgroup not in {"url", "latin", "number"}]
                      + [r.span() for r in DELIMITED_MATH.finditer(text)]
                      + code)
-        protected.extend((a, b) for a, b, _, _ in notation_tokens(notation_text, tokens, str))
+        notation = notation_tokens(notation_text, tokens, str)
+        initials = []
+        if self.spell_initialisms:
+            # Only override lexical expansions. Formulas, codes, units and explicit
+            # locale tags keep their original boundaries.
+            reserved = protected + [(a, b) for a, b, _, kind in notation if kind != "specialty"]
+            for token in tokens:
+                if token.lastgroup != "latin" or not re.fullmatch(r"(?:[A-Z]{2,}|[A-Z](?:\.[A-Z])+)", token[0]):
+                    continue
+                start, stop = token.span()
+                if any(a < stop and start < b for a, b in reserved):
+                    continue
+                locale = self.default if self.default in {"en-US", "en-GB"} else "en-US"
+                if locale not in self.voices:
+                    raise ValueError("English voice required for spelling initialisms")
+                # Keep the written token boundary separate from the letter boundaries.
+                for letter in re.finditer(r"[A-Z]\.?", token[0]):
+                    initials.append(SpeechSpan(letter[0][0], locale, start + letter.start(),
+                                               start + letter.end(), initialism_start=start))
+                protected.append((start, stop))
+        protected.extend((a, b) for a, b, _, _ in notation)
         tag_bounds = [m.span() for m in explicit]
         if inline_tags("".join(masked), TAG_START):
             raise ValueError("invalid inline locale; use [[locale:text]]")
-        selected = []
+        selected = initials
         for match in explicit:
             locale = match["locale"]
             if locale not in self.voices and locale not in {"fa", "fa-IR"}:

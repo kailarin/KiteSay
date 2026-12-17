@@ -11,16 +11,17 @@ import numpy as np
 import torch
 
 from audio_io import match_speech_level, speech_level, write_sequence
+from decoder_noise import decorrelate_frames
 from learned_delivery import load_accent
 from learned_timing import load_timing
 from math_reading import DELIMITED_MATH, SYMBOL_NAMES
 from multilingual import DEFAULT_FOREIGN_CACHE_BYTES, ForeignSpeech, LANGUAGE_TAG, VoiceRouter, spoken_letter, tag_spans
 from persian_runtime import REFERENCE, REFERENCE_HASHES, apply_weights, load_start, mix_voice
-from prepare import PersianFrontend, ROOT, SR
+from prepare import PersianFrontend, ROOT, SR, phone_boundaries
 from programming_reading import code_line_markup, code_regions
 from pronunciation import CLOSERS, TERMINALS, normalize_verbal_spaces, terminal_marks, written_link_spans
 from prosody import (
-    DELIVERIES, PROFILES, delivery_profile, infer_style, render_expressive, shorten_edges, split_sentences,
+    DELIVERIES, PROFILES, QUOTE_CLOSE, QUOTE_OPEN, delivery_profile, infer_style, render_expressive, shorten_edges, split_sentences,
     utterance_blocks,
 )
 from spoken_text import DIGITS, TOKEN, context_spans, notation_tokens, url_spans
@@ -31,6 +32,8 @@ UTTERANCE_LIMIT = 350
 DOCUMENT_DIVIDER = re.compile(r"([-*_])(?:[ \t]*\1){2,}")
 FOREIGN_TRAILING_MARKS = re.compile(r"""^[ \t»”’"')\]]*([،؛：:,.!?؟…！？。]+)""")
 FOREIGN_PUNCTUATION = str.maketrans("،؛：؟！？。", ",;:?!?.")
+LEADING_CLAUSE_MARKS = re.compile(r"""^[»”’"']*\s*([،,؛;]+)\s*""")
+FOREIGN_EZAFE_HEAD = re.compile(r"(?<![\w‌])(?:روی|توی|جلوی|بالای|روبه‌روی|کنار|پشت|زیر|داخل)$")
 SHARED_LOCALES = frozenset({"fa", "en-US", "en-GB"})
 PERSIAN_LETTER_NAMES = dict(zip(
     "آابپتثجچحخدذرزژسشصضطظعغفقکگلمنوهی",
@@ -152,6 +155,15 @@ def colloquial_pronunciation(text, phones, *, clear=False):
     return phones
 
 
+def count_vowel_boundaries(text, phones):
+    """Locate short /e/ between voiceless fricatives across a count boundary."""
+    written = re.findall(r"(?<![\w‌])سه\s+(?=[سصثشخف])", text)
+    spoken = {match.end() for match in re.finditer(r"(?<!\S)se(?= [sʃxf])", phones)}
+    if not written or len(written) != len(spoken):
+        return []
+    return [point for point, pos in phone_boundaries(phones).items() if pos in spoken]
+
+
 def phonemize_for_delivery(frontend, text, *, preserve_pauses, register):
     clear = register == "colloquial-clear"
     colloquial = register != "verbatim"
@@ -162,6 +174,10 @@ def phonemize_for_delivery(frontend, text, *, preserve_pauses, register):
     if colloquial:
         ipa = colloquial_pronunciation(row["normalized"], row["ipa"], clear=clear)
         row = {**row, "ipa": frontend.validate(ipa, frontend.vocab)}
+    if getattr(frontend, "counted_phrases", False):
+        points = count_vowel_boundaries(row["normalized"], row["ipa"])
+        if points:
+            row = {**row, "count_breaks": points}
     return row
 
 
@@ -308,16 +324,24 @@ def spoken_spans(spans):
                 written = written.lstrip(" \t\r\n)]）］")
             if index + 1 < len(spans) and spans[index + 1].locale != "fa":
                 written = written.rstrip(" \t\r\n([（［")
+                if FOREIGN_EZAFE_HEAD.search(written):
+                    written += "ِ"
         yield span, written
 
 
-def english_rows(locale, written, vocab, *, document):
-    token = SimpleNamespace(text=spoken_letter(locale, written.translate(FOREIGN_PUNCTUATION)))
+def english_rows(locale, written, vocab, *, document, initialism_start=None):
+    # For spelling, use the phonemizer's single-letter dictionary. Respelling
+    # the name as a word can change the vowel or cause a second spelling pass.
+    token = SimpleNamespace(text=written if initialism_start is not None else
+                            spoken_letter(locale, written.translate(FOREIGN_PUNCTUATION)))
     phones, _ = english_phonemizer(locale)(token)
     if not phones or set(phones) - vocab.keys():
         raise ValueError(f"unpronounceable English text for the shared speaker: {written}")
     if len(phones) <= 510:
-        yield dict(normalized=written, ipa=phones)
+        row = dict(normalized=written, ipa=phones)
+        if initialism_start is not None:
+            row["initialism_start"] = initialism_start
+        yield row
         return
     if document:
         try:
@@ -342,18 +366,24 @@ def routed_turns(router, planned, shared, *, require_shared=False):
 
 def shared_speaker_plan(args, router, planned, frontend, vocab, *, routed=None):
     plans = ((turn, router.plan(turn[0]), True) for turn in planned) if routed is None else routed
-    for (_, style, intensity), spans, _ in plans:
+    for (source, style, intensity), spans, _ in plans:
         rows = []
         if not any(has_spoken_content(span.text) for span in spans):
             continue
         for span, written in spoken_spans(spans):
+            if span.locale == "fa" and rows and args.preserve_pauses:
+                if marks := LEADING_CLAUSE_MARKS.match(written):
+                    rows[-1]["normalized"] += marks[1]
+                    rows[-1]["ipa"] += marks[1].translate(FOREIGN_PUNCTUATION)
+                    written = written[marks.end():]
             if span.locale == "fa" and has_spoken_content(written):
                 rows.extend(row for _, row in phonemize_plan(
                     frontend, [(written, style, intensity)], preserve_pauses=args.preserve_pauses,
                     register=args.register, split_document=args.text_file is not None))
                 continue
             if span.locale in {"en-US", "en-GB"}:
-                rows.extend(english_rows(span.locale, written, vocab, document=args.text_file is not None))
+                rows.extend(english_rows(span.locale, written, vocab, document=args.text_file is not None,
+                                         initialism_start=span.initialism_start))
                 continue
             if span.locale != "fa":
                 raise ValueError(f"shared speaker does not support {span.locale}")
@@ -363,27 +393,67 @@ def shared_speaker_plan(args, router, planned, frontend, vocab, *, routed=None):
         # Keep a switch inside one decoder pass whenever it fits the acoustic context.
         group = []
         length = 0
+        first = True
         for row in rows:
             size = len(row["ipa"])
             if size > 510:
                 raise ValueError("phoneme sequence exceeds 510 symbols; shorten the segment")
             if group and length + 1 + size > 510:
-                yield combine_shared_rows(group, style, intensity)
+                yield combine_shared_rows(group, style, intensity, start=source if first else "")
+                first = False
                 group, length = [], 0
             length += size + bool(group)
             group.append(row)
         if group:
-            yield combine_shared_rows(group, style, intensity)
+            yield combine_shared_rows(group, style, intensity, start=source if first else "", end=source)
 
 
-def combine_shared_rows(group, style, intensity):
+LETTER_VOWELS = frozenset("AIOQWYaeiouæɑɒɛɔɪʊəʌ")
+
+
+def letter_transitions(group):
+    """Link adjacent vowels inside one spelled token, keeping separate bare vowels distinct."""
+    parts, boundaries = [], []
+    offset = 0
+    for index, row in enumerate(group):
+        ipa = row["ipa"]
+        token = row.get("initialism_start")
+        if index and token is not None and group[index-1].get("initialism_start") == token:
+            left = parts[-1]
+            right = ipa.lstrip("ˈˌ")
+            # A following coda supplies a separate cue to the second name.
+            # Retain the stress and spacing for repeated and vowel-only names.
+            if (left and len(right) > 1 and left[-1] in LETTER_VOWELS and right[0] in LETTER_VOWELS
+                    and left[-1] != right[0] and right[1].isalpha()
+                    and right[1] not in LETTER_VOWELS and right[1] != "ː"):
+                ipa = right
+                boundaries.append(offset)
+        parts.append(ipa)
+        offset += len(ipa.replace(" ", ""))
+    return parts, boundaries
+
+
+def combine_shared_rows(group, style, intensity, *, start="", end=""):
     written = re.sub(r" +(?=[،؛؟.,;:!?…])", "", " ".join(row["normalized"] for row in group))
-    phones = re.sub(r" +(?=[.,;:!?…])", "", " ".join(row["ipa"] for row in group))
-    ezafe_breaks, offset = [], 0
-    for row in group:
+    parts, letter_breaks = letter_transitions(group)
+    phones = re.sub(r" +(?=[.,;:!?…])", "", " ".join(parts))
+    ezafe_breaks, count_breaks, offset = [], [], 0
+    for row, part in zip(group, parts, strict=True):
         ezafe_breaks.extend(offset + point for point in row.get("ezafe_breaks", ()))
-        offset += len(row["ipa"].replace(" ", ""))
-    return (written, style, intensity), dict(normalized=written, ipa=phones, ezafe_breaks=ezafe_breaks)
+        count_breaks.extend(offset + point for point in row.get("count_breaks", ()))
+        offset += len(part.replace(" ", ""))
+    # Normalization strips quotation marks. Preserve them only for gap selection.
+    boundary_text = written
+    if start.startswith(tuple(QUOTE_OPEN)) and not written.startswith(tuple(QUOTE_OPEN)):
+        boundary_text = start[0] + boundary_text
+    if end.endswith(tuple(QUOTE_CLOSE)) and not written.endswith(tuple(QUOTE_CLOSE)):
+        boundary_text += end[-1]
+    result = dict(normalized=written, ipa=phones, ezafe_breaks=ezafe_breaks)
+    if count_breaks:
+        result["count_breaks"] = count_breaks
+    if letter_breaks:
+        result["letter_breaks"] = letter_breaks
+    return (boundary_text, style, intensity), result
 
 
 def separate_voice_rows(args, turn, spans, frontend):
@@ -410,11 +480,12 @@ def render_multilingual(args, router, routed, frontend, model, voice, accent, ti
             model, voice, {**row, "id": f"input-{len(ipa)}"}, style=style, speed=args.speed,
             intensity=intensity, delivery=args.delivery, accent=accent,
             accent_strength=args.accent_strength, timing=timing, timing_strength=args.timing_strength,
-            register=args.register)
+            register=args.register, suppress_frame_tones=getattr(args, "suppress_frame_tones", False),
+            soften_h_onsets=getattr(args, "soften_h_onsets", False))
         clipped += stats["clipped_samples"]
         normalized.append(row["normalized"])
         ipa.append(row["ipa"])
-        return wave
+        return decorrelate_frames(wave) if getattr(args, "reduce_periodicity", False) else wave
 
     def phrases(foreign):
         for turn, spans, shared in routed:
@@ -462,7 +533,10 @@ def render_multilingual(args, router, routed, frontend, model, voice, accent, ti
 
     with ForeignSpeech(router.manifest, args.foreign_python, cache_bytes=cache_bytes,
                        cache_directory=args.out.parent) as foreign:
-        count, peak, gain = write_sequence(args.out, utterance_blocks(phrases(foreign), delivery=args.delivery), SR)
+        blocks = utterance_blocks(phrases(foreign), delivery=args.delivery,
+                                  quiet_tones=getattr(args, "reduce_quiet_tones", False),
+                                  quiet_edges=getattr(args, "quiet_edges", False))
+        count, peak, gain = write_sequence(args.out, blocks, SR)
     return dict(normalized=" ".join(normalized), ipa=" ".join(ipa), language_spans=metadata,
                 speed=args.speed, styles=styles, delivery=args.delivery, register=args.register,
                 audio_seconds=count/SR, peak=peak, clipped_samples=clipped, output_gain=gain,
@@ -477,6 +551,21 @@ def main():
     parser.add_argument("--source", choices=("base", "reference"), default="base")
     parser.add_argument("--voice-file", type=Path)
     parser.add_argument("--voice-mix", type=float, nargs=2, default=(0.0, 0.0), metavar=("ACOUSTIC", "PROSODY"))
+    noise = parser.add_mutually_exclusive_group()
+    noise.add_argument("--reduce-periodicity", action="store_true",
+                       help="vary the high-band delay to reduce frame-synchronous tones")
+    noise.add_argument("--suppress-frame-tones", nargs="?", const="standard", default=False,
+                       choices=("standard", "adaptive"),
+                       help="reduce high-band decoder tones; adaptive also treats local 25/50 ms repetition")
+    parser.add_argument("--soften-h-onsets", nargs="?", const="standard", default=False,
+                        choices=("standard", "enhanced"),
+                        help="soften initial /hæ/ hiss; enhanced also reduces residual breath in /hæɾ/")
+    parser.add_argument("--reduce-quiet-tones", action="store_true",
+                        help="reduce repeating high-band noise in quiet intervals after edge trimming")
+    parser.add_argument("--quiet-edges", action="store_true",
+                        help="fade repeating low-level noise before and after each sentence")
+    parser.add_argument("--no-voice-cleanup", action="store_true",
+                        help="skip the narrator's default noise treatments, keeping explicit options")
     parser.add_argument("--preserve-pauses", action="store_true", help="preserve commas and semicolons between clauses")
     text_source = parser.add_mutually_exclusive_group(required=True)
     text_source.add_argument("--text")
@@ -493,6 +582,10 @@ def main():
     parser.add_argument("--out", required=True, type=Path)
     parser.add_argument("--foreign-voices", type=Path,
                         help="local voice manifest; enables language switches and inline [[locale:text]]")
+    parser.add_argument("--counted-phrases", action="store_true",
+                        help="separate a location from a following counted object")
+    parser.add_argument("--spell-initialisms", action="store_true",
+                        help="read standalone uppercase English abbreviations letter by letter")
     parser.add_argument("--foreign-default", default="en-US", help="locale for ambiguous Latin text")
     parser.add_argument("--shared-speaker", action=argparse.BooleanOptionalAction,
                         help="read Persian and English with one voice and one acoustic model")
@@ -519,6 +612,9 @@ def main():
         expected_checkpoint = profile["checkpoint_sha256"]
         for key in ("sample_rate", "checkpoint_sha256"):
             del profile[key]
+        if args.no_voice_cleanup or args.reduce_periodicity:
+            for key in ("suppress_frame_tones", "soften_h_onsets", "reduce_quiet_tones", "quiet_edges"):
+                profile.pop(key, None)
         parser.set_defaults(**profile)
         args = parser.parse_args()
         local_files = [args.checkpoint, args.voice_file, args.accent_model, args.timing_model, args.foreign_voices]
@@ -528,6 +624,8 @@ def main():
         if missing:
             parser.error("install the assets required by the selected narrator profile\nmissing:\n  "
                          + "\n  ".join(missing))
+    if args.spell_initialisms and not args.foreign_voices:
+        parser.error("--spell-initialisms requires --foreign-voices")
     if args.shared_speaker and not args.foreign_voices:
         parser.error("--shared-speaker requires --foreign-voices for language routing")
     output = args.out.resolve()
@@ -535,7 +633,8 @@ def main():
               args.foreign_voices, args.foreign_python if args.foreign_voices else None,
               profile_path, args.assets, ROOT / "models")
     try:
-        router = VoiceRouter(args.foreign_voices, args.foreign_default) if args.foreign_voices else None
+        router = (VoiceRouter(args.foreign_voices, args.foreign_default, spell_initialisms=args.spell_initialisms)
+                  if args.foreign_voices else None)
         if router:
             inputs += tuple(router.asset_paths())
         for path in inputs:
@@ -572,7 +671,7 @@ def main():
 
     torch.set_num_threads(4)
     torch.set_num_interop_threads(1)
-    frontend = PersianFrontend(args.assets, args.device)
+    frontend = PersianFrontend(args.assets, args.device, counted_phrases=args.counted_phrases)
     model, voice, identity = load_start(args.assets, args.device, args.source)
     apply_weights(model, args.checkpoint, identity)
     voice = mix_voice(voice, args.assets, *args.voice_mix, args.voice_file)
@@ -604,16 +703,19 @@ def main():
             audio, stats = render_expressive(
                 model, voice, {**row, "id": f"input-{i}"}, style=style, speed=args.speed, intensity=intensity,
                 delivery=args.delivery, accent=accent, accent_strength=args.accent_strength,
-                timing=timing, timing_strength=args.timing_strength, register=args.register)
+                timing=timing, timing_strength=args.timing_strength, register=args.register,
+                suppress_frame_tones=args.suppress_frame_tones, soften_h_onsets=args.soften_h_onsets)
             normalized.append(row["normalized"])
             ipa.append(row["ipa"])
             styles.append(style)
             measurements.append(stats)
-            yield audio, style, text
+            yield decorrelate_frames(audio) if args.reduce_periodicity else audio, style, text
             started = time.perf_counter()
 
     try:
-        count, _, gain = write_sequence(args.out, utterance_blocks(phrases(), delivery=args.delivery), SR)
+        blocks = utterance_blocks(phrases(), delivery=args.delivery, quiet_tones=args.reduce_quiet_tones,
+                                  quiet_edges=args.quiet_edges)
+        count, _, gain = write_sequence(args.out, blocks, SR)
     except (ValueError, OSError) as error:
         parser.error(str(error))
     timings = [dict(phonemization_s=phonemization_s,

@@ -12,7 +12,7 @@ from kokoro import KModel
 from loguru import logger
 
 from audio_io import read_audio, validate_audio, write_wav
-from prepare import OUT, ROOT, SR, file_revision, save_json
+from prepare import OUT, ROOT, SR, file_revision, pin_recordings, save_json
 
 BASE_HASH = "496dba118d1a58f5f3db2efc88dbdc216e0483fc89fe6e47ee1f2c53f18ad1e4"
 DURATION = ("predictor.lstm", "predictor.duration_proj")
@@ -82,9 +82,17 @@ def features(model, phones, pack, duration, *, speed=1.0, token_scale=None, retu
         duration = prediction.round().clamp_min(1).long().flatten()
         if timing is not None:
             duration = timing(prosody, duration, phones)
-    expanded = torch.repeat_interleave(torch.arange(tokens.shape[-1], device=model.device), duration)
-    f0, noise = model.predictor.F0Ntrain(prosody.transpose(-1,-2).index_select(-1, expanded), style[:,128:])
-    encoded = model.text_encoder(tokens, length, mask).index_select(-1, expanded)
+    if duration.is_floating_point():
+        from speech_boundaries import fractional_expansion
+        weights, expanded = fractional_expansion(duration)
+        hidden = prosody.transpose(-1, -2) @ weights.to(prosody)
+        f0, noise = model.predictor.F0Ntrain(hidden, style[:, 128:])
+        text = model.text_encoder(tokens, length, mask)
+        encoded = text @ weights.to(text)
+    else:
+        expanded = torch.repeat_interleave(torch.arange(tokens.shape[-1], device=model.device), duration)
+        f0, noise = model.predictor.F0Ntrain(prosody.transpose(-1,-2).index_select(-1, expanded), style[:,128:])
+        encoded = model.text_encoder(tokens, length, mask).index_select(-1, expanded)
     result = prosody, encoded, f0, noise, style[:,:128]
     return (*result, expanded) if return_alignment else result
 
@@ -200,6 +208,7 @@ def main(args):
         selected = subset
         if not selected:
             raise ValueError("requested duration is shorter than all eligible clips")
+    selected = pin_recordings(selected, verify=True)
     folder = OUT / f"training-{args.name}"
     folder.mkdir(exist_ok=args.resume)
     base = args.assets/"base"
@@ -226,7 +235,7 @@ def main(args):
     signature = None
     if args.save_every:
         signature = dict(manifest_sha256=digest(manifest), dataset_ids=[row["id"] for row in selected],
-                         audio_revision=[file_revision(ROOT / row["wav"]) for row in selected],
+                         audio_revision=[row.get("wav_revision") or file_revision(ROOT / row["wav"]) for row in selected],
                          device=str(model.device), mode=args.mode, duration_lr=args.duration_lr,
                          acoustic_lr=args.acoustic_lr, base_sha256=BASE_HASH,
                          voice_sha256=digest(base / "af_heart.pt"))

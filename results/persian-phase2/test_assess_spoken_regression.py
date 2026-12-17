@@ -8,7 +8,12 @@ from types import SimpleNamespace
 from unittest import TestCase
 from unittest.mock import Mock, patch
 
+import numpy as np
+import torch
+from transformers.feature_extraction_utils import BatchFeature
+
 import assess_spoken_regression as audit
+from evaluate import Recognizer
 
 
 class EvaluationExitTests(TestCase):
@@ -17,11 +22,14 @@ class EvaluationExitTests(TestCase):
             root = Path(folder)
             profile = root / "profile.json"
             profile.write_text("{}", encoding="utf-8")
+            references = root / "references.json"
+            audit.save_json(references, {"status": "approved", "references": [
+                {"id": "example", "text": "آب", "spoken_reference": "آب"}]})
             args = SimpleNamespace(profile=profile, out=root / "result", text_only=False,
                                    development_only=False, reuse_audio=None, baseline=None,
                                    max_phone_error_rate=0, max_wer=None, max_cer=None,
-                                   max_spacing_wer=None, strict=False, report_only=report_only, spoken_references=None)
-            record = dict(key="example", split="development", source="fixture", error="audio unavailable")
+                                   max_spacing_wer=None, strict=False, report_only=report_only, spoken_references=references)
+            record = dict(key="example", text="آب", split="development", source="fixture", error="audio unavailable")
             with patch.object(audit, "RecognitionAudit", return_value=SimpleNamespace(signature={})), \
                     patch.object(audit, "fixtures", return_value=[record]), \
                     patch.object(audit, "render_cases", return_value=[record]), redirect_stdout(StringIO()):
@@ -36,8 +44,100 @@ class EvaluationExitTests(TestCase):
     def test_report_only_preserves_report_and_success_exit(self):
         self.assertFalse(self.run_incomplete(report_only=True))
 
+    def test_strict_audio_rejects_regression_hidden_by_better_total(self):
+        cases = [dict(key=str(i), text="آب", split="test", source="fixture") for i in (1, 2)]
+        empty_score = dict.fromkeys(audit.SCORE_FIELDS, 0)
+        empty_score.update(chars=4, words=4, normalized_chars=4, normalized_words=4)
+        original = [dict(case, audio=dict(empty_score, word_edits=edits)) for case, edits in zip(cases, (0, 2))]
+        updated = [dict(case, audio=dict(empty_score, word_edits=edits)) for case, edits in zip(cases, (1, 0))]
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            profile = root / "profile.json"
+            profile.write_text("{}", encoding="utf-8")
+            baseline = root / "baseline.json"
+            references = {case["key"]: "آب" for case in cases}
+            audit.save_json(baseline, dict(cases_sha256=audit.fixture_digest(cases), asr={},
+                                          scoring_version=audit.SCORING_VERSION, records=original,
+                                          references_sha256=audit.fixture_digest(references),
+                                          summary=audit.summarize(original)))
+            args = SimpleNamespace(profile=profile, out=root / "result", text_only=False,
+                                   development_only=False, reuse_audio=None, baseline=baseline,
+                                   max_phone_error_rate=None, max_wer=None, max_cer=None, max_spacing_wer=None,
+                                   strict=True, report_only=False, spoken_references=None)
+            with (patch.object(audit, "RecognitionAudit", return_value=SimpleNamespace(signature={})),
+                  patch.object(audit, "approved_references", return_value=references),
+                  patch.object(audit, "fixtures", return_value=cases),
+                  patch.object(audit, "render_cases", return_value=updated), redirect_stdout(StringIO())):
+                self.assertTrue(audit.run(args))
+            report = audit.load_json(args.out / "report.json")
+            self.assertEqual(report["quality_failures"], ["case_audio_regression"])
+            self.assertEqual(report["comparison"]["audio_regressions"], [
+                {"key": "1", "split": "test", "increased": {"word_edits": {"before": 0, "after": 1}}}
+            ])
+
+
+class AcousticProfileTests(TestCase):
+    def test_audio_measurement_uses_the_profile_filter(self):
+        audit_engine = audit.AcousticAudit.__new__(audit.AcousticAudit)
+        audit_engine.model = audit_engine.voice = None
+        audit_engine.options = {"delivery": "classic", "accent": None, "timing": None}
+        audit_engine.recognition = SimpleNamespace(score_pcm=Mock(return_value={}))
+        audit_engine.reduce_periodicity = True
+        audio = np.array([.1, -.1], dtype=np.float32)
+        delivered = [(("سلام.", "neutral", .5), {"ipa": "sælɒm."})]
+        with (TemporaryDirectory() as folder,
+              patch.object(audit, "render_expressive", return_value=(audio, {"clipped_samples": 0})),
+              patch.object(audit, "decorrelate_frames", return_value=audio[::-1]) as filter_audio):
+            audit_engine.measure({"key": "sample"}, delivered, Path(folder), routed=[], args=None,
+                                 router=None, frontend=SimpleNamespace(cardinal=None), foreign_python=None)
+        filter_audio.assert_called_once_with(audio)
+        self.assertLess(audit_engine.recognition.score_pcm.call_args.args[1][0], 0)
+
+
+class RecognitionPrecisionTests(TestCase):
+    def test_cpu_recognition_converts_a_half_precision_checkpoint(self):
+        model = Mock(dtype=torch.float16)
+        model.eval.return_value = model.to.return_value = model
+        model.float.side_effect = lambda: setattr(model, "dtype", torch.float32)
+        processor = Mock()
+        processor.feature_extractor.return_value = BatchFeature({
+            "input_features": torch.ones(1, 2, dtype=torch.float16),
+            "attention_mask": torch.ones(1, 2, dtype=torch.long),
+        })
+        processor.batch_decode.return_value = ["سلام"]
+        with (patch("evaluate.WhisperForConditionalGeneration.from_pretrained", return_value=model),
+              patch("evaluate.WhisperProcessor.from_pretrained", return_value=processor)):
+            recognizer = Recognizer(Path("local"), "cpu")
+        self.assertEqual(recognizer(np.zeros(24, dtype=np.float32)), "سلام")
+        model.float.assert_called_once()
+        forwarded = model.generate.call_args.kwargs
+        self.assertEqual(forwarded["input_features"].dtype, torch.float32)
+        self.assertEqual(forwarded["attention_mask"].dtype, torch.long)
+
 
 class SpokenReferenceTests(TestCase):
+    def test_audio_evaluation_loads_the_approved_reference_set_by_default(self):
+        path = audit.ROOT / "bench" / "spoken-references.json"
+        cases = list(audit.fixtures(False))
+        references = audit.approved_references(path, cases)
+        self.assertEqual(len(references), 197)
+        self.assertEqual({entry["id"] for entry in audit.load_json(path)["references"]}, references.keys())
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            profile = root / "profile.json"
+            profile.write_text("{}", encoding="utf-8")
+            args = SimpleNamespace(profile=profile, out=root / "result", text_only=False,
+                                   development_only=False, reuse_audio=None, baseline=None, spoken_references=None,
+                                   max_phone_error_rate=0, max_wer=None, max_cer=None, max_spacing_wer=None,
+                                   strict=False, report_only=True)
+            with patch.object(audit, "RecognitionAudit", return_value=SimpleNamespace(signature={})), \
+                    patch.object(audit, "render_cases", side_effect=lambda args, cases, *rest: cases), \
+                    redirect_stdout(StringIO()):
+                audit.run(args)
+            report = audit.load_json(args.out / "report.json")
+            self.assertEqual(report["references_sha256"], audit.fixture_digest(references))
+            self.assertEqual({row["key"]: row["spoken_reference"] for row in report["records"]}, references)
+
     def test_score_sees_omission_from_generated_reading(self):
         engine = audit.RecognitionAudit.__new__(audit.RecognitionAudit)
         engine.signature = {}

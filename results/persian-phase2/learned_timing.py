@@ -85,7 +85,7 @@ class WordTimingPredictor(TimingPredictor):
 
 
 def apply_timing(model, hidden, duration, phones, strength):
-    if isinstance(model, WordTimingPredictor):
+    if hasattr(type(model), "adjust"):
         return model.adjust(hidden, duration, phones, strength)
     return redistribute(duration, vowel_mask(phones, duration.device), model(hidden, duration), strength)
 

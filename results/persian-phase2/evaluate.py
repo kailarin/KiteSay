@@ -31,6 +31,8 @@ class Recognizer:
     def __init__(self, path, device, *, beams=1):
         self.processor = WhisperProcessor.from_pretrained(path,local_files_only=True)
         self.model = WhisperForConditionalGeneration.from_pretrained(path,local_files_only=True).eval().to(device)
+        if torch.device(device).type == "cpu":
+            self.model.float()
         self.device = device
         self.beams = beams
 
@@ -38,7 +40,8 @@ class Recognizer:
     def __call__(self, audio, *, max_new_tokens=ASR_DEFAULT_TOKENS, language="persian"):
         signal = resample_poly(audio, *ASR_RESAMPLE)
         feed = self.processor.feature_extractor(signal,sampling_rate=ASR_RATE,
-                                                return_attention_mask=True,return_tensors="pt").to(self.device)
+                                                return_attention_mask=True,return_tensors="pt").to(
+                                                    device=self.device, dtype=self.model.dtype)
         ids = self.model.generate(**feed, language=language, task="transcribe",
                                   do_sample=False, max_new_tokens=max_new_tokens, num_beams=self.beams)
         return self.processor.batch_decode(ids,skip_special_tokens=True)[0]

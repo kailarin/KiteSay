@@ -19,5 +19,9 @@
   "checkpoint_sha256": "572ed83e0cedef4b06ea67e0e36fcb54c69f2a2350eb27fa136d8b245df71f50",
   "foreign_voices": "models/multilingual/voices.json",
   "register": "colloquial",
-  "sample_rate": 24000
+  "sample_rate": 24000,
+  "suppress_frame_tones": "adaptive",
+  "soften_h_onsets": "enhanced",
+  "reduce_quiet_tones": true,
+  "quiet_edges": true
 }

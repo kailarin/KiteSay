@@ -51,7 +51,7 @@ class PersianGateTests(unittest.TestCase):
                 check=True,
             )
             commands = log.read_text().splitlines()
-            for folder in ("bench", "prep", "scripts", "results/persian-phase2"):
+            for folder in ("bench", "prep", "scripts", "eval", "results/persian-phase2"):
                 self.assertIn(f"-B -m unittest discover -s {ROOT / folder}", commands)
             self.assertTrue(any("--text-only --strict" in line for line in commands))
             self.assertTrue(any("--smoke" in line for line in commands))

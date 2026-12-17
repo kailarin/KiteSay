@@ -55,7 +55,7 @@
       "timeout": 180
     }
   },
-  "scoring_version": 6,
+  "scoring_version": 7,
   "records": [
     {
       "id": "persian-colloquial",

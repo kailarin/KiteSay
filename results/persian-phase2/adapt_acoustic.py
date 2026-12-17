@@ -12,7 +12,7 @@ from transformers import AutoModelForCTC
 
 from audio_io import read_audio
 from persian_runtime import apply_weights, load_start, mix_voice
-from prepare import OUT, ROOT, SR, save_json, tokenize_phones
+from prepare import OUT, ROOT, SR, pin_recordings, save_json, tokenize_phones
 from train import digest, features, log_spectrum, prepare_selection, render, save_weights, trainable
 
 LAYERS = ("decoder.decode", "decoder.generator.resblocks", "decoder.generator.conv_post")
@@ -55,7 +55,7 @@ def run(args):
     if len(eligible) < args.skip + args.steps[-1]:
         raise ValueError(f"only {len(eligible)} eligible training clips")
     order = np.random.default_rng(623).permutation(len(eligible))
-    selected = [eligible[i] for i in order[args.skip:args.skip + args.steps[-1]]]
+    selected = pin_recordings([eligible[i] for i in order[args.skip:args.skip + args.steps[-1]]], verify=True)
     probe = next(row for row in rows if row["split"] == "novel" and "frontend_error" not in row)
     folder = OUT / f"training-{args.name}"
     folder.mkdir()

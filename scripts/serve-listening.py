@@ -13,6 +13,8 @@ import sys
 from threading import Lock
 from urllib.parse import quote, unquote, urlsplit
 import wave
+import webbrowser
+from tempfile import NamedTemporaryFile
 
 
 DEFAULT_PAGE = Path(__file__).resolve().parents[1] / 'results/persian-phase2/evaluation-multilingual/index.html'
@@ -21,6 +23,59 @@ PUBLISHED_BENCHMARK_AUDIO = BENCHMARK_AUDIO.parent / 'benchmark/audio'
 PLAYER_SCRIPT = Path(__file__).with_name('listening-player.js')
 RANGE = re.compile(r'bytes=(\d{0,20})-(\d{0,20})')
 PLAYBACK_FAILURE = 'پخش از خروجی سیستم ناموفق بود.'
+
+
+PACK_TEMPLATE = Path(__file__).with_name('listening-comparison.html')
+LAST_PACK = DEFAULT_PAGE.parents[3] / 'samples/blind_pack/listening-current.json'
+
+
+def comparison_page(directory):
+    """Load texts.json plus listen/01-<version>.wav, in display order."""
+    directory = directory.resolve()
+    texts = json.loads((directory / 'texts.json').read_text(encoding='utf-8'))
+    if not isinstance(texts, list) or not texts or not all(isinstance(t, str) and t.strip() for t in texts):
+        raise ValueError('texts.json must contain a non-empty list of sentences')
+    config = directory / 'versions.json'
+    if config.exists():
+        versions = json.loads(config.read_text(encoding='utf-8'))
+    else:
+        versions = {'before': 'قبل', 'after': 'بعد'}
+    if not isinstance(versions, dict) or not versions or not all(
+        re.fullmatch('[a-zA-Z0-9_-]+', key) and isinstance(label, str) and label.strip()
+        for key, label in versions.items()
+    ):
+        raise ValueError('versions.json must map version identifiers to display names')
+    samples, sections = {}, []
+    digits = str.maketrans('0123456789', '۰۱۲۳۴۵۶۷۸۹')
+    for i, text in enumerate(texts, 1):
+        cards = []
+        for key, label in versions.items():
+            name = f'{i:02d}-{key}.wav'
+            path = (directory / 'listen' / name).resolve()
+            if not path.is_relative_to(directory) or not path.is_file():
+                raise ValueError(f'missing or unsafe sample: {name}')
+            with wave.open(str(path)) as wav:
+                frames = wav.getnframes()
+                if not frames or not wav.getframerate():
+                    raise ValueError(f'empty sample: {name}')
+                samples[name] = (path, frames / wav.getframerate())
+            cards.append(f'<article><button data-id="{name}" data-label="{escape(label)}">'
+                         f'▶ {escape(label)}</button></article>')
+        sections.append(f'<section id="s{i}"><h2><span>{str(i).translate(digits)}</span>{escape(text)}</h2>'
+                        f'<div class="cases">{"".join(cards)}</div></section>')
+    count = f'{len(texts)} متن · {len(samples)} نمونه'.translate(digits)
+    links = ''.join(f'<a href="#s{i}">{str(i).translate(digits)} ـ {escape(t[:17])}{"…" if len(t)>17 else ""}</a>'
+                    for i, t in enumerate(texts, 1) if i <= 6)
+    template = PACK_TEMPLATE.read_text(encoding='utf-8')
+    fields = {'count': count, 'links': links, 'sections': ''.join(sections)}
+    return re.sub(r'{{(count|links|sections)}}', lambda m: fields[m[1]], template).encode(), samples
+
+
+def remember_pack(directory, pointer):
+    pointer.parent.mkdir(parents=True, exist_ok=True)
+    with NamedTemporaryFile('w', dir=pointer.parent, delete=False, encoding='utf-8') as tmp:
+        json.dump(str(directory.resolve()), tmp)
+    Path(tmp.name).replace(pointer)
 
 
 class SampleList(HTMLParser):
@@ -132,11 +187,11 @@ class Speaker:
                     self._stop()
             return {'sample': self.sample, 'error': self.error}
 
-    def play(self, sample, path):
+    def play(self, sample, path, volume=100):
         with self.lock:
             self._stop()
             self.error = None
-            self.job = subprocess.Popen(['pw-play', str(path)],
+            self.job = subprocess.Popen(['pw-play', f'--volume={volume / 100}', str(path)],
                                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL)
             try:
                 code = self.job.wait(timeout=.2)
@@ -155,6 +210,7 @@ def handler_for(address, page, samples, speaker):
             self.send_response(status)
             self.send_header('Content-Type', content_type)
             self.send_header('Content-Length', str(length))
+            self.send_header('X-Frame-Options', 'DENY')
             self.send_header('Cache-Control', 'no-store')
             for name, value in headers.items():
                 self.send_header(name.replace('_', '-'), value)
@@ -242,7 +298,11 @@ def handler_for(address, page, samples, speaker):
                 return
             path, seconds = samples[name]
             try:
-                speaker.play(name, path)
+                volume = value.get('volume', 100)
+                if type(volume) is not int or not 1 <= volume <= 100:
+                    self._json(400, {'error': 'invalid_volume'})
+                    return
+                speaker.play(name, path, volume)
             except OSError:
                 self._json(503, {'error': 'speaker_unavailable'})
                 return
@@ -254,14 +314,24 @@ def handler_for(address, page, samples, speaker):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--port', type=int, default=8838)
+    parser.add_argument('--port', type=int)
+    parser.add_argument('--pack', nargs='?', const='', metavar='DIRECTORY',
+                        help='open a comparison directory or reopen the most recent one')
+    parser.add_argument('--no-open', action='store_true', help='do not launch a browser')
     parser.add_argument('--page', type=Path, help='local HTML page with audio samples')
     active_audio = PUBLISHED_BENCHMARK_AUDIO if PUBLISHED_BENCHMARK_AUDIO.is_dir() else BENCHMARK_AUDIO
     parser.add_argument('--audio-dir', type=Path,
                         help='show WAV files from this benchmark directory when the saved page is unavailable')
     args = parser.parse_args()
     try:
-        if args.page:
+        if args.pack is not None:
+            if args.page or args.audio_dir:
+                parser.error('--pack cannot be combined with --page or --audio-dir')
+            if not args.pack and not LAST_PACK.exists():
+                parser.error('select a directory with --pack DIRECTORY first')
+            directory = Path(args.pack or json.loads(LAST_PACK.read_text(encoding='utf-8')))
+            page, samples = comparison_page(directory)
+        elif args.page:
             page, samples = load_page(args.page.resolve())
         elif args.audio_dir is None and DEFAULT_PAGE.is_file():
             try:
@@ -274,14 +344,22 @@ def main():
     except (OSError, ValueError, wave.Error) as error:
         parser.error(str(error))
     speaker = Speaker()
-    handler = handler_for(f'127.0.0.1:{args.port}', page, samples, speaker)
+    port = args.port if args.port is not None else (0 if args.pack is not None else 8838)
 
     def shutdown(_signal, _frame):
         raise SystemExit
 
     signal.signal(signal.SIGTERM, shutdown)
     try:
-        with ThreadingHTTPServer(('127.0.0.1', args.port), handler) as server:
+        with ThreadingHTTPServer(('127.0.0.1', port), BaseHTTPRequestHandler) as server:
+            address = f'127.0.0.1:{server.server_port}'
+            server.RequestHandlerClass = handler_for(address, page, samples, speaker)
+            url = f'http://{address}/'
+            print(url, flush=True)
+            if args.pack is not None:
+                remember_pack(directory, LAST_PACK)
+                if not args.no_open:
+                    webbrowser.open_new_tab(url)
             server.serve_forever()
     finally:
         speaker.stop()

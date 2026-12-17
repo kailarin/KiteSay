@@ -10,6 +10,7 @@ import ctypes
 import fcntl
 from hashlib import file_digest, sha256
 import json
+import os
 import resource
 import re
 import subprocess
@@ -18,7 +19,7 @@ import tarfile
 import time
 from uuid import uuid4
 import wave
-from shutil import copyfileobj
+from shutil import copyfile, copyfileobj, copytree, rmtree
 from statistics import median
 from tempfile import NamedTemporaryFile, TemporaryDirectory
 from pathlib import Path
@@ -226,6 +227,81 @@ def isolated_result(name, args):
     return result
 
 
+def run_selected(names, args, prompts):
+    results = []
+    for name in names:
+        try:
+            res = bench_one(name, args, prompts) if len(names) == 1 else isolated_result(name, args)
+        except Exception as exc:  # keep going; report the failure
+            res = {"model": name, "provider": args.provider, "error": f"{type(exc).__name__}: {exc}"}
+        print(json.dumps(res, ensure_ascii=False))
+        results.append(res)
+    return results
+
+
+def publish_run(staged, current, report):
+    token = uuid4().hex
+    generation = current.with_name(f".{current.name}.generation-{token}")
+    link = current.with_name(f".{current.name}.previous-{token}")
+    alias = staged.parent / report.name
+    if current.exists() and not current.is_dir():
+        raise ValueError(f"benchmark output is not a directory: {current}")
+    if report.is_dir() and not report.is_symlink():
+        raise ValueError(f"benchmark report path is a directory: {report}")
+    alias.symlink_to(Path(current.name) / "benchmark.json")
+    staged.rename(generation)
+    try:
+        link.symlink_to(generation.name, target_is_directory=True)
+        if current.is_dir() and not current.is_symlink():
+            if report.is_file() and not (current / "benchmark.json").exists():
+                previous_report = alias.with_suffix(".previous")
+                copyfile(report, previous_report)
+                previous_report.replace(current / "benchmark.json")
+            renameat2 = getattr(ctypes.CDLL(None, use_errno=True), "renameat2", None)
+            if renameat2 is None:
+                raise ValueError("atomic migration of benchmark results needs Linux renameat2 support")
+            if report.is_file():
+                alias.replace(report)
+            at_fdcwd, rename_exchange = -100, 2
+            if renameat2(at_fdcwd, os.fsencode(link), at_fdcwd, os.fsencode(current), rename_exchange):
+                error = ctypes.get_errno()
+                raise OSError(error, os.strerror(error), current)
+        else:
+            link.replace(current)
+        if alias.is_symlink():
+            alias.replace(report)
+    finally:
+        if not current.is_symlink() or current.readlink() != Path(generation.name):
+            link.unlink(missing_ok=True)
+            rmtree(generation)
+
+
+def benchmark(args, names, prompts):
+    if args.no_report:
+        return int(any("error" in result for result in run_selected(names, args, prompts)))
+    output = args.out
+    group = f"{args.provider}-t{args.threads}"
+    current = output / group
+    output.mkdir(parents=True, exist_ok=True)
+    with (output / f".{group}.lock").open("a") as lock, TemporaryDirectory(dir=output) as pending:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        args.out = Path(pending)
+        try:
+            results = run_selected(names, args, prompts)
+        finally:
+            args.out = output
+        if any("error" in result for result in results):
+            return 1
+        staged = Path(pending) / group
+        for name in CANDIDATES.keys() - set(names):
+            previous = current / name
+            if previous.is_dir():
+                copytree(previous, staged / name, copy_function=os.link)
+        (staged / "benchmark.json").write_text(json.dumps(results, ensure_ascii=False, indent=2), encoding="utf-8")
+        publish_run(staged, current, output / f"bench-{group}.json")
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--provider", default="cpu", choices=["cpu", "cuda"])
@@ -252,19 +328,7 @@ def main() -> int:
             return 1
         return 0
     prompts = json.loads((Path(__file__).parent / "prompts.json").read_text(encoding="utf-8"))
-    results = []
-    for name in names:
-        try:
-            res = bench_one(name, args, prompts) if len(names) == 1 else isolated_result(name, args)
-        except Exception as exc:  # keep going; report the failure
-            res = {"model": name, "provider": args.provider, "error": f"{type(exc).__name__}: {exc}"}
-        print(json.dumps(res, ensure_ascii=False))
-        results.append(res)
-    if not args.no_report:
-        args.out.mkdir(parents=True, exist_ok=True)
-        (args.out / f"bench-{args.provider}-t{args.threads}.json").write_text(
-            json.dumps(results, ensure_ascii=False, indent=2), encoding="utf-8")
-    return int(any("error" in result for result in results))
+    return benchmark(args, names, prompts)
 
 
 if __name__ == "__main__":

@@ -14,13 +14,86 @@ from learned_delivery import apply_accent, natural_targets, phrase_positions
 from learned_timing import WordTimingPredictor, apply_timing, redistribute
 from prepare import SR
 from prosody import (
-    PROFILES, am_word_breaks, change_pitch, delivery_profile, infer_style, join_utterances, kardam_endings, minimum_pauses,
-    split_sentences, utterance_blocks, utterance_gaps,
+    CLAUSE_MARKS, PROFILES, am_word_breaks, change_pitch, delivery_profile, extend_clause_pauses, infer_style,
+    join_utterances, kardam_endings, minimum_pauses, protect_short_vowels,
+    split_sentences, stabilize_letter_timing, utterance_blocks, utterance_gaps,
 )
-from synthesize import colloquial_pronunciation, colloquial_text, main, split_long_piece, utterances
+from synthesize import (
+    colloquial_pronunciation, colloquial_text, combine_shared_rows, count_vowel_boundaries,
+    main, split_long_piece, utterances,
+)
 
 
 class ProsodyChecks(unittest.TestCase):
+    def test_count_boundaries_follow_written_and_spoken_context(self):
+        self.assertEqual(count_vowel_boundaries("سه خط", "se xæt"), [2])
+        self.assertEqual(count_vowel_boundaries("سه شکل", "se ʃekl"), [2])
+        self.assertEqual(count_vowel_boundaries("سه فصل", "se fæsl"), [2])
+        for text, ipa in (("سخت", "sæxt"), ("سه، خط", "se, xæt"), ("سه نفر", "se næfæɾ"),
+                          ("سه خط", "se xæt se xæt"), ("مدرسه خوب", "mædɾese xub")):
+            self.assertEqual(count_vowel_boundaries(text, ipa), [])
+        _, row = combine_shared_rows([dict(normalized="او", ipa="ʔu"),
+                                      dict(normalized="سه خط", ipa="se xæt", count_breaks=[2])],
+                                     "neutral", 0)
+        self.assertEqual(row["count_breaks"], [4])
+
+    def test_short_vowels_receive_at_most_one_frame(self):
+        for dtype in (torch.int64, torch.float32):
+            x = torch.tensor([8, 1, 2, 5, 3, 1], dtype=dtype)
+            y = protect_short_vowels(x, [2, 3])
+            self.assertEqual(y.tolist(), [8, 1, 3, 5, 3, 1])
+            self.assertEqual(y.dtype, dtype)
+            self.assertEqual(x[2], 2)
+        self.assertEqual(protect_short_vowels(torch.tensor([3.75]), [0]).item(), 4)
+
+    def test_letter_timing_preserves_length_and_outer_context(self):
+        for dtype in (torch.float32, torch.int64):
+            x = torch.tensor([11, 3, 4, 5, 2, 1, 9], dtype=dtype)
+            y = stabilize_letter_timing(x, [2, 5])
+            self.assertEqual(y.dtype, x.dtype)
+            self.assertEqual(y[2], 1)
+            self.assertEqual(y.sum(), x.sum())
+            self.assertEqual(x[2], 4)
+            self.assertEqual(y[0], x[0])
+            self.assertTrue(torch.equal(y[4:], x[4:]))
+            self.assertEqual(y[1], 4.5 if x.is_floating_point() else 4)
+        x = torch.tensor([4., 3., .6, 3., 9.])
+        torch.testing.assert_close(stabilize_letter_timing(x, [2]), x)
+
+    def test_sentence_edges_preserve_gap_and_match_streamed_output(self):
+        rng = np.random.default_rng(6)
+        edge = np.tile(.001 * rng.normal(size=600), 8)
+        voice = .07 * rng.normal(size=7200)
+        audio = np.r_[edge, voice, edge].astype(np.float32)
+        for count in (1, 2):
+            items = [(audio, "neutral", "")] * count
+            phrases = [(wave, style) for wave, style, _ in items]
+            for delivery in ("dialogue", "narration"):
+                original = join_utterances(phrases, delivery=delivery, quiet_tones=True)
+                options = dict(delivery=delivery, quiet_tones=True, quiet_edges=True)
+                cleaned = join_utterances(phrases, **options)
+                blocks = list(utterance_blocks(iter(items), **options))
+                np.testing.assert_array_equal(cleaned, np.concatenate(blocks))
+                self.assertEqual(len(cleaned), len(original))
+                self.assertLess(np.linalg.norm(cleaned[:600]), np.linalg.norm(original[:600]))
+                if count > 1:
+                    np.testing.assert_array_equal(blocks[1], 0.)
+                    np.testing.assert_array_equal(original[len(blocks[0]):len(blocks[0])+len(blocks[1])], blocks[1])
+
+    def test_quiet_treatment_runs_after_trimming_in_both_output_paths(self):
+        time = np.arange(36000) / 24000
+        wave = (.006 * np.sin(2 * np.pi * 6800 * time)).astype(np.float32)
+        wave[:6000] = wave[-6000:] = 0
+        for count in (1, 2):
+            phrases = [(wave, "neutral")] * count
+            original = join_utterances(phrases, delivery="dialogue")
+            result = join_utterances(phrases, delivery="dialogue", quiet_tones=True)
+            streamed = np.concatenate(list(utterance_blocks(
+                [(audio, style, "") for audio, style in phrases], delivery="dialogue", quiet_tones=True)))
+            np.testing.assert_array_equal(streamed, result)
+            self.assertEqual(len(original), len(result))
+            self.assertLess(np.linalg.norm(result), np.linalg.norm(original) * .3)
+
     def test_wav_sequence_matches_joined_pcm_and_keeps_output_after_error(self):
         with TemporaryDirectory() as folder:
             out = Path(folder) / "sequence.wav"
@@ -180,6 +253,42 @@ class ProsodyChecks(unittest.TestCase):
         frames = torch.tensor([2, 3, 1, 4, 1, 3, 8, 2])
         actual = minimum_pauses(frames, "a,b;c…")
         self.assertEqual(actual.tolist(), [2, 3, 3, 4, 5, 3, 8, 2])
+
+    def test_clause_pause_adds_silence_without_cutting_speech(self):
+        hop = SR // 40
+        alignment = np.repeat([0, 1, 2, 3, 4], [1, 2, 3, 2, 1])
+        audio = np.full(len(alignment) * hop, .1, dtype=np.float32)
+        for mark, seconds in ((",", .08), (";", .125)):
+            with self.subTest(mark=mark):
+                padded = extend_clause_pauses(audio, alignment, CLAUSE_MARKS.finditer(f"a{mark}b"))
+                self.assertEqual(len(padded) - len(audio), round(SR * seconds))
+                np.testing.assert_array_equal(padded[:3 * hop], audio[:3 * hop])
+                np.testing.assert_array_equal(padded[-3 * hop:], audio[-3 * hop:])
+                self.assertGreaterEqual(np.count_nonzero(padded == 0), round(SR * seconds))
+
+    def test_clause_pause_keeps_an_existing_quiet_interval(self):
+        hop = SR // 40
+        alignment = np.repeat([0, 1, 2, 3, 4], [1, 2, 5, 2, 1])
+        audio = np.full(len(alignment) * hop, .1, dtype=np.float32)
+        audio[3 * hop:8 * hop] = 0
+        padded = extend_clause_pauses(audio, alignment, CLAUSE_MARKS.finditer("a,b"))
+        np.testing.assert_array_equal(padded, audio)
+
+    def test_clause_pause_counts_quiet_samples_on_both_sides(self):
+        hop = SR // 40
+        alignment = np.repeat([0, 1, 2, 3, 4], [1, 2, 3, 2, 1])
+        audio = np.full(len(alignment) * hop, .1, dtype=np.float32)
+        audio[2 * hop:7 * hop] = 0
+        padded = extend_clause_pauses(audio, alignment, CLAUSE_MARKS.finditer("a,b"))
+        np.testing.assert_array_equal(padded, audio)
+
+    def test_short_but_audible_comma_is_left_in_place(self):
+        hop = SR // 40
+        alignment = np.repeat([0, 1, 2, 3, 4], [1, 2, 3, 2, 1])
+        audio = np.full(len(alignment) * hop, .1, dtype=np.float32)
+        audio[3 * hop:5 * hop] = 0
+        padded = extend_clause_pauses(audio, alignment, CLAUSE_MARKS.finditer("a,b"))
+        np.testing.assert_array_equal(padded, audio)
 
     def test_accept_two_modes_and_reject_unknown(self):
         profile = delivery_profile("surprise+question")

@@ -10,9 +10,11 @@ import torch
 import torch.nn.functional as F
 
 from audio_io import validate_audio
+from decoder_noise import quiet_sentence_edges, reduce_quiet_tones, soften_initial_h, suppress_frame_noise
 from learned_delivery import apply_accent
 from learned_timing import apply_timing
 from prepare import SR, phone_boundaries
+from pronunciation import PAUSES
 from math_reading import DELIMITED_MATH
 from spoken_text import DIGITS, TOKEN, url_spans
 from programming_reading import code_expression_spans, code_regions
@@ -99,6 +101,8 @@ END_CLOSERS = QUOTE_CLOSE + ")]}"
 QUOTE_PAIRS = dict(zip(QUOTE_OPEN, QUOTE_CLOSE, strict=True))
 SENTENCE_BOUNDARY = re.compile(r'[؟?!！…]+[»”"\)\]}]*|\.+[»”"\)\]}]*(?=\s|$)|\n+')
 PAUSE_FRAMES = {",": 3, ";": 5, ":": 3, "—": 3, "…": 6}
+CLAUSE_MARKS = re.compile(r"[,;](?:\s*[,;])*")
+CLAUSE_PAUSE_SAMPLES = {",": (SR // 20, 2 * SR // 25), ";": (SR // 10, SR // 8)}
 
 
 def infer_style(text):
@@ -130,6 +134,63 @@ def token_scales(phones, profile, intensity, device):
 def minimum_pauses(durations, phones):
     floors = durations.new_tensor([0, *(PAUSE_FRAMES.get(phone, 0) for phone in phones), 0])
     return torch.maximum(durations, floors)
+
+
+def protect_short_vowels(durations, indexes):
+    """Allow at most one extra 25 ms frame for a masked short vowel."""
+    result = durations.clone()
+    short = durations[indexes]
+    result[indexes] = short + (4 - short).clamp(0, 1)
+    return result
+
+
+def stabilize_letter_timing(durations, breaks):
+    """Keep up to one 25 ms separator frame and share excess time between the vowels."""
+    adjusted = durations.clone()
+    for index in breaks:
+        extra = (adjusted[index] - 1).clamp_min(0)
+        left = extra / 2 if adjusted.is_floating_point() else extra // 2
+        adjusted[index] -= extra
+        adjusted[index-1] += left
+        adjusted[index+1] += extra - left
+    return adjusted
+
+
+def extend_clause_pauses(audio, alignment, marks):
+    """Extend the quiet part of a punctuation token without dropping adjacent sound."""
+    hop = SR // 200
+    frame_samples = len(audio) // len(alignment)
+    chunks, previous = [], 0
+    for mark in marks:
+        start, stop = np.searchsorted(alignment, (mark.start() + 1, mark.end() + 1)) * frame_samples
+        probe_start = max(0, start - frame_samples)
+        probe_stop = min(len(audio), stop + frame_samples)
+        probe_stop -= (probe_stop - probe_start) % hop
+        frames = audio[probe_start:probe_stop].reshape(-1, hop)
+        if not len(frames):
+            continue
+        power = np.mean(frames ** 2, axis=1)
+        quiet = np.flatnonzero(np.diff(np.r_[False, power < 10 ** (-48 / 10), False]))
+        overlapping = [(left, right) for left, right in zip(probe_start + quiet[::2] * hop,
+                                                            probe_start + quiet[1::2] * hop)
+                       if left < stop and right > start]
+        left, right = max(overlapping, key=lambda ends: ends[1] - ends[0], default=(start, start))
+        minimum, target = max(CLAUSE_PAUSE_SAMPLES[char] for char in mark[0] if char in CLAUSE_PAUSE_SAMPLES)
+        if right - left >= minimum:
+            continue
+        padding = target - (right - left)
+        if right > left:
+            middle = min(stop - hop // 2, max(start + hop // 2, (left + right) // 2))
+        else:
+            first = (start - probe_start) // hop
+            last = max(first + 1, (stop - probe_start) // hop)
+            middle = probe_start + (first + np.argmin(power[first:last])) * hop + hop // 2
+        fade = min(hop, middle - max(previous, start), stop - middle)
+        ramp = np.linspace(1, 0, fade, dtype=audio.dtype)
+        chunks.extend((audio[previous:middle - fade], audio[middle - fade:middle] * ramp,
+                       np.zeros(padding, dtype=audio.dtype), audio[middle:middle + fade] * ramp[::-1]))
+        previous = middle + fade
+    return np.concatenate([*chunks, audio[previous:]]) if chunks else audio
 
 
 def am_word_breaks(phones):
@@ -168,7 +229,8 @@ def change_pitch(f0, profile, intensity, *, max_shift=5):
 
 
 def render_expressive(model, voice, row, *, style, speed, intensity, delivery="classic", accent=None, accent_strength=.5,
-                      timing=None, timing_strength=.7, register="verbatim"):
+                      timing=None, timing_strength=.7, register="verbatim", suppress_frame_tones=False,
+                      soften_h_onsets=False):
     profile = delivery_profile(style, delivery)
     if (not 0.5 <= speed <= 2 or not 0 <= intensity <= 1.5
             or not 0 <= accent_strength <= 1.0 or not 0 <= timing_strength <= 1.0):
@@ -176,6 +238,26 @@ def render_expressive(model, voice, row, *, style, speed, intensity, delivery="c
     learned = accent is not None and accent_strength > 0
     learned_timing = timing is not None and timing_strength > 0
     phones = row["ipa"]
+
+    if suppress_frame_tones not in (False, True, "standard", "adaptive"):
+        raise ValueError("invalid frame tone treatment")
+    if soften_h_onsets not in (False, True, "standard", "enhanced"):
+        raise ValueError("invalid initial h treatment")
+
+    def clean_wave(audio):
+        if suppress_frame_tones:
+            audio = suppress_frame_noise(audio, adaptive=suppress_frame_tones == "adaptive")
+        if soften_h_onsets:
+            return soften_initial_h(audio, phones, enhanced=soften_h_onsets == "enhanced")
+        return audio
+
+    written = row.get("normalized", "").translate(PAUSES)
+    clause_marks = list(CLAUSE_MARKS.finditer(phones))
+    if [mark[0] for mark in clause_marks] == [mark[0] for mark in CLAUSE_MARKS.finditer(written)]:
+        clause_marks = [mark for mark in clause_marks
+                        if phones[:mark.start()].strip() and phones[mark.end():].strip(" .?!…")]
+    else:
+        clause_marks = []
     explicit_pauses = delivery in {"dialogue", "narration"} and intensity > 0 and any(
         phone in PAUSE_FRAMES for phone in phones)
     spoken = delivery == "dialogue" and style != "neutral" and intensity > 0
@@ -183,6 +265,15 @@ def render_expressive(model, voice, row, *, style, speed, intensity, delivery="c
     verb_endings = kardam_endings(phones) if spoken else []
     ezafe_transitions = []
     ezafe_breaks = []
+    letter_breaks = []
+    # The leading context token shifts the vowel just before each space by one.
+    count_vowels = []
+    if row.get("count_breaks"):
+        points = phone_boundaries(phones)
+        count_vowels = [points[point] for point in row["count_breaks"] if point in points]
+    if row.get("letter_breaks"):
+        positions = phone_boundaries(phones)
+        letter_breaks = [positions[point] + 1 for point in row["letter_breaks"]]
     if register == "colloquial-clear":
         ezafe_transitions = [match.start() + offset for match in EZAFE_GLIDE.finditer(phones) for offset in (1, 2)]
         points = phone_boundaries(phones)
@@ -193,9 +284,17 @@ def render_expressive(model, voice, row, *, style, speed, intensity, delivery="c
                   for point in (left, right)}
         first_boundary = next(iter(points), None)
         ezafe_breaks = [points[point] + 1 for point in ordered if point in chains and point != first_boundary]
-    if ((style == "neutral" or intensity == 0) and not learned and not learned_timing and not explicit_pauses
-            and not ezafe_transitions and not ezafe_breaks):
-        return render(model, voice, row, speed=speed)
+    if ((style == "neutral" or intensity == 0) and not learned and not learned_timing and not explicit_pauses and not clause_marks
+            and not ezafe_transitions and not ezafe_breaks and not letter_breaks and not count_vowels):
+        audio, stats = render(model, voice, row, speed=speed)
+        if suppress_frame_tones or soften_h_onsets:
+            start = time.perf_counter()
+            audio = clean_wave(audio)
+            validate_audio(audio, row["id"])
+            stats["load_free_s"] += time.perf_counter() - start
+            stats.update(rtf=stats["load_free_s"] / stats["seconds"], peak=float(np.max(np.abs(audio))),
+                         clipped_samples=int(np.count_nonzero(np.abs(audio) >= 1)))
+        return audio, stats
     if not 1 <= len(phones) <= 510 or not set(phones) <= model.vocab.keys():
         raise ValueError(f"invalid phonemes for {row['id']}")
     rate = min(2.0, max(.5, speed * math.pow(profile.rate, intensity)))
@@ -209,10 +308,15 @@ def render_expressive(model, voice, row, *, style, speed, intensity, delivery="c
             torch.cuda.default_generators[devices[0]].manual_seed(27)
         scale = token_scales(phones, profile, intensity, model.device)
         adjust_timing = None
-        if learned_timing or explicit_pauses or word_breaks or verb_endings or ezafe_transitions or ezafe_breaks:
+        if (learned_timing or explicit_pauses or word_breaks or verb_endings or ezafe_transitions
+                or ezafe_breaks or letter_breaks or count_vowels):
             def adjust_timing(hidden, durations, symbols):
                 if learned_timing:
                     durations = apply_timing(timing, hidden, durations, symbols, timing_strength)
+                if count_vowels:
+                    durations = protect_short_vowels(durations, count_vowels)
+                if letter_breaks:
+                    durations = stabilize_letter_timing(durations, letter_breaks)
                 if word_breaks:
                     durations[word_breaks] += AM_WORD_BREAK_FRAMES
                 if verb_endings:
@@ -234,6 +338,12 @@ def render_expressive(model, voice, row, *, style, speed, intensity, delivery="c
         gain = torch.pow(10, (contour(profile.level, phase) * intensity + learned_level) / 20)
         envelope = F.interpolate(gain.view(1, 1, -1), size=wave.numel(), mode="linear", align_corners=False)
         audio = (wave * envelope.flatten()).cpu().numpy()
+        if learned_timing and hasattr(type(timing), "levels"):
+            audio = timing.levels(hidden, phones, alignment, audio, timing_strength)
+        # Inserted pauses can break the decoder's 600-sample phase.
+        audio = clean_wave(audio)
+        if clause_marks:
+            audio = extend_clause_pauses(audio, alignment.cpu().numpy(), clause_marks)
     elapsed = time.perf_counter() - start
     validate_audio(audio, row["id"])
     seconds = audio.size / SR
@@ -302,21 +412,27 @@ def shorten_edges(audio, *, lead=.08333, trail=.1):
     return clip
 
 
-def join_utterances(utterances, *, delivery="classic", gaps=None):
-    if len(utterances) == 1:
+def join_utterances(utterances, *, delivery="classic", gaps=None, quiet_tones=False, quiet_edges=False):
+    if len(utterances) == 1 and not quiet_tones and not quiet_edges:
         return utterances[0][0]
     return np.concatenate(list(utterance_blocks(((audio, style, "") for audio, style in utterances),
-                                                delivery=delivery, gaps=gaps)))
+                                                delivery=delivery, gaps=gaps, quiet_tones=quiet_tones,
+                                                quiet_edges=quiet_edges)))
 
 
-def utterance_blocks(utterances, *, delivery="classic", gaps=None):
+def utterance_blocks(utterances, *, delivery="classic", gaps=None, quiet_tones=False, quiet_edges=False):
+    def finish(block):
+        if quiet_tones:
+            block = reduce_quiet_tones(block)
+        return quiet_sentence_edges(block) if quiet_edges else block
+
     utterances = iter(utterances)
     first = next(utterances, None)
     if first is None:
         return
     second = next(utterances, None)
     if second is None:
-        yield first[0]
+        yield finish(first[0])
         return
     narration = delivery == "narration"
     previous_style, previous_text = None, ""
@@ -331,5 +447,6 @@ def utterance_blocks(utterances, *, delivery="classic", gaps=None):
             if gap is not None:
                 base_pause = gap
             yield np.zeros(round(SR * base_pause * delivery_profile(previous_style, delivery).pause), dtype=np.float32)
-        yield shorten_edges(audio, lead=.045, trail=.060) if narration else shorten_edges(audio)
+        block = shorten_edges(audio, lead=.045, trail=.060) if narration else shorten_edges(audio)
+        yield finish(block)
         previous_style, previous_text = style, text

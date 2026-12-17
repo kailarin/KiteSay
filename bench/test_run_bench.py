@@ -54,3 +54,37 @@ class BenchmarkTests(unittest.TestCase):
             self.assertEqual(run_bench.model_fingerprint(folder, family, model), expected)
             backup, = folder.parent.glob(f".{folder.name}.previous-*")
             self.assertEqual((backup / model).read_bytes(), b"damaged")
+
+    def test_direct_run_publishes_audio_and_report_only_if_all_models_succeed(self):
+        with TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            args = SimpleNamespace(out=root, provider="cpu", threads=2, no_report=False)
+            group = root / "cpu-t2"
+            old_audio = group / "kitten-en/p0.wav"
+            old_audio.parent.mkdir(parents=True)
+            old_audio.write_bytes(b"previous")
+            previous_report = root / "bench-cpu-t2.json"
+            previous_report.write_text("previous", encoding="utf-8")
+            names = ("kitten-en", "piper-fa-amir")
+
+            def isolated(name, args):
+                path = args.out / "cpu-t2" / name / "p0.wav"
+                path.parent.mkdir(parents=True)
+                path.write_bytes(name.encode())
+                return {"model": name}
+
+            def fails_on_second(name, args):
+                if name == names[1]:
+                    return {"model": name, "error": "failed"}
+                return isolated(name, args)
+
+            with patch.object(run_bench, "isolated_result", side_effect=fails_on_second):
+                self.assertEqual(run_bench.benchmark(args, names, {}), 1)
+            self.assertEqual(old_audio.read_bytes(), b"previous")
+            self.assertEqual(previous_report.read_text(encoding="utf-8"), "previous")
+            self.assertFalse((group / names[1]).exists())
+            with patch.object(run_bench, "isolated_result", side_effect=isolated):
+                self.assertEqual(run_bench.benchmark(args, names, {}), 0)
+            self.assertEqual(old_audio.read_bytes(), b"kitten-en")
+            self.assertEqual(previous_report.resolve(), group.resolve() / "benchmark.json")
+            self.assertEqual(json.loads(previous_report.read_text(encoding="utf-8")), [{"model": name} for name in names])

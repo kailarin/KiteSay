@@ -1,0 +1,129 @@
+<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>شنیدن نمونه‌های فارسی</title><style>
+*{box-sizing:border-box}body{background:#f5f5f0;color:#152d34;font:16px/1.95 Tahoma,Arial,sans-serif;margin:0}main{max-width:1120px;margin:auto;padding:36px 24px 90px}header{border-top:5px solid #146457;padding:24px 0 10px}h1{font-size:clamp(24px,4vw,34px);line-height:1.55;margin:8px 0}small,.note{font-size:14px;color:#49615d}p{margin:8px 0}b{color:#096558}nav{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding-bottom:20px}nav a,button{border:1px solid #c4d5d0;display:inline-block;background:white;padding:5px 12px;border-radius:10px;font:inherit;cursor:pointer;text-decoration:none;color:#104d47}nav a:hover,button:hover{background:#e1f0e8}button[aria-pressed=true]{background:#146457;color:white}section{scroll-margin-top:14px;border-radius:16px;background:#fff;border:1px solid #d9e2de;margin:0 0 22px;overflow:hidden;padding:20px}h2{display:flex;align-items:baseline;gap:14px;font-size:18px;line-height:2;margin:0 0 18px}h2 span{border-radius:10px;color:#146457;background:#eaf4ef;min-width:36px;text-align:center}section:target{border-color:#167661}.cases{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:12px}article{padding:14px;background:#f5f7f7;border-radius:12px}a{color:#095f5a;text-underline-offset:4px}article a{float:left;font-size:13px}audio{direction:ltr;display:block;width:100%;margin-top:10px;height:45px}label{font-weight:700}.top{position:fixed;left:12px;bottom:14px;border-radius:50%;padding:0 14px;background:#123f40;color:white;text-decoration:none;font-size:22px}summary{cursor:pointer}footer{color:#49615d;font-size:14px}section,article{break-inside:avoid}@media(max-width:870px){.cases{grid-template-columns:1fr}article{padding:10px}section{padding:14px}main{padding:20px 12px 68px}audio{margin-top:5px}h2{font-size:16px}nav a{padding:4px 9px}}
+
+.bar{position:sticky;top:0;background:#143f40;color:white;border-radius:15px;padding:14px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:20px}
+.bar span{flex:1;min-width:150px}input{direction:ltr;accent-color:#93e2c5;vertical-align:middle;width:115px}
+section{scroll-margin-top:155px}article{padding:0}article button{width:100%;padding:14px}button.playing{background:#096558;color:white}#stop{background:#ffdfbb;color:#562504;border:0}h2{font-weight:500}
+</style><main id="top"><header><small>{{count}}</small><h1>مقایسهٔ اجرای جمله‌ها</h1>
+<p>با انتخاب هر نسخه، صدا از خروجی پیش‌فرض رایانه پخش می‌شود. بلندی انتخابی از پخش بعدی اعمال می‌شود.</p></header>
+<nav><button id="blind" aria-pressed="false">مقایسهٔ بی‌نام</button>{{links}}</nav>
+<div class="bar"><button id="stop">■ توقف</button><span id="state" role="status">آمادهٔ پخش</span><label>بلندی <input id="gain" type="range" min="1" max="100" value="50"> <output>۵۰٪</output></label></div>
+{{sections}}<a href="#top" class="top">↑</a></main>
+<script>
+const state = document.querySelector('#state');
+const gain = document.querySelector('#gain');
+const blind = document.querySelector('#blind');
+// A shared selection keeps the original row numbers and audio identifiers.
+function showPairs(selection) {
+  if (!selection || !/^[1-9]\d*(,[1-9]\d*)*$/.test(selection)) return;
+  const ids = new Set(selection.split(',').map(number => 's' + number));
+  const rows = [...document.querySelectorAll('section')];
+  const selected = rows.filter(row => ids.has(row.id));
+  if (selected.length !== ids.size) return;
+  const pairs = selected.map(row => ['before', 'after'].map(version =>
+    row.querySelector('button[data-id$="-' + version + '.wav"]')));
+  if (pairs.some(pair => pair.some(button => !button))) return;
+  for (const row of rows) if (!ids.has(row.id)) row.remove();
+  const nav = document.querySelector('nav');
+  nav.replaceChildren(blind);
+  const all = document.createElement('a');
+  all.href = location.pathname;
+  all.textContent = 'نمایش همهٔ نمونه‌ها';
+  nav.append(all);
+  selected.forEach((row, i) => {
+    row.querySelector('.cases').replaceChildren(...pairs[i].map(button => button.closest('article')));
+    const link = document.createElement('a');
+    link.href = '#' + row.id;
+    link.textContent = row.querySelector('h2 span').textContent;
+    nav.append(link);
+  });
+  document.querySelector('header small').textContent =
+    selected.length.toLocaleString('fa-IR') + ' متن · ' + (selected.length * 2).toLocaleString('fa-IR') + ' نمونه';
+  document.querySelector('h1').textContent = 'مقایسهٔ وضوح گفتار، قبل و بعد';
+}
+showPairs(new URLSearchParams(location.search).get('pairs'));
+const buttons = [...document.querySelectorAll('article button')];
+let playing = null;
+let busy = false;
+let revision = 0;
+
+gain.oninput = () => {
+  document.querySelector('output').textContent = Number(gain.value).toLocaleString('fa-IR') + '٪';
+};
+
+function display(button, message) {
+  playing = button;
+  for (const item of buttons) {
+    item.classList.toggle('playing', item === button);
+    item.setAttribute('aria-pressed', String(item === button));
+  }
+  state.textContent = message;
+}
+
+async function play(button) {
+  if (busy) return;
+  busy = true;
+  revision++;
+  if (button === playing) button = null;
+  try {
+    const response = await fetch(button ? '/local-playback' : '/local-playback/stop', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify(button ? {sample:button.dataset.id, volume:Number(gain.value)} : {})
+    });
+    if (!response.ok) throw Error();
+    const result = await response.json();
+    if (!button) display(null, 'پخش متوقف شد');
+    else if (!result.playing) display(null, 'پایان پخش');
+    else {
+      const number = button.closest('section').querySelector('span').textContent;
+      display(button, 'در حال پخش · ' + number + ' · ' + button.textContent.slice(2));
+    }
+  } catch {
+    display(null, 'ارتباط با پخش‌کننده یا خروجی سیستم برقرار نشد.');
+  } finally {
+    busy = false;
+  }
+}
+
+setInterval(async () => {
+  if (!playing || busy) return;
+  const id = revision;
+  try {
+    const response = await fetch('/local-playback/status');
+    if (!response.ok) throw Error();
+    const result = await response.json();
+    if (id === revision && playing && result.sample !== playing.dataset.id) {
+      display(null, result.error || 'پایان پخش');
+    }
+  } catch {
+    if (id === revision) display(null, 'ارتباط با پخش‌کننده قطع شد.');
+  }
+}, 400);
+
+for (const button of buttons) button.onclick = () => play(button);
+document.querySelector('#stop').onclick = () => play(null);
+blind.onclick = async () => {
+  if (busy) return;
+  if (playing) await play(null);
+  const hide = blind.getAttribute('aria-pressed') === 'false';
+  blind.setAttribute('aria-pressed', String(hide));
+  blind.textContent = hide ? 'نمایش نام نسخه‌ها' : 'مقایسهٔ بی‌نام';
+  for (const row of document.querySelectorAll('.cases')) {
+    const cards = Array.from(row.children);
+    if (hide) {
+      for (let i = cards.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [cards[i], cards[j]] = [cards[j], cards[i]];
+      }
+    }
+    cards.forEach((card,i) => {
+      row.appendChild(card);
+      const b = card.querySelector('button');
+      const alias = ['الف','ب','پ','ت','ث','ج','چ'][i] || (i+1).toLocaleString('fa-IR');
+      b.textContent = '▶ ' + (hide ? alias : b.dataset.label);
+    });
+  }
+};
+</script>
+</html>

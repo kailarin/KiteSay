@@ -1,0 +1,2 @@
+Round 1: scoring stopped because pair 22 was unanswered.
+See feedback.md for the response counts and votes.json for the recorded responses.

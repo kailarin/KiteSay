@@ -1,0 +1,6 @@
+pyloudnorm==0.1.1
+future==1.0.0
+praat-parselmouth==0.4.6
+onnxruntime==1.23.2
+librosa==0.11.0
+utmos-pytorch==0.1.0

@@ -27,7 +27,7 @@ PHASE1 = OUT.parent / "persian-phase1"
 SR = 24000
 FRAME = 600
 MARKS = frozenset(' ;:,.!?—…“”"()ˈˌː')
-FRONTEND_VERSION = 29
+FRONTEND_VERSION = 30
 
 
 def phone_boundaries(ipa):
@@ -88,6 +88,28 @@ def file_revision(path):
     return fingerprint.hexdigest()
 
 
+def pin_recordings(rows, *, verify=False):
+    """Resolve each dataset directory once for a preparation or training run."""
+    directories = {}
+    pinned = []
+    for row in rows:
+        if not row.get("wav"):
+            pinned.append(row)
+            continue
+        path = ROOT / row["wav"]
+        if path.parent not in directories:
+            directories[path.parent] = path.parent.resolve()
+        path = directories[path.parent] / path.name
+        if verify:
+            if not path.is_file():
+                raise ValueError(f"prepared audio is missing for {row['id']}: {path}")
+            expected = row.get("wav_revision")
+            if expected and file_revision(path) != expected:
+                raise ValueError(f"prepared audio differs from the alignment for {row['id']}: {path}")
+        pinned.append(dict(row, wav=str(path.relative_to(ROOT) if path.is_relative_to(ROOT) else path)))
+    return pinned
+
+
 def asset_revision(paths):
     files = {}
     for path in paths:
@@ -99,7 +121,8 @@ def asset_revision(paths):
 
 
 class PersianFrontend:
-    def __init__(self, assets, device):
+    def __init__(self, assets, device, *, counted_phrases=False):
+        self.counted_phrases = counted_phrases
         sys.path.insert(0, str(assets / "ava/package"))
         from ava_tts.frontend import repair_ge2pe_with_text, validate_phonemes
         from ava_tts.g2p import ensure_model
@@ -152,7 +175,8 @@ class PersianFrontend:
             original = self.apply(text, phonemes, self.lexicon).phonemes
             candidate = (recover_marked_words(text, phonemes, recovered[i], mismatches[i])
                          if i in recovered else phonemes)
-            restored = restore_spelling(text, candidate, preserve_pauses=preserve_pauses)
+            restored = restore_spelling(text, candidate, preserve_pauses=preserve_pauses,
+                                        counted_phrases=self.counted_phrases)
             ipa = self.apply(text, restored, self.lexicon).phonemes if restored != phonemes else original
             corrections = ["written-pronunciation"] if ipa != original else []
             ezafe_breaks = []
@@ -400,7 +424,7 @@ class AcousticAligner:
         self.blank = self.model.config.pad_token_id
 
     @torch.inference_mode()
-    def batch(self, rows):
+    def batch(self, rows, *, retain_hits=False):
         signals, lengths, available = [], [], []
         outputs = [{} for _ in rows]
         for index, row in enumerate(rows):
@@ -428,6 +452,8 @@ class AcousticAligner:
                 _, reversed_score = force_align(scores, tokens[::-1], self.blank, return_hits=False)
                 means = [float(scores[hit, token].mean()) for hit, token in zip(hits, tokens)]
                 durations = duration_targets(hits, positions, phones, frames)
+                if retain_hits:
+                    result.update(hits=[h.tolist() for h in hits], positions=positions)
                 result.update(durations=durations, ctc_frames=n, ctc_score=score, reverse_margin=score-reversed_score,
                               phone_log_probability=float(np.mean(means)), low_probability_fraction=float(np.mean(np.array(means)<-4)),
                               first_phone_s=float((hits[0][0]*320+200)/16000),
@@ -499,7 +525,7 @@ def run(args):
     start = time.perf_counter()
     metadata = getattr(args, "metadata", None)
     label = args.label if metadata else "pilot" if args.pilot else "full"
-    rows = expanded_rows(metadata) if metadata else make_rows(args.pilot)
+    rows = pin_recordings(expanded_rows(metadata) if metadata else make_rows(args.pilot))
     frontend_revision = asset_revision((args.assets / "ava", args.assets / "base/config.json", ROOT / "lexicons/fa"))
     alignment_revision = asset_revision((args.assets / "align",))
     versions = {"frontend_version": FRONTEND_VERSION, "frontend_assets": frontend_revision,

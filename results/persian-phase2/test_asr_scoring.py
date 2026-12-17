@@ -52,3 +52,17 @@ class RecognitionScoringTests(TestCase):
         self.assertEqual(score["normalized_word_edits"], 0)
         wrong_sign = recognition_scores(reference, "save مبلغ ١٢ دلار", cardinal=words.__getitem__)
         self.assertEqual(wrong_sign["spacing_word_edits"], 1)
+
+    def test_mathematical_signs_do_not_disappear_in_any_error_metric(self):
+        scores = recognition_scores("تمرین x+y", "تمرین x-y")
+        for metric in ("char_edits", "word_edits", "normalized_char_edits", "normalized_word_edits", "spacing_word_edits"):
+            with self.subTest(metric=metric):
+                self.assertGreater(scores[metric], 0)
+        self.assertEqual(recognition_scores("x × y", "x*y")["spacing_word_edits"], 0)
+        self.assertEqual(recognition_scores("Save، بعد برو.", "Save بعد برو")["word_edits"], 0)
+
+    def test_units_keep_meaningful_case_and_match_their_spoken_name(self):
+        self.assertGreater(recognition_scores("توان ۵ MW", "توان ۵ mW")["spacing_word_edits"], 0)
+        scores = recognition_scores("توان پنج مگا وات", "توان ۵ MW", cardinal={5: "پنج"}.__getitem__)
+        self.assertEqual(scores["normalized_word_edits"], 0)
+        self.assertEqual(recognition_scores("فایل SAVE", "فایل save")["spacing_word_edits"], 0)

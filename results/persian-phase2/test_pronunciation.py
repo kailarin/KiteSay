@@ -18,6 +18,52 @@ from synthesize import phonemize_for_delivery, synthesis_pieces, utterances
 
 
 class PronunciationChecks(unittest.TestCase):
+    def test_unstressed_conjunction_requires_two_verbs_in_one_clause(self):
+        for text, raw in (("نوشت و رفت.", "neve$t @o r/ft"),
+                          ("رفت و برگشت.", "r/ft @o b/rg/$t")):
+            with self.subTest(text=text):
+                self.assertEqual(restore_spelling(text, raw), raw + ".")
+                self.assertEqual(restore_spelling(text, raw, counted_phrases=True),
+                                 raw.replace("@o", "o") + ".")
+        for text, raw in (("نوشت، و رفت.", "neve$t @o r/ft"),
+                          ("نوشت و رفت.", "neve$t v/ r/ft"),
+                          ("هشت و پنج", "h/$t @o p/nj"),
+                          ("نوشت و دفتر را بست.", "neve$t @o d/ft/r ra b/st")):
+            with self.subTest(text=text):
+                self.assertEqual(restore_spelling(text, raw, counted_phrases=True),
+                                 restore_spelling(text, raw))
+
+    def test_counted_object_preserves_the_surface_vowel_and_initial_ezafe(self):
+        text = "روی برگه دو خط نوشت."
+        raw = "ruye1 b/rgeye1 do x/t neve$t"
+        self.assertEqual(restore_spelling(text, raw, preserve_pauses=True), raw + ".")
+        self.assertEqual(restore_spelling(text, raw, counted_phrases=True), "ruye1 b/rge do x/t neve$t.")
+        for written, source, expected in (
+            (text, raw, "ruye1 b/rge; do x/t neve$t."),
+            ("در دفتر دو خط نوشت.", "d/r d/ft/re1 do x/t neve$t", "d/r d/ft/r do x/t neve$t."),
+            ("روی صفحه سه جمله بنویس.", "ruye1 s/fheye1 se jomle benevis", "ruye1 s/fhe; se jomle benevis."),
+            ("در دفترچه سه نکته یادداشت کرد.", "d/r d/ft/rCeye1 se nokteye1 yadda$t k/rd",
+             "d/r d/ft/rCe; se nokte yadda$t k/rd."),
+            ("سه واژه ثبت کن.", "se vaZeye1 s/bt kon", "se vaZe s/bt kon."),
+        ):
+            with self.subTest(written=written):
+                self.assertEqual(restore_spelling(written, source, preserve_pauses=True, counted_phrases=True),
+                                 expected)
+
+    def test_counted_object_respects_explicit_links_and_clause_limits(self):
+        for text, raw in (
+            ("روی برگهٔ دو خط نوشت.", "ruye1 b/rgeye1 do x/t neve$t"),
+            ("روی برگه دو خط، نوشت.", "ruye1 b/rgeye1 do x/t neve$t"),
+            ("روی برگه دو نفر علامت زد.", "ruye1 b/rgeye1 do n/f/r @/lam/t z/d"),
+            ("روی جلد دو کتاب نوشت.", "ruye1 jelde1 do ketab neve$t"),
+            ("سه نکتهٔ یادداشت را خواند.", "se nokteye1 yadda$t ra xand"),
+            ("سه خط یادداشت روی میز بود.", "se x/te1 yadda$t ruye1 miz bud"),
+            ("روی برگه دو خط بود اما ننوشت.", "ruye1 b/rgeye1 do x/t bud @/mma n/neve$t"),
+        ):
+            with self.subTest(text=text):
+                self.assertEqual(restore_spelling(text, raw, preserve_pauses=True, counted_phrases=True),
+                                 restore_spelling(text, raw, preserve_pauses=True))
+
     def test_repetition_detection_distinguishes_spoken_loops_from_input_repeat(self):
         self.assertTrue(unexpected_repetition("توضیحِ وضعیت مرتع ثبت شد.", "tozihe væzʔihe væzʔihe mæɾtæʔ"))
         self.assertTrue(unexpected_repetition("آزمونِ الف و ب", "ʔɒzmuneʔe ʔɒzmuneʔe bi"))
@@ -271,6 +317,27 @@ class PersianPronunciationIntegration(unittest.TestCase):
         torch.set_num_threads(4)
         cls.frontend = PersianFrontend(Path(os.environ["PERSIAN_TTS_ASSETS"]), "cpu")
 
+    def test_counted_phrase_reaches_the_synthesizer_without_rewriting_text(self):
+        self.addCleanup(setattr, self.frontend, "counted_phrases", self.frontend.counted_phrases)
+        self.frontend.counted_phrases = True
+        for text, phrase in (("روی برگه دو خط نوشت.", "ɾujebæɾɡe; do xæt neveʃt."),
+                             ("روی صفحه چهار عدد نوشت.", "ɾujesæfhe; ʧæhɒɾ"),
+                             ("روی برگهٔ دو نفر علامت زد.", "ɾujebæɾɡejedo næfæɾ")):
+            with self.subTest(text=text):
+                row = phonemize_for_delivery(self.frontend, text, preserve_pauses=True, register="verbatim")
+                self.assertEqual(row["normalized"], text)
+                self.assertIn(phrase, row["ipa"])
+
+    def test_count_and_conjunction_cues_are_opt_in(self):
+        text = "روی تخته سه خط نوشت و برگشت."
+        self.addCleanup(setattr, self.frontend, "counted_phrases", self.frontend.counted_phrases)
+        for enabled in (False, True):
+            self.frontend.counted_phrases = enabled
+            row = phonemize_for_delivery(self.frontend, text, preserve_pauses=True, register="colloquial")
+            self.assertEqual(row["normalized"], text)
+            self.assertIn("neveʃt o " if enabled else "neveʃt ʔo ", row["ipa"])
+            self.assertEqual(bool(row.get("count_breaks")), enabled)
+
     def test_clear_delivery_keeps_ezafe_vowels_and_restores_word_boundaries(self):
         text = "موجب بی‌هویتی و مشکلات فرهنگی و اجتماعی خواهد شد."
         joined = phonemize_for_delivery(self.frontend, text, preserve_pauses=True, register="colloquial")
@@ -456,6 +523,10 @@ class PersianPronunciationIntegration(unittest.TestCase):
         examples = [
             ("نسبت ۲:۰۳ بود.", "نسبت دو به سه بود.", "do be se"),
             ("ضریب ۳/۸ را بنویس.", "ضریب سه هشتم را بنویس.", "se hæʃtom"),
+            ("کسر -1/2 را حساب کن.", "کسر منفی یک دوم را حساب کن.", "mænfi jek dovvom"),
+            ("کسر −۱/۲ را حساب کن.", "کسر منفی یک دوم را حساب کن.", "mænfi jek dovvom"),
+            ("کسر +½ را بخوان.", "کسر مثبت یک دوم را بخوان.", "mosbæt jek dovvom"),
+            ("کسر ۱/-۲ را بخوان.", "کسر یک تقسیم بر منفی دو را بخوان.", "jek tæɣsim bæɾ mænfi do"),
             ("زمان ۲۷:۴۵:۰۸ بود.", "زمان بیست و هفت ساعت و چهل و پنج دقیقه و هشت ثانیه بود.",
              "bist o hæft sɒʔæt o ʧehel o pænʤ dæɣiɣe o hæʃt sɒnije"),
             ("کد ورود ۰۰۷۵ بود.", "کد ورود صفر صفر هفت پنج بود.", "sefɾ sefɾ hæft pænʤ"),
@@ -471,6 +542,34 @@ class PersianPronunciationIntegration(unittest.TestCase):
                 self.assertEqual(row["normalized"], normalized)
                 self.assertIn(phones, row["ipa"])
                 self.assertGreater(row["structured_spans"], 0)
+
+    def test_persian_clock_abbreviations_match_their_latin_equivalents(self):
+        for pair, expected in (
+            (("پایان وقت ساعت ۱۲:۳۰ ب.ظ است.", "پایان وقت ساعت ۱۲:۳۰ PM است."), "سی دقیقه ظهر"),
+            (("قرار ساعت ۸:۱۵ ق.ظ است.", "قرار ساعت ۸:۱۵ AM است."), "پانزده دقیقه قبل از ظهر"),
+        ):
+            with self.subTest(text=pair[0]):
+                written, latin = [phonemize_for_delivery(self.frontend, text, preserve_pauses=True, register="verbatim")
+                                  for text in pair]
+                self.assertIn(expected, written["normalized"])
+                self.assertIn("zohɾ", written["ipa"])
+                self.assertEqual((written["normalized"], written["ipa"]), (latin["normalized"], latin["ipa"]))
+
+    def test_mehr_is_read_as_a_month_only_in_a_calendar_date(self):
+        for text, expected in (("امروز ۱۵ مهر ۱۴۰۳ است.", "mehɾ"),
+                               ("جلسه در 01 مهر 1404 برگزار شد.", "mehɾ"),
+                               ("مُهر را روی برگه زد.", "mohɾ")):
+            with self.subTest(text=text):
+                row = phonemize_for_delivery(self.frontend, text, preserve_pauses=True, register="verbatim")
+                self.assertIn(expected, row["ipa"])
+
+    def test_localized_version_separators_preserve_decimal_reading_in_prose(self):
+        for text, expected in (("نسخهٔ ۱٫۲ منتشر شد.", "یک نقطه دو"),
+                               ("نسخهٔ ۱٫۲٫۳ منتشر شد.", "یک نقطه دو نقطه سه"),
+                               ("عدد ۱٫۲ ثبت شد.", "یک ممیز دو")):
+            with self.subTest(text=text):
+                row = phonemize_for_delivery(self.frontend, text, preserve_pauses=True, register="verbatim")
+                self.assertIn(expected, row["normalized"])
 
     def test_technical_notation_is_spoken_in_source_order(self):
         cases = [
